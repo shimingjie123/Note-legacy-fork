@@ -18,7 +18,7 @@
 ```bash
 swift test
 ```
-Runs 130 unit tests across `NoteCoreTests` (52), `NoteEditorTests` (47), `NoteGraphTests` (21), and `NoteWorkspaceTests` (10).
+Runs 138 unit tests across `NoteCoreTests` (55), `NoteEditorTests` (52), `NoteGraphTests` (21), and `NoteWorkspaceTests` (10).
 
 ### 2. Build & Package `Note.app`
 ```bash
@@ -72,8 +72,9 @@ Notes/
 │   │   └── Seed/                      # SampleDataSeeder (first-launch starter notes, folders, smart folders)
 │   ├── NoteEditor/
 │   │   ├── EditorCommands.swift       # EditorCommand, TextColorPreset, ActiveFormattingState, EditorCommandController, FocusedValues routing
-│   │   ├── RichNoteConverter.swift    # Lossless NoteDocument <-> NSAttributedString converter + syntax highlighting & text color runs
-│   │   ├── AppleNotesTextView.swift   # TextKit 1 NSTextView (checklists + sync hooks, right-click Text Color/Highlight & NSColorPanel, collapsible headings, Markdown, Math Notes, drag-drop)
+│   │   ├── RichNoteConverter.swift    # Lossless NoteDocument <-> NSAttributedString converter + syntax highlighting, text color, & inline LaTeX runs
+│   │   ├── LaTeXMathEngine.swift      # Native offline STIXGeneral LaTeX AST parser, Retina CoreGraphics renderer, inline attachments, & LaTeXBlockView
+│   │   ├── AppleNotesTextView.swift   # TextKit 1 NSTextView (clipboard image/file/Markdown/LaTeX paste, checklists, collapsible headings, Math Notes, drag-drop)
 │   │   ├── NoteEditorView.swift       # Hybrid multi-block canvas (incl. inline database blocks), Find & Replace, slash/wiki autocomplete popovers, FormattingPopoverView, AddLinkSheet
 │   │   ├── TableEditorView.swift      # Editable Apple Notes grid with sort, row/col menus, Markdown/CSV copy, Convert to Text
 │   │   ├── SketchCanvasView.swift     # SwiftUI Canvas drawing studio + Retina PNG snapshot export
