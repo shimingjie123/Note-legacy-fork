@@ -218,13 +218,7 @@ private struct NoteMenuCommands: Commands {
     }
 
     private var canFormat: Bool {
-        if let focused = focusedController {
-            if focused === appState.editorCommandController {
-                return canEdit
-            }
-            return true
-        }
-        return canEdit
+        focusedController != nil
     }
 
     var body: some Commands {
