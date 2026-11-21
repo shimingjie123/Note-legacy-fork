@@ -63,6 +63,8 @@
 	<string>NotesApp</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.note.notes</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -98,6 +100,8 @@
 	<string>Note uses Touch ID to unlock your password-protected notes securely.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026 Note. All rights reserved.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Note needs access to your microphone to record voice notes inside your documents.</string>
 	<key>NSPrincipalClass</key>
