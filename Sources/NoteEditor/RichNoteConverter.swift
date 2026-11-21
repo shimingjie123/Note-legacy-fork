@@ -7,6 +7,7 @@ import NoteCore
 public extension NSAttributedString.Key {
     static let noteParagraphStyle = NSAttributedString.Key("com.note.notes.paragraphStyle")
     static let noteParagraphId = NSAttributedString.Key("com.note.notes.paragraphId")
+    static let noteChecklistItemId = NSAttributedString.Key("com.note.notes.checklistItemId")
     static let noteIsChecked = NSAttributedString.Key("com.note.notes.isChecked")
     static let noteIndentLevel = NSAttributedString.Key("com.note.notes.indentLevel")
     static let noteIsCollapsed = NSAttributedString.Key("com.note.notes.isCollapsed")
@@ -130,6 +131,44 @@ public enum RichNoteConverter {
             let a = CGFloat(value & 0x000000FF) / 255.0
             return NSColor(srgbRed: r, green: g, blue: b, alpha: a)
         }
+    }
+
+    /// Normalizes a 6-digit or 8-digit hex color string into uppercase `#RRGGBB` / `#RRGGBBAA`.
+    public static func normalizeHex(_ hex: String) -> String? {
+        var cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleaned.hasPrefix("#") {
+            cleaned.removeFirst()
+        }
+        guard cleaned.count == 6 || cleaned.count == 8, UInt64(cleaned, radix: 16) != nil else {
+            return nil
+        }
+        return "#\(cleaned.uppercased())"
+    }
+
+    /// Converts an `NSColor` into an uppercase `#RRGGBB` hex string using the sRGB color space.
+    public static func hexString(from color: NSColor) -> String? {
+        guard let srgb = color.usingColorSpace(.sRGB) else { return nil }
+        let r = Int(round(max(0, min(1, srgb.redComponent)) * 255.0))
+        let g = Int(round(max(0, min(1, srgb.greenComponent)) * 255.0))
+        let b = Int(round(max(0, min(1, srgb.blueComponent)) * 255.0))
+        return String(format: "#%02X%02X%02X", r, g, b)
+    }
+
+    /// Resolves foreground `NSColor` for a `TextRun.textColorHex`:
+    /// - Known `TextColorPreset` hexes adapt smoothly between calibrated Light Paper (`lightHex`) and Dark Mode (`darkHex`).
+    /// - Arbitrary custom hex colors are rendered faithfully in sRGB.
+    public static func textNSColor(forHex hex: String) -> NSColor? {
+        if let preset = TextColorPreset.preset(matchingHex: hex),
+           let lightHex = preset.lightHex,
+           let darkHex = preset.darkHex,
+           let lightColor = nsColor(fromHex: lightHex),
+           let darkColor = nsColor(fromHex: darkHex) {
+            return NSColor(name: nil) { appearance in
+                let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                return isDark ? darkColor : lightColor
+            }
+        }
+        return nsColor(fromHex: hex)
     }
 
     // MARK: - InlineLink Encoding
@@ -310,6 +349,9 @@ public enum RichNoteConverter {
             .noteInlineCode: false
         ]
 
+        if style == .checklist {
+            attrs[.noteChecklistItemId] = paragraphId.uuidString
+        }
         if let codeLanguage, !codeLanguage.isEmpty, style == .monostyled {
             attrs[.noteCodeLanguage] = codeLanguage
         }
@@ -382,7 +424,7 @@ public enum RichNoteConverter {
 
         if let hex = run.textColorHex, !hex.isEmpty {
             attrs[.noteTextColorHex] = hex
-            if let customColor = nsColor(fromHex: hex), !(paragraphStyle == .checklist && isChecked) {
+            if let customColor = textNSColor(forHex: hex), !(paragraphStyle == .checklist && isChecked) {
                 attrs[.foregroundColor] = customColor
             }
         } else {
@@ -414,7 +456,7 @@ public enum RichNoteConverter {
         if let highlight = run.highlight {
             attrs[.noteHighlightColor] = highlight.rawValue
             attrs[.backgroundColor] = highlightBackgroundNSColor(for: highlight)
-            if !(paragraphStyle == .checklist && isChecked) && run.textColorHex == nil {
+            if !(paragraphStyle == .checklist && isChecked) && (run.textColorHex?.isEmpty ?? true) {
                 attrs[.foregroundColor] = highlightForegroundNSColor(for: highlight)
             }
         } else {
@@ -1013,6 +1055,10 @@ public enum RichNoteConverter {
                 if !isMath && !hasExplicitTag && !hasExplicitLink && !hasCustomColor && !hasHighlight {
                     let normalColor: NSColor = (isChecked || style == .blockQuote) ? .secondaryLabelColor : .labelColor
                     attributed.addAttribute(.foregroundColor, value: normalColor, range: spanRange)
+                } else if hasCustomColor && !isChecked && !isMath && !hasExplicitTag && !hasExplicitLink,
+                          let hex = spanAttrs[.noteTextColorHex] as? String,
+                          let customColor = textNSColor(forHex: hex) {
+                    attributed.addAttribute(.foregroundColor, value: customColor, range: spanRange)
                 }
                 if !hasExplicitLink && !hasExplicitUnderline && spanAttrs[.noteWikiLinkTitle] != nil {
                     attributed.removeAttribute(.underlineStyle, range: spanRange)
@@ -1179,6 +1225,13 @@ public enum RichNoteConverter {
         default:
             applyRegex(slashCommentRegex, color: SyntaxPalette.comment, in: attributed, fullText: fullText, range: range)
         }
+
+        // 6. Preserve any explicit user-applied text colors over syntax defaults
+        attributed.enumerateAttribute(.noteTextColorHex, in: range, options: []) { value, spanRange, _ in
+            if let hex = value as? String, !hex.isEmpty, let customColor = textNSColor(forHex: hex) {
+                attributed.addAttribute(.foregroundColor, value: customColor, range: spanRange)
+            }
+        }
     }
 
     private static func applyRegex(
@@ -1207,7 +1260,9 @@ public enum RichNoteConverter {
     }
 
     private static func paragraphMetadata(from attrs: [NSAttributedString.Key: Any]) -> ExtractedParagraphMeta {
-        let id = (attrs[.noteParagraphId] as? String).flatMap(UUID.init(uuidString:)) ?? UUID()
+        let id = (attrs[.noteParagraphId] as? String).flatMap(UUID.init(uuidString:))
+            ?? (attrs[.noteChecklistItemId] as? String).flatMap(UUID.init(uuidString:))
+            ?? UUID()
         let style = (attrs[.noteParagraphStyle] as? String).flatMap(ParagraphStyle.init(rawValue:)) ?? .body
         let isChecked = (attrs[.noteIsChecked] as? Bool) ?? false
         let indentLevel = max(0, min((attrs[.noteIndentLevel] as? Int) ?? 0, 6))
@@ -1281,7 +1336,8 @@ public enum RichNoteConverter {
 
         let isInlineCode = (attrs[.noteInlineCode] as? Bool) ?? false
         let highlight = (attrs[.noteHighlightColor] as? String).flatMap(HighlightColor.init(rawValue:))
-        let textColorHex = attrs[.noteTextColorHex] as? String
+        let rawTextColorHex = attrs[.noteTextColorHex] as? String
+        let textColorHex = (rawTextColorHex?.isEmpty == false) ? rawTextColorHex : nil
         let fontSizeDelta: CGFloat
         if let d = attrs[.noteFontSizeDelta] as? Double {
             fontSizeDelta = CGFloat(d)
