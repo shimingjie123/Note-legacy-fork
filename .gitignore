@@ -1,0 +1,6 @@
+.build/
+.swiftpm/
+build/
+Note.app/
+.DS_Store
+*.xcuserstate
