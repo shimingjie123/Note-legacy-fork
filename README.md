@@ -18,7 +18,7 @@
 ```bash
 swift test
 ```
-Runs 110 unit tests across `NoteCoreTests` (43), `NoteEditorTests` (42), `NoteGraphTests` (18), and `NoteWorkspaceTests` (7).
+Runs 120 unit tests across `NoteCoreTests` (46), `NoteEditorTests` (46), `NoteGraphTests` (18), and `NoteWorkspaceTests` (10).
 
 ### 2. Build & Package `Note.app`
 ```bash
