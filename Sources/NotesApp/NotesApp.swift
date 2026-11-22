@@ -106,6 +106,19 @@ public final class NotesAppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
+enum NotesEntryPoint {
+    @MainActor
+    static func main() {
+        #if DEBUG
+        if let dir = ProcessInfo.processInfo.environment["NOTE_AUDIT_DIR"], !dir.isEmpty {
+            OffscreenVisualAudit.run(outputDirectory: dir)
+            Foundation.exit(0)
+        }
+        #endif
+        NotesApp.main()
+    }
+}
+
 struct NotesApp: App {
     @NSApplicationDelegateAdaptor(NotesAppDelegate.self) private var appDelegate
     @StateObject private var appState = AppState()
@@ -122,7 +135,7 @@ struct NotesApp: App {
                     appState.handleOpenURL(url)
                 }
         }
-        .defaultSize(width: 1180, height: 760)
+        .defaultSize(width: 1380, height: 860)
         .commands {
             NoteMenuCommands(appState: appState)
         }
