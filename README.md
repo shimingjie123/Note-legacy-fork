@@ -28,7 +28,7 @@ This script:
 1. Generates `Resources/AppIcon.icns` via `scripts/generate-icon.swift` if missing.
 2. Lints `Resources/Info.plist` and `Resources/Notes.entitlements` with `plutil -lint`.
 3. Compiles the native `arm64` release binary via `swift build -c release`.
-4. Stages the bundle cleanly, removes any older/duplicate `build/` directory and stale `.app` bundles, and installs only the latest `./Note.app` at the repository root.
+4. Stages the bundle cleanly, removes any older/duplicate `build/` directory and stale `.app` bundles, and installs the latest `/Applications/Note.app`.
 5. Ad-hoc signs the bundle with `codesign --force --deep --sign - --entitlements Resources/Notes.entitlements` and verifies with `codesign --verify --deep --strict`.
 6. Removes the SwiftPM `.build/` intermediate cache to keep disk usage minimal (pass `--keep-cache` to retain `.build/` for rapid incremental rebuilds).
 
@@ -39,9 +39,9 @@ This script:
 Runs `swift test`, invokes `./scripts/build-app.sh`, validates the single `./Note.app` bundle (`plutil -lint`, `codesign --verify --deep --strict`, `lipo -archs` confirming `arm64`, `otool -L` confirming system-only frameworks/libraries with no broken `@rpath`, and `iconutil -c iconset` validating all 10 icon PNG resolutions), verifies no duplicate `.app` bundles or leftover `build/` / `.build/` directories remain, performs a 4-second live launch smoke test checking `~/Library/Logs/DiagnosticReports/` for crashes and open windows, and quits cleanly.
 
 ### 4. Launch the App
-Double-click `./Note.app` in Finder, or run:
+Double-click `/Applications/Note.app` in Finder, or run:
 ```bash
-open "Note.app"
+open "/Applications/Note.app"
 ```
 URL scheme deep links are also supported:
 - `notes://note/<uuid>` — jump directly to a note
