@@ -233,10 +233,8 @@ extension AppState {
     /// Legacy notesById metadata keeps only persisted keys and does not apply draft patches.
     var persistedReferenceNoteSummariesById: [UUID: NoteCore.NoteSummary] {
         var result = noteCatalogStore.summariesById
-        for id in result.keys {
-            if let session = unlockedNoteCache[id] {
-                result[id] = NoteCore.NoteSummary(session)
-            }
+        for (id, session) in unlockedNoteCache where result[id] != nil {
+            result[id] = NoteCore.NoteSummary(session)
         }
         return result
     }
