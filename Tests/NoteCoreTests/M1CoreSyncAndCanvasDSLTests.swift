@@ -372,11 +372,11 @@ final class M1CoreSyncAndCanvasDSLTests: XCTestCase {
             XCTAssertTrue(diags.contains { $0.severity == .error && $0.line == 5 })
         }
 
-        // 6. studyDoc CrossLinkEntityKind & NoteEntityURI
-        XCTAssertEqual(CrossLinkEntityKind.parse("studyDoc"), .studyDocument)
-        XCTAssertEqual(CrossLinkEntityKind.parse("study_doc"), .studyDocument)
-        let uri = NoteEntityURI.parse("note://studyDoc/\(noteId.uuidString)")
-        XCTAssertEqual(uri?.kind, .studyDocument)
+        // 6. drawioDiagram CrossLinkEntityKind & NoteEntityURI
+        XCTAssertEqual(CrossLinkEntityKind.parse("drawio"), .drawioDiagram)
+        XCTAssertEqual(CrossLinkEntityKind.parse("drawio_diagram"), .drawioDiagram)
+        let uri = NoteEntityURI.parse("note://drawioDiagram/\(noteId.uuidString)")
+        XCTAssertEqual(uri?.kind, .drawioDiagram)
         XCTAssertEqual(uri?.entityId, noteId)
 
         // 7. Unquoted topic title containing [WIP] succeeds while invalid quoted attribute still fails

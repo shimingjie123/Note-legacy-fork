@@ -7,7 +7,6 @@ import NoteCore
 import NoteEditor
 import NoteGraph
 import NoteWorkspace
-import NoteStudy
 
 @MainActor
 extension AppState {
@@ -176,9 +175,7 @@ extension AppState {
             if activeSidebarTab == .attachments
                 || activeSidebarTab == .graph
                 || activeSidebarTab == .drawio
-                || activeSidebarTab == .study
-                || activeSidebarTab == .workspace
-                || activeSidebarTab == .mindmap {
+                || activeSidebarTab == .workspace {
                 activeSidebarTab = .explorer
             }
             selectedNoteId = task.noteId

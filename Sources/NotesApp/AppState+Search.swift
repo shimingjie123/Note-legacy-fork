@@ -7,7 +7,6 @@ import NoteCore
 import NoteEditor
 import NoteGraph
 import NoteWorkspace
-import NoteStudy
 
 @MainActor
 extension AppState {

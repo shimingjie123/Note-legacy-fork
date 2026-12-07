@@ -43,16 +43,9 @@ let package = Package(
                 .swiftLanguageMode(.v5)
             ]
         ),
-        .target(
-            name: "NoteStudy",
-            dependencies: ["NoteCore"],
-            swiftSettings: [
-                .swiftLanguageMode(.v5)
-            ]
-        ),
         .executableTarget(
             name: "NotesApp",
-            dependencies: ["NoteCore", "NoteEditor", "NoteGraph", "NoteWorkspace", "NoteStudy"],
+            dependencies: ["NoteCore", "NoteEditor", "NoteGraph", "NoteWorkspace"],
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]
@@ -88,13 +81,6 @@ let package = Package(
         .testTarget(
             name: "NoteWorkspaceTests",
             dependencies: ["NoteWorkspace", "NoteCore"],
-            swiftSettings: [
-                .swiftLanguageMode(.v5)
-            ]
-        ),
-        .testTarget(
-            name: "NoteStudyTests",
-            dependencies: ["NoteStudy", "NoteCore"],
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]

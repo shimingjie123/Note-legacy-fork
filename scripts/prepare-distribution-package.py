@@ -12,7 +12,7 @@ repository = args.repo.resolve()
 destination = args.output.resolve()
 sources = destination / "Sources"
 sources.mkdir(parents=True, exist_ok=True)
-for name in ("NotesApp", "NoteCLI", "NoteEditor", "NoteWorkspace", "NoteStudy"):
+for name in ("NotesApp", "NoteCLI", "NoteEditor", "NoteWorkspace"):
     original = repository / "Sources" / name
     if not original.is_dir():
         raise SystemExit(f"Missing source target: {original}")
@@ -44,10 +44,9 @@ let package = Package(
     targets: [
         .target(name: "NoteEditor", dependencies: [engine], swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "NoteWorkspace", dependencies: [engine], swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "NoteStudy", dependencies: [engine], swiftSettings: [.swiftLanguageMode(.v5)]),
         .executableTarget(
             name: "NotesApp",
-            dependencies: [engine, "NoteEditor", "NoteWorkspace", "NoteStudy"],
+            dependencies: [engine, "NoteEditor", "NoteWorkspace"],
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: runpaths
         ),
