@@ -7,7 +7,6 @@ import NoteWorkspace
 public struct ActivityRailView: View {
     public let appState: AppState
     @ObservedObject private var sidebarStore: SidebarStore
-    @ObservedObject private var l10n = NoteLocalization.shared
     @Environment(\.openSettings) private var openSettings
 
     @Namespace private var railSelectionNamespace
@@ -68,7 +67,6 @@ public struct ActivityRailView: View {
     }
 
     public var body: some View {
-        let _ = l10n.language
         let accentColor = sidebarStore.accentColor
         let accessibleAccent = sidebarStore.accessibleAccentColor
         let accentHex = sidebarStore.snapshot.accentHex
@@ -275,11 +273,11 @@ public struct ActivityRailView: View {
             WorkspaceDropdownRow(
                 title: lang.displayName,
                 systemImage: "globe",
-                isSelected: l10n.language == lang,
+                isSelected: NoteLocalization.shared.language == lang,
                 accentColor: accentColor
             ) {
                 dismiss()
-                l10n.setLanguage(lang)
+                NoteLocalization.shared.setLanguage(lang)
             }
         }
     }
