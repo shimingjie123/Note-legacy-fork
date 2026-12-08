@@ -6,7 +6,7 @@ enum PageTreeCommands {
     USAGE:
       note pages tree [--folder <id>] [--trash]
       note pages create <notes|notion> [--title <title>] [--body <markdown>] [--folder <id> | --parent <kind:id>]
-      note pages duplicate <kind:id>       Copy a page and all its Notes and Notion descendants
+      note pages duplicate <kind:id>       Copy a page and all its Notes and Block Page descendants
       note pages move <kind:id> (--folder <id> | --parent <kind:id> | --before <kind:id> | --after <kind:id>)
       note pages trash <kind:id>
       note pages restore <kind:id>
