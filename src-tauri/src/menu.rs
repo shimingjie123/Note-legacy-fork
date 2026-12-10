@@ -476,6 +476,22 @@ pub(crate) fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     if crate::lifecycle::is_global_barrier_pending(app) {
         return;
     }
+    if let Some(settings) = app.get_webview_window(crate::settings_window::LABEL)
+        .filter(|window| window.is_focused().unwrap_or(false))
+    {
+        let result = match id {
+            "file.close" => settings.close(),
+            "view.list" => settings.emit("note://settings-tab", 0),
+            "view.gallery" => settings.emit("note://settings-tab", 1),
+            "view.attachments" => settings.emit("note://settings-tab", 2),
+            "view.map" => settings.emit("note://settings-tab", 3),
+            _ => Ok(()),
+        };
+        if let Err(error) = result {
+            eprintln!("Unable to deliver Settings command {id}: {error}");
+        }
+        return;
+    }
     let Some(window) = focused_editor(app) else { return; };
     if editor_context(app, window.label()).enabled(id) == Some(false) { return; }
     match id {
