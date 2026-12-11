@@ -5,8 +5,8 @@
  * This script never builds, starts services, opens native apps or alters a live DB.
  *
  * node scripts/cross/functional_acceptance.mjs \
- *   --db /tmp/note-cross-manager-ID/browser-functional-run/qa.sqlite \
- *   --output /tmp/note-cross-manager-ID/functional-output \
+ *   --db /tmp/note-manager-ID/browser-functional-run/qa.sqlite \
+ *   --output /tmp/note-manager-ID/functional-output \
  *   --engines chromium --include '^N'
  *
  * --include is an explicit selected subset, not a full-suite pass.

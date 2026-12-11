@@ -118,16 +118,16 @@ fn gui(rest:&[String],session:&mut Session)->Result<Output>{
     let target=options.positionals.first().map(String::as_str);
     let uri=match target{
         None=>None,
-        Some(raw) if raw.starts_with("note-cross://")=>Some(raw.to_owned()),
-        Some(raw) if raw.starts_with("note://")||raw.starts_with("notes://")=>{
-            raw.split_once("://").map(|(_,target)|format!("note-cross://{target}"))
+        Some(raw) if raw.starts_with("note://")=>Some(raw.to_owned()),
+        Some(raw) if raw.starts_with("notes://")||raw.starts_with("note-cross://")=>{
+            raw.split_once("://").map(|(_,target)|format!("note://{target}"))
         }
-        Some("new"|"quick-note")=>target.map(|raw|format!("note-cross://{raw}")),
+        Some("new"|"quick-note")=>target.map(|raw|format!("note://{raw}")),
         Some(raw) if raw.starts_with("note:")||raw.starts_with("drawio:")=>{
             let (kind,id)=raw.split_once(':').ok_or_else(||CliError::usage("Invalid GUI target."))?;
-            Some(format!("note-cross://{kind}/{}",crate::args::validate_uuid(id,"entity")?))
+            Some(format!("note://{kind}/{}",crate::args::validate_uuid(id,"entity")?))
         }
-        _=>return Err(CliError::usage("Use note:<UUID>, drawio:<UUID>, new, quick-note, or note-cross://….")),
+        _=>return Err(CliError::usage("Use note:<UUID>, drawio:<UUID>, new, quick-note, or note://….")),
     };
     let application=gui_application()?;
     launch_cross(&application,uri.as_deref())?;
@@ -139,28 +139,28 @@ fn gui(rest:&[String],session:&mut Session)->Result<Output>{
 }
 
 fn gui_application()->Result<PathBuf>{
-    if let Some(path)=std::env::var_os("NOTE_CROSS_GUI").filter(|path|!path.is_empty()){
+    if let Some(path)=std::env::var_os("NOTE_GUI").or_else(||std::env::var_os("NOTE_CROSS_GUI")).filter(|path|!path.is_empty()){
         let path=PathBuf::from(path);
-        return if path.exists(){Ok(path)}else{Err(CliError::not_found(format!("Cross app not found: {}",path.display())))};
+        return if path.exists(){Ok(path)}else{Err(CliError::not_found(format!("App not found: {}",path.display())))};
     }
     let current=std::env::current_exe().ok().and_then(|path|path.canonicalize().ok());
-    default_gui_application(current.as_deref()).ok_or_else(||CliError::not_found("Note-cross is not installed. Set NOTE_CROSS_GUI to use a standalone build."))
+    default_gui_application(current.as_deref()).ok_or_else(||CliError::not_found("Note is not installed. Set NOTE_GUI to use a standalone build."))
 }
 
 #[cfg(target_os="macos")]
 fn default_gui_application(current:Option<&Path>)->Option<PathBuf>{
     let bundled=current.and_then(Path::parent).and_then(Path::parent).and_then(Path::parent)
-        .filter(|bundle|bundle.file_name().is_some_and(|name|name=="Note-cross.app"));
-    let user=std::env::var_os("HOME").map(|home|PathBuf::from(home).join("Applications/Note-cross.app"));
-    bundled.map(Path::to_path_buf).into_iter().chain(user).chain([PathBuf::from("/Applications/Note-cross.app")])
-        .find(|bundle|bundle.join("Contents/MacOS/Note-cross").is_file())
+        .filter(|bundle|bundle.file_name().is_some_and(|name|name=="Note.app"));
+    let user=std::env::var_os("HOME").map(|home|PathBuf::from(home).join("Applications/Note.app"));
+    bundled.map(Path::to_path_buf).into_iter().chain(user).chain([PathBuf::from("/Applications/Note.app")])
+        .find(|bundle|bundle.join("Contents/MacOS/Note").is_file())
 }
 
 #[cfg(not(target_os="macos"))]
 fn default_gui_application(current:Option<&Path>)->Option<PathBuf>{
-    let adjacent=current.and_then(Path::parent).map(|directory|directory.join("Note-cross.exe"));
+    let adjacent=current.and_then(Path::parent).map(|directory|directory.join("Note.exe"));
     adjacent.into_iter().chain(["LOCALAPPDATA","ProgramFiles"].into_iter()
-        .filter_map(std::env::var_os).map(|base|PathBuf::from(base).join("Note-cross/Note-cross.exe")))
+        .filter_map(std::env::var_os).map(|base|PathBuf::from(base).join("Note/Note.exe")))
         .find(|path|path.is_file())
 }
 

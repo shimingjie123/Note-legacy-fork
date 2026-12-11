@@ -6,7 +6,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-const ROOT_PREFIX: &str = "note-cross-manager-";
+const ROOT_PREFIX: &str = "note-manager-";
 
 pub(super) struct IsolatedFile {
     pub(super) path: PathBuf,

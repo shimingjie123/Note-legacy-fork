@@ -1,11 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Note-cross",
-  "version": "0.1.0",
-  "identifier": "com.note.note.cross",
+  "productName": "Note",
+  "version": "2.0.0",
+  "identifier": "com.note.notes",
   "plugins": {
     "deep-link": {
-      "desktop": { "schemes": ["note-cross"] }
+      "desktop": { "schemes": ["note", "notes", "note-cross"] }
     }
   },
   "build": {
@@ -18,7 +18,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Note-cross",
+        "title": "Note",
         "width": 1380,
         "height": 860,
         "minWidth": 860,

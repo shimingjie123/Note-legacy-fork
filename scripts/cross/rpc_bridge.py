@@ -203,12 +203,12 @@ def main():
     database = args.db.expanduser().resolve()
     if "Notes" in database.parts or database == Path.home() / "Library/Application Support/Notes/notes.sqlite":
         parser.error("This harness refuses the original application data location")
-    if not any(part.startswith("note-cross-manager-") or part == "test-results" for part in database.parts):
+    if not any(part.startswith("note-manager-") or part == "test-results" for part in database.parts):
         parser.error("Database must live in an explicitly named isolated acceptance directory")
     database.parent.mkdir(parents=True, exist_ok=True)
     attachments = database.parent / "attachments"
     attachments.mkdir(exist_ok=True)
-    cli = (args.cli or root / "target/debug/note-cross").resolve()
+    cli = (args.cli or root / "target/debug/note").resolve()
     if not cli.is_file():
         parser.error(f"Build the real Rust CLI first: {cli}")
     session = RustSession(cli, database, attachments, database.parent / "rpc-stderr.log")

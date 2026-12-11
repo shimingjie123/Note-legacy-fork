@@ -53,7 +53,7 @@
     }
     expect(label === 'main', 'Unexpected audit webview');
     const status = await request('status');
-    expect(/(?:^|[\\/])note-cross-manager-[^\\/]+[\\/]/.test(status.databasePath), 'Expected the isolated audit database');
+    expect(/(?:^|[\\/])note-manager-[^\\/]+[\\/]/.test(status.databasePath), 'Expected the isolated audit database');
     await request('settings.update', { language: 'en', appearance: 'light' });
     let childVerified = false;
     await invoke('plugin:event|listen', {

@@ -4,7 +4,7 @@
       "../Resources/drawio-webapp/": "drawio-webapp/",
       "../Resources/drawio-bridge/": "drawio-bridge/",
       "../Resources/native/pdfium/chromium-8193/win-x64/": "pdfium/",
-      "../target/x86_64-pc-windows-msvc/release/note-cross.exe": "note-cross.exe"
+      "../target/x86_64-pc-windows-msvc/release/note-cli.exe": "note-cli.exe"
     }
   }
 }

@@ -2,7 +2,7 @@
 """Manager-only CLI/RPC edge regressions; standard library, no GUI/build/git.
 
 Required: --cross-cli --reference-cli --work-dir. The work directory and the
-reference executable must be inside a real /tmp/note-cross-manager-* tree.
+reference executable must be inside a real /tmp/note-manager-* tree.
 Every invocation creates a fresh core-edges-* run directory. All databases,
 attachments, hard links, WAVs, logs and reports stay there; nothing is cleaned.
 
@@ -74,9 +74,9 @@ def task_root(path: Path) -> Path:
     try:
         parts = resolved.relative_to(temporary).parts
     except ValueError as exc:
-        raise ValueError("Path must be inside /tmp/note-cross-manager-*") from exc
-    if not parts or not parts[0].startswith("note-cross-manager-") or parts[0] == "note-cross-manager-":
-        raise ValueError("Path needs a dedicated note-cross-manager-* temporary root")
+        raise ValueError("Path must be inside /tmp/note-manager-*") from exc
+    if not parts or not parts[0].startswith("note-manager-") or parts[0] == "note-manager-":
+        raise ValueError("Path needs a dedicated note-manager-* temporary root")
     root = temporary / parts[0]
     if not root.is_dir() or root.is_symlink():
         raise ValueError("Manager temporary root must be a real directory")

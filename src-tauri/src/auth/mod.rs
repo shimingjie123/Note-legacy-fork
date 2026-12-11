@@ -19,9 +19,9 @@ mod platform;
 #[path = "unsupported.rs"]
 mod platform;
 
-/// Intentionally unrelated to the original application's Keychain service.
+/// Database-scoped native credential service for Note.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-const SERVICE: &str = "com.note.note.cross.lock.v1";
+const SERVICE: &str = "com.note.notes.lock.v1";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

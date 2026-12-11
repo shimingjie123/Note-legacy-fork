@@ -374,8 +374,8 @@ pub fn default_database_path() -> PathBuf {
         return PathBuf::from(raw);
     }
     directories::BaseDirs::new()
-        .map(|dirs| dirs.data_local_dir().join("Note-cross").join("notes.sqlite"))
-        .unwrap_or_else(|| PathBuf::from("Note-cross").join("notes.sqlite"))
+        .map(|dirs| dirs.data_local_dir().join("Notes").join("notes.sqlite"))
+        .unwrap_or_else(|| PathBuf::from("Notes").join("notes.sqlite"))
 }
 
 

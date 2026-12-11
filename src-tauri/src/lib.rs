@@ -50,7 +50,7 @@ pub fn run() {
         if let Some(configuration) = &audit_configuration {
             configuration.fail_before_runtime(&error);
         }
-        panic!("Cannot open the independent Note-cross workspace: {error}");
+        panic!("Cannot open the independent Note workspace: {error}");
     });
 
     // Native idle locking must drain every editor before clearing session plaintext.
@@ -253,7 +253,7 @@ pub fn run() {
         if let Some(configuration) = &audit_configuration {
             configuration.fail_before_runtime(&error.to_string());
         }
-        panic!("Cannot initialize Note-cross: {error}");
+        panic!("Cannot initialize Note: {error}");
     });
     #[cfg(all(debug_assertions, target_os = "macos"))]
     let mut app = app;
