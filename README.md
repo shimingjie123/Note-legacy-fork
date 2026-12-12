@@ -54,7 +54,7 @@ Run `npm run tauri -- dev` for interactive desktop development.
 - **macOS**:
   ```sh
   ./scripts/build-app.sh --install
-  ./scripts/build-dmg.sh /Applications/Note.app /tmp/Note-2.0.2-macos-arm64.dmg
+  ./scripts/build-dmg.sh /Applications/Note.app /tmp/Note-2.0.3-macos-arm64.dmg
   ```
   Produces `Note.app` with `Contents/MacOS/note` bundled, verifies an ad-hoc signature, installs to `/Applications/Note.app` and `~/.local/bin/note`, and creates a verified compressed DMG.
 - **Windows** (PowerShell on Windows):
