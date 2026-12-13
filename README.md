@@ -6,8 +6,8 @@ A cross-platform desktop workspace for macOS and Windows, built with Tauri v2, R
 
 Prebuilt installers are published on [GitHub Releases](https://github.com/Daijunfan/Note/releases):
 
-- **macOS (Apple Silicon `arm64`)**: `Note-<version>-macos-arm64.dmg`
-- **Windows (`x64`)**: `Note-<version>-windows-x64-setup.exe`
+- **macOS (Apple Silicon `arm64`)**: [Note-macos-arm64.dmg](https://github.com/Daijunfan/Note/releases/latest/download/Note-macos-arm64.dmg)
+- **Windows (`x64`)**: [Note-windows-x64-setup.exe](https://github.com/Daijunfan/Note/releases/latest/download/Note-windows-x64-setup.exe)
 
 Both installers bundle the offline Draw.io Pad engine and the matching `note` CLI binary (`Note.app/Contents/MacOS/note` on macOS, `note-cli.exe` next to `Note.exe` on Windows).
 
@@ -54,7 +54,7 @@ Run `npm run tauri -- dev` for interactive desktop development.
 - **macOS**:
   ```sh
   ./scripts/build-app.sh --install
-  ./scripts/build-dmg.sh /Applications/Note.app /tmp/Note-2.0.4-macos-arm64.dmg
+  ./scripts/build-dmg.sh /Applications/Note.app /tmp/Note-2.0.5-macos-arm64.dmg
   ```
   Produces `Note.app` with `Contents/MacOS/note` bundled, verifies an ad-hoc signature, installs to `/Applications/Note.app` and `~/.local/bin/note`, and creates a verified compressed DMG.
 - **Windows** (PowerShell on Windows):
