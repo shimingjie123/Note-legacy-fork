@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/note-core", "crates/note-canvas", "crates/note-cli", "crates/note-native-text", "src-tauri"]
-default-members = ["crates/note-core", "crates/note-canvas", "crates/note-cli", "crates/note-native-text", "src-tauri"]
+members = ["crates/note-core", "crates/note-canvas", "crates/note-mind", "crates/note-cli", "crates/note-native-text", "src-tauri"]
+default-members = ["crates/note-core", "crates/note-canvas", "crates/note-mind", "crates/note-cli", "crates/note-native-text", "src-tauri"]
 
 [workspace.package]
-version = "2.0.5"
+version = "2.1.0"
 edition = "2021"
 license = "MIT"
 rust-version = "1.95"
@@ -12,7 +12,10 @@ rust-version = "1.95"
 [workspace.dependencies]
 note-core = { path = "crates/note-core" }
 note-canvas = { path = "crates/note-canvas" }
+note-mind = { path = "crates/note-mind" }
 note-native-text = { path = "crates/note-native-text" }
+anyhow = "1.0"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
