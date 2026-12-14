@@ -4,7 +4,7 @@ members = ["crates/note-core", "crates/note-canvas", "crates/note-mind", "crates
 default-members = ["crates/note-core", "crates/note-canvas", "crates/note-mind", "crates/note-cli", "crates/note-native-text", "src-tauri"]
 
 [workspace.package]
-version = "2.1.0"
+version = "2.1.1"
 edition = "2021"
 license = "MIT"
 rust-version = "1.95"

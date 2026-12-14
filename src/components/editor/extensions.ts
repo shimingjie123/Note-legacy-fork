@@ -57,7 +57,7 @@ export const NoteParagraph = TiptapNode.create({
   },
   parseHTML() {
     return [
-      { tag: "div[data-note-paragraph]", contentElement: ".ax-editor-paragraph-content", getAttrs: element => ({
+      { tag: "div[data-note-paragraph]", contentElement: element => element.querySelector<HTMLElement>(".ax-editor-paragraph-content") ?? element, getAttrs: element => ({
         style: element.getAttribute("data-style") || "body", id: element.getAttribute("data-paragraph-id"),
       }) },
       { tag: "h1", getAttrs: () => ({ style: "title" }) },
@@ -78,7 +78,7 @@ export const NoteParagraph = TiptapNode.create({
       "data-style": style, "data-indent": indent,
       style: "--ax-indent:" + indent + ";text-align:" + (node.attrs.alignment === "center" ? "center" : node.attrs.alignment === "trailing" ? "right" : "start"),
     };
-    return ["div", attrs, ["span", { class: "ax-editor-paragraph-content" }, 0]];
+    return ["div", attrs, 0];
   },
 });
 
