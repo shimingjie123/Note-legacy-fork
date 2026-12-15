@@ -117,7 +117,7 @@ export function isStudioPageKind(value: unknown): value is StudioPageKind {
   return typeof value === 'string' && SPEC_MAP.has(value as StudioPageKind);
 }
 
-export function getStudioPageKind(page: Pick<BlockPage, 'properties' | 'icon'> | null | undefined): StudioPageKind | null {
+export function getStudioPageKind(page: Partial<Pick<BlockPage, 'properties' | 'icon'>> | null | undefined): StudioPageKind | null {
   if (!page) return null;
   const fromProp = page.properties?.noteStudioKind;
   if (isStudioPageKind(fromProp)) return fromProp;
