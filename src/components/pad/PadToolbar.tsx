@@ -65,13 +65,12 @@ interface Props {
   onExpandOutline: () => void;
 }
 
-// Match the Swift dock thresholds against the actual canvas pane.
+// Choose a compactness tier from the space left after the page & zoom controls.
 function dockTier(available: number) {
-  available -= 290; // Reserve the page and zoom controls, including their margins.
-  if (available >= 960) return 'labels';
-  if (available >= 820) return 'icons';
-  if (available >= 700) return 'compact';
-  return available >= 460 ? 'narrow' : 'minimal';
+  if (available >= 720) return 'labels';
+  if (available >= 560) return 'icons';
+  if (available >= 430) return 'compact';
+  return available >= 300 ? 'narrow' : 'minimal';
 }
 
 export function PadToolbar(props: Props) {
@@ -83,7 +82,11 @@ export function PadToolbar(props: Props) {
   useLayoutEffect(() => {
     const element = dock.current;
     if (!element) return;
-    const measure = () => setTier(dockTier(element.clientWidth));
+    const measure = () => {
+      const controls = element.querySelector<HTMLElement>('.pad-view-controls');
+      const reserve = (controls?.offsetWidth ?? 260) + 14;
+      setTier(dockTier(element.clientWidth - reserve));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);

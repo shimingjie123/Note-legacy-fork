@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { registerWorkspaceFlush } from '../../store';
 import { Code2, FilePlus2, Flame, Grid2X2, PanelRight, Pencil, Play, Plus, Redo2, Undo2, Upload, WandSparkles } from 'lucide-react';
 import { EllipsisSymbol } from '../sidebar/ui';
@@ -25,9 +26,10 @@ interface Props {
   onWalkthrough: () => void;
   onSynthesize: () => void;
   run: (method: DrawioMethod, args?: unknown[]) => void;
+  children?: ReactNode;
 }
 
-export function PadHeader({ controller, state, t, shortcut, codeVisible, noteVisible, heatmap, walkthrough, onRename, onCreate, onImport, onCode, onNote, onHeatmap, onWalkthrough, onSynthesize, run }: Props) {
+export function PadHeader({ controller, state, t, shortcut, codeVisible, noteVisible, heatmap, walkthrough, onRename, onCreate, onImport, onCode, onNote, onHeatmap, onWalkthrough, onSynthesize, run, children }: Props) {
   const diagram = state.diagram;
   const unavailable = isPadUnavailable(diagram) || state.privacyPending;
   const disabled = unavailable || !state.visualReady || state.loading;
@@ -84,7 +86,7 @@ export function PadHeader({ controller, state, t, shortcut, codeVisible, noteVis
       onKeyDown={(event) => { event.stopPropagation(); if (event.nativeEvent.isComposing || event.keyCode === 229) return; if (event.key === 'Enter') { event.preventDefault(); void commitRename().catch(controller.report); } else if (event.key === 'Escape') { event.preventDefault(); draft.current.active = false; setRenaming(false); } }}/>
       : <h2 title={diagram?.title} onDoubleClick={startRename}>{diagram?.title || t('节点流图', 'Node Flow')}</h2>}
     {state.saving && <span className="pad-saving" role="status">{t('保存中…', 'Saving…')}</span>}
-    <div className="pad-header-spacer"/>
+    {children ? <div className="pad-header-dock">{children}</div> : <div className="pad-header-spacer"/>}
     <button type="button" className={`pad-icon-button ${noteVisible ? 'is-active' : ''}`} disabled={!diagram || unavailable} title={t('笔记分屏', 'Split Note Pane')} aria-label={t('笔记分屏', 'Split Note Pane')} aria-pressed={noteVisible} onClick={onNote}><PanelRight size={14} strokeWidth={1.75}/></button>
     <button type="button" className={`pad-icon-button ${codeVisible ? 'is-active' : ''}`} disabled={!diagram || unavailable} title={t('画布代码 (DSL)', 'Canvas Code (DSL)')} aria-label={t('画布代码 (DSL)', 'Canvas Code (DSL)')} aria-pressed={codeVisible} onClick={onCode}><Code2 size={14} strokeWidth={1.75}/></button>
     <PadMenu title={t('更多节点流图操作', 'More Node Flow Actions')} label={<EllipsisSymbol size={14.5}/>}>{(close) => <>

@@ -41,3 +41,18 @@
   .pad-canvas-controls .pad-view-controls { right: 8px; top: 10px; padding-inline: 6px; gap: 3px; }
   .pad-view-controls[data-multiple="false"] > .pad-page-switcher, .pad-view-controls .pad-current-page { display: none; }
 }
+
+/* Header-docked page & zoom controls. */
+.pad-workspace-header .pad-header-dock .pad-view-controls {
+  height: 42px; padding: 3px 7px; gap: 4px; border-radius: 13px;
+}
+.pad-workspace-header .pad-header-dock .pad-view-controls > button { height: 30px; border-radius: 7px; }
+.pad-workspace-header .pad-header-dock .pad-view-controls > .pad-page-switcher { max-width: 140px; font-size: 12.5px; padding-inline: 6px; }
+.pad-workspace-header .pad-header-dock .pad-view-controls > .pad-zoom-value { min-width: 42px; font-size: 12px; }
+@container pad-header (max-width: 760px) {
+  .pad-header-dock .pad-view-controls .pad-page-switcher,
+  .pad-header-dock .pad-view-controls .pad-page-divider { display: none; }
+}
+@container pad-header (max-width: 560px) {
+  .pad-header-dock .pad-view-controls { display: none; }
+}

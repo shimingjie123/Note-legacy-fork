@@ -573,6 +573,14 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     );
   }
 
+  const padToolbar = state.diagram && !unavailable && state.visualReady && <PadToolbar tool={state.tool} advancedShapesOpen={state.advancedShapesOpen} walkthrough={steps.length > 0} zoom={state.zoom} selection={state.selection} pages={state.pages} pageId={state.pageId} disabled={!state.visualReady || state.loading || fatalError} t={t} run={run}
+    note={selectedNote} detached={controller.notes.isDetached(state.selection.noteId ?? '')}
+    onOpenNote={openSelectedNote} onBindNote={pickNote} onNewNote={() => createForSelection(false)}
+    onProjectNote={() => noteAction('requestProjectNoteSpec')} onExpandOutline={() => noteAction('expandNoteOutlineDownstream')}
+    onTemplates={() => setTemplatesVisible(true)}
+    onRenamePage={(page) => setDialog({ title: t('重命名页面', 'Rename Page'), initialValue: page.name, submitLabel: t('保存', 'Save'), submit: async (name) => { await controller.run('renamePageById', [page.id, name]); await controller.flush(); } })}
+    onDeletePage={(page) => setDialog({ title: t('删除画布页面？', 'Delete canvas page?'), description: t(`将删除「${page.name}」中的形状与连线。`, `Shapes and edges in “${page.name}” will be removed.`), submitLabel: t('删除', 'Delete'), danger: true, submit: async () => { await controller.run('removePageById', [page.id]); await controller.flush(); } })}/>;
+
   return <div ref={root} className={`pad-workspace ${narrow ? 'pad-narrow' : ''}`} style={{ '--pad-accent': state.diagram?.accentHex || '#C68A12' } as CSSProperties} data-active={active} data-workspace-focus="canvas" onKeyDown={(event) => {
     if (!active || event.nativeEvent.isComposing || event.keyCode === 229 || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
     const primary = environment.isMac ? event.metaKey : event.ctrlKey;
@@ -583,7 +591,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
       onCreate={createDiagram} onRename={rename} onImport={chooseImport} onCode={() => setCodeVisible((value) => !value)}
       onNote={() => guard(toggleSplit)}
       onHeatmap={() => { const next = !heatmap; setHeatmap(next); controller.notes.heatmap = next; guard(() => controller.applyPreferences()); }}
-      onWalkthrough={() => guard(startWalkthrough)} onSynthesize={() => guard(synthesize)} run={run}/>
+      onWalkthrough={() => guard(startWalkthrough)} onSynthesize={() => guard(synthesize)} run={run}>{padToolbar}</PadHeader>
     <input ref={importInput} type="file" accept=".drawio,.xml,.notecanvas" className="pad-file-input" aria-label={t('导入画布文件', 'Import canvas file')} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) guard(() => importDiagram(file)); }}/>
     {bannerError && <div className="pad-error-banner" data-fatal={fatalError || undefined} role="alert"><span>{bannerError}</span><button type="button" onClick={() => { const retryTarget = chosenId; guard(async () => { if (state.privacyPending) { controller.retryVisibility(); } else if (!state.engineReady) { controller.patch({ error: '', failure: null }); setFrameKey((value) => value + 1); } else { try { const outcome = await controller.retry(retryTarget); if (outcome === 'stale' || latestChoice.current !== retryTarget) return; if (outcome === 'missing') { choose(controller.getSnapshot().catalog[0]?.id ?? null); } } catch (reason) { if (latestChoice.current === retryTarget) throw reason; } } }); }}><RefreshCw size={13}/>{t('重试', 'Retry')}</button>{!state.privacyPending && isPadConflict(bannerFailure) && <button type="button" onClick={() => guard(async () => { const copy = await controller.saveConflictCopy(); choose(copy.id); })}>{t('将画布草稿保存为副本', 'Save canvas draft as a copy')}</button>}{!fatalError && !state.writeFailure && <button type="button" aria-label={t('关闭提示', 'Dismiss')} onClick={() => controller.patch({ error: '', failure: null })}><X size={13}/></button>}</div>}
     {state.privacyPending && <div className="pad-privacy-notice" role="status"><LockKeyhole size={16}/><span>{t('正在重新确认笔记的访问权限…', 'Checking access to linked notes…')}</span></div>}
@@ -647,13 +655,6 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
                 <button type="button" disabled={bindingBusy} className="pad-binding-chip is-accent" onClick={pickNote}><Link2 size={12}/>{t('绑定笔记', 'Bind Note')}</button>
               </>}
             </div>}
-            <PadToolbar tool={state.tool} advancedShapesOpen={state.advancedShapesOpen} walkthrough={steps.length > 0} zoom={state.zoom} selection={state.selection} pages={state.pages} pageId={state.pageId} disabled={!state.visualReady || state.loading || fatalError} t={t} run={run}
-              note={selectedNote} detached={controller.notes.isDetached(state.selection.noteId ?? '')}
-              onOpenNote={openSelectedNote} onBindNote={pickNote} onNewNote={() => createForSelection(false)}
-              onProjectNote={() => noteAction('requestProjectNoteSpec')} onExpandOutline={() => noteAction('expandNoteOutlineDownstream')}
-              onTemplates={() => setTemplatesVisible(true)}
-              onRenamePage={(page) => setDialog({ title: t('重命名页面', 'Rename Page'), initialValue: page.name, submitLabel: t('保存', 'Save'), submit: async (name) => { await controller.run('renamePageById', [page.id, name]); await controller.flush(); } })}
-              onDeletePage={(page) => setDialog({ title: t('删除画布页面？', 'Delete canvas page?'), description: t(`将删除「${page.name}」中的形状与连线。`, `Shapes and edges in “${page.name}” will be removed.`), submitLabel: t('删除', 'Delete'), danger: true, submit: async () => { await controller.run('removePageById', [page.id]); await controller.flush(); } })}/>
             {steps.length > 0 && <div className="pad-walkthrough"><button type="button" disabled={stepIndex === 0} aria-label={t('上一步', 'Previous step')} onClick={() => walkTo(stepIndex - 1)}><ChevronLeft size={15}/></button><span>{stepIndex + 1} / {steps.length}</span><strong>{steps[stepIndex].noteId && isPrivateNote(controller.notes.get(steps[stepIndex].noteId!) ?? { id: '', title: '', isLocked: true }) ? t('已锁定笔记', 'Locked Note') : steps[stepIndex].plainTitle}</strong><button type="button" disabled={stepIndex === steps.length - 1} aria-label={t('下一步', 'Next step')} onClick={() => walkTo(stepIndex + 1)}><ChevronRight size={15}/></button><button type="button" aria-label={t('退出演示', 'Exit walkthrough')} onClick={() => setSteps([])}><X size={15}/></button></div>}
           </>}
         </div>
