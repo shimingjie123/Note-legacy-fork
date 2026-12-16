@@ -94,7 +94,7 @@ export function projectPadNote(note: PadNoteSummary): PadNoteProjection {
 /** Native outline expansion skips one title and creates at most ten children. */
 export function padOutlineTitles(note: PadNoteSummary): string[] {
   if (isPrivateNote(note) || note.document === null) return [];
-  const eligible = new Set(['heading', 'subheading', 'checklist', 'bulletList', 'numberedList']);
+  const eligible = new Set(['heading', 'subheading', 'heading4', 'heading5', 'heading6', 'checklist', 'bulletList', 'numberedList']);
   const title = note.title.trim().toLocaleLowerCase();
   const items: string[] = [];
   let skippedTitle = false;

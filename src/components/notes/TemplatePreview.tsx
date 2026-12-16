@@ -30,7 +30,7 @@ function SegmentPreview({ value, attachments, t }: { value: unknown; attachments
     if (style === 'bulletList' || style === 'dashedList' || style === 'numberedList') return <div key={key}
       className={`ax-template-preview-list${style === 'numberedList' ? ' is-numbered' : ''}`}><span aria-hidden="true">{style === 'numberedList' ? '1.' : '•'}</span><span>{content}</span></div>;
     if (style === 'blockQuote') return <div key={key} className="ax-template-preview-quote"><span aria-hidden="true" /><p>{content}</p></div>;
-    const className = ['title', 'heading', 'subheading', 'monostyled'].includes(style) ? style : 'body';
+    const className = ['title', 'heading', 'subheading', 'heading4', 'heading5', 'heading6', 'monostyled'].includes(style) ? style : 'body';
     return <p key={key} className={`ax-template-preview-paragraph is-${className}`}>{content}</p>;
   })}</>;
   if (kind === 'table') {

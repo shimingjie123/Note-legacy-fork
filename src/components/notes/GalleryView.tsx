@@ -38,7 +38,7 @@ function previewLines(value: unknown, title: string): PreviewLine[] {
         const content = items(paragraph.runs).map((run) => text(record(run).text)).join('').trim();
         if (!content) continue;
         if (!skippedTitle && (style === 'title' || content.toLocaleLowerCase() === title.trim().toLocaleLowerCase())) { skippedTitle = true; continue; }
-        const kind = ['title', 'heading', 'subheading'].includes(style) ? 'heading'
+        const kind = ['title', 'heading', 'subheading', 'heading4', 'heading5', 'heading6'].includes(style) ? 'heading'
           : style === 'checklist' ? 'checklist' : ['bulletList', 'dashedList', 'numberedList'].includes(style) ? 'bullet'
           : style === 'monostyled' ? 'code' : 'body';
         result.push({ kind, text: kind === 'code' ? content : formatForDisplay(content), checked: paragraph.isChecked === true });

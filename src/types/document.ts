@@ -3,7 +3,7 @@ import type { EpochSeconds, HexColor, LegacyDatabaseViewType, UUID } from './com
 /** NoteCore/Models/DocumentModels.swift. Optional values may be absent or JSON null. */
 export type HighlightColor = 'purple' | 'pink' | 'orange' | 'mint' | 'blue';
 export type ParagraphStyle =
-  | 'title' | 'heading' | 'subheading' | 'body' | 'monostyled'
+  | 'title' | 'heading' | 'subheading' | 'heading4' | 'heading5' | 'heading6' | 'body' | 'monostyled'
   | 'blockQuote' | 'checklist' | 'bulletList' | 'dashedList' | 'numberedList';
 export type ParagraphAlignment = 'leading' | 'center' | 'trailing';
 export type TaskPriority = 0 | 1 | 2 | 3;

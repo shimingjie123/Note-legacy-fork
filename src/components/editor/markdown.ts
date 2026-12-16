@@ -82,7 +82,7 @@ export function parseMarkdownDocument(value: string, notes: readonly NoteReferen
     let style = "body", body = line, checked = false;
     const heading = trimmed.match(/^(#{1,6})\s+(.*)$/);
     const checklist = trimmed.match(/^(?:-\s+)?\[([ xX])?\]\s+(.*)$/);
-    if (heading) { style = heading[1].length === 1 ? "title" : heading[1].length === 2 ? "heading" : "subheading"; body = heading[2]; }
+    if (heading) { style = ["title", "heading", "subheading", "heading4", "heading5", "heading6"][heading[1].length - 1]; body = heading[2]; }
     else if (checklist) { style = "checklist"; body = checklist[2]; checked = /x/i.test(checklist[1] ?? ""); }
     else if (/^>\s+/.test(trimmed)) { style = "blockQuote"; body = trimmed.replace(/^>\s+/, ""); }
     else if (/^--\s+/.test(trimmed)) { style = "dashedList"; body = trimmed.replace(/^--\s+/, ""); }

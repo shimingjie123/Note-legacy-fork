@@ -115,7 +115,7 @@ fn create_heading_notes(
                 skipped_title = true;
                 continue;
             }
-            if !matches!(style, "heading" | "subheading") { continue; }
+            if !matches!(style, "heading" | "subheading" | "heading4" | "heading5" | "heading6") { continue; }
             let paragraph_id = util::required_str(paragraph, "id")?;
             let child_id = util::new_id();
             let child_document = json!({"schemaVersion":1,"segments":[{"richText":{

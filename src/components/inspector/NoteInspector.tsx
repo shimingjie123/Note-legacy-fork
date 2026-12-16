@@ -197,7 +197,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
         {headings.length === 0 ? <p className="ax-inspector-empty">{t('暂无标题大纲', 'No headings yet')}</p>
           : <div className="ax-inspector-outline">{headings.map((heading) => <button type="button" key={heading.id}
             className={`ax-inspector-heading-row${heading.level === 0 ? ' is-title' : ''}`} title={heading.text}
-            style={{ paddingLeft: `${Math.min(heading.level, 3) * 10}px` }} onClick={() => scrollToHeading(heading.id)}>
+            style={{ paddingLeft: `${Math.min(heading.level, 5) * 10}px` }} onClick={() => scrollToHeading(heading.id)}>
             <span className="ax-inspector-heading-dot" /><span>{heading.text}</span>
           </button>)}</div>}
       </InspectorSection>

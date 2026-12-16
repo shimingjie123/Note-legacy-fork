@@ -20,6 +20,9 @@ pub(crate) fn to_markdown(document: &Value) -> Result<String> {
                         "title" => format!("# {text}"),
                         "heading" => format!("## {text}"),
                         "subheading" => format!("### {text}"),
+                        "heading4" => format!("#### {text}"),
+                        "heading5" => format!("##### {text}"),
+                        "heading6" => format!("###### {text}"),
                         "monostyled" => format!("\u{0060}\u{0060}\u{0060}{}\n{}\n\u{0060}\u{0060}\u{0060}",paragraph["codeLanguage"].as_str().unwrap_or(""),paragraph_text(paragraph)),
                         "blockQuote" => format!("{indent}> {text}"),
                         "checklist" => format!("{indent}- [{}] {text}",if paragraph["isChecked"].as_bool().unwrap_or(false) {"x"} else {" "}),
@@ -102,6 +105,9 @@ pub(crate) fn to_html(document: &Value, title: &str) -> Result<String> {
                         "title" => format!("<h1{attribute}>{text}</h1>"),
                         "heading" => format!("<h2{attribute}>{text}</h2>"),
                         "subheading" => format!("<h3{attribute}>{text}</h3>"),
+                        "heading4" => format!("<h4{attribute}>{text}</h4>"),
+                        "heading5" => format!("<h5{attribute}>{text}</h5>"),
+                        "heading6" => format!("<h6{attribute}>{text}</h6>"),
                         "monostyled" => format!("<pre{attribute}><code>{}</code></pre>",escape_html(&paragraph_text(paragraph))),
                         "blockQuote" => format!("<blockquote{attribute}>{text}</blockquote>"),
                         "checklist" => {
@@ -182,7 +188,7 @@ fn html_run(run: &Value) -> String {
     text
 }
 
-const HTML_STYLE: &str = r##"body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;max-width:740px;margin:40px auto;padding:0 24px;color:#1c1c1e;line-height:1.6}h1{font-size:28px;margin-bottom:12px}h2{font-size:21px;margin-top:22px}h3{font-size:17px;margin-top:16px}
+const HTML_STYLE: &str = r##"body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;max-width:740px;margin:40px auto;padding:0 24px;color:#1c1c1e;line-height:1.6}h1{font-size:28px;margin-bottom:12px}h2{font-size:21px;margin-top:22px}h3{font-size:17px;margin-top:16px}h4{font-size:15px;margin-top:14px}h5{font-size:14px;margin-top:12px}h6{font-size:13px;margin-top:10px;color:#555}
 pre{background:#f4f4f6;padding:12px 14px;border-radius:8px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f0f0f2;padding:1px 4px;border-radius:4px}blockquote{border-left:3px solid #e5a900;padding-left:12px;color:#555;margin-left:0}
 table{border-collapse:collapse;width:100%;margin:14px 0}th,td{border:1px solid #d1d1d6;padding:8px 10px;text-align:left}th{background:#fbf5db}.checked{text-decoration:line-through;color:#8e8e93}hr{border:none;border-top:1px solid #e5e5ea;margin:20px 0}"##;
 

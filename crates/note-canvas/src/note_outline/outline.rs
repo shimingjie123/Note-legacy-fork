@@ -71,7 +71,7 @@ pub(super) fn build(document: &Value, title: &str) -> Result<Node, String> {
                         root.children.push(Node::new(id, paragraph_id, text.to_owned(), false));
                         heading = Some(root.children.len() - 1);
                     }
-                    "subheading" => append(&mut root, heading, Node::new(id, paragraph_id, text.to_owned(), false), false),
+                    "subheading" | "heading4" | "heading5" | "heading6" => append(&mut root, heading, Node::new(id, paragraph_id, text.to_owned(), false), false),
                     "checklist" | "bulletList" | "numberedList" | "dashedList" => {
                         let prefix = if style == "checklist" {
                             if paragraph["isChecked"].as_bool().unwrap_or(false) { "☑ " } else { "☐ " }

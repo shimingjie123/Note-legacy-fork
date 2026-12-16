@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export type JsonRecord = Record<string, unknown>;
 export type SegmentKind = "richText" | "table" | "attachment" | "sketch" | "audio" | "bookmark" | "divider" | "database" | "drawioDiagram" | "latex";
 export type ExternalBlockKind = "attachment" | "audio" | "database" | "drawioDiagram";
-export type ParagraphStyle = "title" | "heading" | "subheading" | "body" | "monostyled" | "blockQuote" | "checklist" | "bulletList" | "dashedList" | "numberedList";
+export type ParagraphStyle = "title" | "heading" | "subheading" | "heading4" | "heading5" | "heading6" | "body" | "monostyled" | "blockQuote" | "checklist" | "bulletList" | "dashedList" | "numberedList";
 export interface NoteReference { id: string; title: string; folderName?: string }
 export interface FormatAnchor { element: HTMLButtonElement; onOpenChange: (open: boolean) => void }
 export interface TaskCategoryReference { id: string; name: string; colorHex?: string; icon?: string }
@@ -48,7 +48,7 @@ export interface NoteEditorProps {
 
 export type EditorCommandName =
   | "bold" | "italic" | "underline" | "strike" | "strikethrough" | "inlineCode"
-  | "title" | "heading" | "subheading" | "body" | "monostyled" | "quote"
+  | "title" | "heading" | "subheading" | "heading4" | "heading5" | "heading6" | "body" | "monostyled" | "quote"
   | "checklist" | "bullet" | "dashed" | "numbered" | "indent" | "outdent"
   | "table" | "link" | "divider" | "latex" | "sketch" | "audio" | "attachment"
   | "database" | "drawioDiagram" | "find" | "undo" | "redo" | "focus"

@@ -51,6 +51,9 @@
 .ax-template-preview-paragraph.is-title { margin-bottom: 2px; font-size: 13.5px; font-weight: 700; color: var(--ax-text); }
 .ax-template-preview-paragraph.is-heading { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--ax-text); }
 .ax-template-preview-paragraph.is-subheading { font-size: 11px; font-weight: 600; }
+.ax-template-preview-paragraph.is-heading4 { font-size: 10.5px; font-weight: 600; }
+.ax-template-preview-paragraph.is-heading5 { font-size: 10px; font-weight: 600; }
+.ax-template-preview-paragraph.is-heading6 { font-size: 9.5px; font-weight: 600; color: var(--ax-text-secondary); }
 .ax-template-preview-paragraph.is-monostyled { padding: 6px; border-radius: 5px; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 9.5px; background: var(--note-control); }
 .ax-template-preview-list { display: flex; align-items: flex-start; gap: 5px; font-size: 10.5px; line-height: 1.25; color: var(--ax-text-secondary); }
 .ax-template-preview-list > :first-child { flex: none; color: var(--template-accent); font-weight: 700; }

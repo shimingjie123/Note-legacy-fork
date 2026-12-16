@@ -71,7 +71,8 @@ export function paragraphText(paragraph: unknown): string {
   return array(record(paragraph).runs).map(run => text(record(run).text)).join("");
 }
 export function headingLevel(style: unknown): number {
-  return style === "title" ? 1 : style === "heading" ? 2 : style === "subheading" ? 3 : 0;
+  return style === "title" ? 1 : style === "heading" ? 2 : style === "subheading" ? 3
+    : style === "heading4" ? 4 : style === "heading5" ? 5 : style === "heading6" ? 6 : 0;
 }
 export function isList(style: unknown): boolean {
   return style === "checklist" || style === "bulletList" || style === "dashedList" || style === "numberedList";

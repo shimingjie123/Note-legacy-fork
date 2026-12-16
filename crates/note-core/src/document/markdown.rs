@@ -80,7 +80,7 @@ pub(crate) fn from_markdown(markdown: &str) -> Value {
         let mut content = if indent>0 {trimmed} else {line};
         let mut checked = false;
         if (1..=6).contains(&heading) && trimmed[heading..].chars().next().is_some_and(char::is_whitespace) {
-            style = if heading==1 {"title"} else if heading==2 {"heading"} else {"subheading"};
+            style = match heading {1=>"title",2=>"heading",3=>"subheading",4=>"heading4",5=>"heading5",_=>"heading6"};
             content = trimmed[heading..].trim_start();
         } else if trimmed==">" || trimmed.starts_with("> ") {
             style="blockQuote"; content=trimmed.strip_prefix("> ").unwrap_or("");
@@ -100,7 +100,7 @@ pub(crate) fn from_markdown(markdown: &str) -> Value {
         let mut p=paragraph(content,style);
         p["runs"]=Value::Array(inline_runs(content));
         p["isChecked"]=json!(checked);
-        if !["title","heading","subheading"].contains(&style) { p["indentLevel"]=json!(indent); }
+        if !["title","heading","subheading","heading4","heading5","heading6"].contains(&style) { p["indentLevel"]=json!(indent); }
         paragraphs.push(p);
         index+=1;
     }

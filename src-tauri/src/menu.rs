@@ -326,9 +326,12 @@ fn edit_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry
 
 fn format_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry>> {
     let menu = submenu(app, "menu.format", "格式", "Format", english, &[
-        ("format.title", "标题", "Title", Some("CmdOrCtrl+Shift+T")),
-        ("format.heading", "一级标题", "Heading", Some("CmdOrCtrl+Shift+H")),
-        ("format.subheading", "二级标题", "Subheading", Some("CmdOrCtrl+Shift+J")),
+        ("format.title", "一级标题", "Heading 1", Some("CmdOrCtrl+Shift+T")),
+        ("format.heading", "二级标题", "Heading 2", Some("CmdOrCtrl+Shift+H")),
+        ("format.subheading", "三级标题", "Heading 3", Some("CmdOrCtrl+Shift+J")),
+        ("format.heading4", "四级标题", "Heading 4", None),
+        ("format.heading5", "五级标题", "Heading 5", None),
+        ("format.heading6", "六级标题", "Heading 6", None),
         ("format.body", "正文", "Body", Some("CmdOrCtrl+Shift+B")),
         ("format.monostyled", "等宽文本", "Monostyled", Some("CmdOrCtrl+Shift+M")),
         ("format.quote", "引用", "Block Quote", Some("CmdOrCtrl+'")),

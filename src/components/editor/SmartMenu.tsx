@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AudioLines, CircleCheck, Code2, Columns3, Command, FileText, FolderCog, Grid2X2, Hash, Heading1, Heading2, Heading3, Link2, List, ListChecks, ListOrdered, Minus, PenLine, PlusCircle, Quote, Sigma, SquareMinus, Table2, Workflow } from "lucide-react";
+import { AudioLines, CircleCheck, Code2, Columns3, Command, FileText, FolderCog, Grid2X2, Hash, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Link2, List, ListChecks, ListOrdered, Minus, PenLine, PlusCircle, Quote, Sigma, SquareMinus, Table2, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { FloatingPanel } from "./FloatingPanel";
 import { useLanguage } from "../common/useLanguage";
@@ -8,9 +8,12 @@ import type { SmartTrigger } from "./smartInput";
 
 export interface SlashItem { key: string; label: string; labelEn: string; description: string; descriptionEn: string; command: EditorCommandName; value?: unknown; keywords: string; icon: LucideIcon }
 export const SLASH_ITEMS: readonly SlashItem[] = [
-  { key: "heading", label: "标题", labelEn: "Heading", description: "大号章节标题", descriptionEn: "Large section heading", command: "heading", keywords: "h2", icon: Heading2 },
-  { key: "subheading", label: "副标题", labelEn: "Subheading", description: "中号小节标题", descriptionEn: "Medium subsection heading", command: "subheading", keywords: "h3", icon: Heading3 },
-  { key: "title", label: "大标题", labelEn: "Title", description: "笔记顶级大标题", descriptionEn: "Top-level note title", command: "title", keywords: "h1", icon: Heading1 },
+  { key: "title", label: "一级标题", labelEn: "Heading 1", description: "笔记顶级大标题", descriptionEn: "Top-level note title", command: "title", keywords: "h1 大标题", icon: Heading1 },
+  { key: "heading", label: "二级标题", labelEn: "Heading 2", description: "大号章节标题", descriptionEn: "Large section heading", command: "heading", keywords: "h2", icon: Heading2 },
+  { key: "subheading", label: "三级标题", labelEn: "Heading 3", description: "中号小节标题", descriptionEn: "Medium subsection heading", command: "subheading", keywords: "h3 副标题", icon: Heading3 },
+  { key: "heading4", label: "四级标题", labelEn: "Heading 4", description: "小号分节标题", descriptionEn: "Small subsection heading", command: "heading4", keywords: "h4", icon: Heading4 },
+  { key: "heading5", label: "五级标题", labelEn: "Heading 5", description: "更小号分节标题", descriptionEn: "Minor subsection heading", command: "heading5", keywords: "h5", icon: Heading5 },
+  { key: "heading6", label: "六级标题", labelEn: "Heading 6", description: "最小号分节标题", descriptionEn: "Smallest subsection heading", command: "heading6", keywords: "h6", icon: Heading6 },
   { key: "checklist", label: "清单", labelEn: "Checklist", description: "支持分类与截止日期的交互式待办清单", descriptionEn: "Interactive to-do list with categories & due dates", command: "checklist", keywords: "check", icon: ListChecks },
   { key: "todo", label: "待办 / 任务", labelEn: "Todo / Task", description: "页内原生任务，支持分类、截止日期与优先级", descriptionEn: "Native in-page task with category, due date & priority", command: "checklist", keywords: "task", icon: CircleCheck },
   { key: "bullet", label: "项目符号列表", labelEn: "Bulleted List", description: "简洁的无序项目符号列表", descriptionEn: "Simple bullet points", command: "bullet", keywords: "ul list", icon: List },

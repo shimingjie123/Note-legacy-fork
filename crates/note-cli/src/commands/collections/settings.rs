@@ -19,7 +19,7 @@ pub fn run(tokens: &[String], session: &mut Session) -> Result<Output> {
         "appearance" => choice(raw,&["system","light","dark"])?,
         "defaultSort" => choice(raw,&["manual","dateEdited","dateCreated","title"])?,
         "sortDirection" => choice(raw,&["ascending","descending"])?,
-        "newNoteStartsWith" => choice(raw,&["title","heading","subheading","body"])?,
+        "newNoteStartsWith" => choice(raw,&["title","heading","subheading","heading4","heading5","heading6","body"])?,
         "accentColorHex" => {
             let digits = raw.trim_start_matches('#');
             if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {

@@ -21,6 +21,9 @@ impl ExportSpan {
             "title" => (22, FontWeight::Bold, false),
             "heading" => (17, FontWeight::Semibold, false),
             "subheading" => (15, FontWeight::Semibold, false),
+            "heading4" => (14, FontWeight::Semibold, false),
+            "heading5" => (13, FontWeight::Semibold, false),
+            "heading6" => (12, FontWeight::Semibold, false),
             "monostyled" => (12, FontWeight::Regular, true),
             _ => (13, FontWeight::Regular, false),
         };

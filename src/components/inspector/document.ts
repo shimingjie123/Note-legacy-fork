@@ -8,7 +8,7 @@ export function inspectDocument(document: unknown) {
   const metrics: NoteMetrics = { wordCount, characterCount, readingMinutes: readingMinutes(wordCount),
     checklistTotal: 0, checklistCompleted: 0 };
   const headings: Heading[] = [];
-  const levels: Record<string, number> = { title: 0, heading: 1, subheading: 2 };
+  const levels: Record<string, number> = { title: 0, heading: 1, subheading: 2, heading4: 3, heading5: 4, heading6: 5 };
   for (const segment of array(object(document).segments)) {
     const rich = object(object(segment).richText);
     for (const entry of array(rich.paragraphs ?? rich._1)) {

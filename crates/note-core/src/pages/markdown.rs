@@ -161,7 +161,7 @@ pub(super) fn from_document(document:&Value,title:&str)->Vec<Value>{
                 if !skipped_title&&style=="title"&&text.trim()==title.trim(){skipped_title=true;continue;}
                 skipped_title=true;
                 let kind=match style{
-                    "title"|"heading"=>"heading1","subheading"=>"heading2","monostyled"=>"codeBlock",
+                    "title"|"heading"=>"heading1","subheading"=>"heading2","heading4"|"heading5"|"heading6"=>"heading3","monostyled"=>"codeBlock",
                     "blockQuote"=>"quote","checklist"=>"todo","bulletList"|"dashedList"=>"bulletList","numberedList"=>"numberedList",_=>"paragraph"
                 };
                 let mut block=blocks::paragraph(&text);block["type"]=json!(kind);

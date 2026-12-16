@@ -11,6 +11,9 @@ export interface EditorTypography {
   title: number;
   heading: number;
   subheading: number;
+  heading4: number;
+  heading5: number;
+  heading6: number;
   mono: number;
   indentStep: number;
   monoIndentStep: number;
@@ -49,6 +52,9 @@ export function resolveTypography(settings: TypographySettings = {}): EditorTypo
     title: halfPoint(25 * fontScale, 13),
     heading: halfPoint(20 * fontScale, 11.5),
     subheading: halfPoint(17 * fontScale, 10),
+    heading4: halfPoint(15.5 * fontScale, 9.5),
+    heading5: halfPoint(14.5 * fontScale, 9),
+    heading6: halfPoint(13.5 * fontScale, 8.5),
     mono: halfPoint(13.5 * fontScale, 8.5),
     indentStep: Math.max(14, Math.round(22 * scale)),
     monoIndentStep: Math.max(12, Math.round(18 * scale)),
@@ -97,6 +103,9 @@ export function applyTypography(settings: TypographySettings = {}, root?: HTMLEl
     '--font-editor-title': metrics.title,
     '--font-editor-heading': metrics.heading,
     '--font-editor-subheading': metrics.subheading,
+    '--font-editor-heading4': metrics.heading4,
+    '--font-editor-heading5': metrics.heading5,
+    '--font-editor-heading6': metrics.heading6,
     '--font-editor-mono': metrics.mono,
     '--editor-indent-step': metrics.indentStep,
     '--editor-mono-indent-step': metrics.monoIndentStep,

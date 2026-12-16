@@ -11,7 +11,8 @@ import type { EditorCommandName, JsonRecord } from "./types";
 export const NATIVE_EDITOR_MENU_COMMANDS: Readonly<Record<string, EditorCommandName>> = {
   "edit.undo": "undo", "edit.redo": "redo", "edit.find": "find", "format.insertLink": "link", "file.attach": "attachment",
   "format.indent": "indent", "format.outdent": "outdent",
-  "format.title": "title", "format.heading": "heading", "format.subheading": "subheading", "format.body": "body",
+  "format.title": "title", "format.heading": "heading", "format.subheading": "subheading",
+  "format.heading4": "heading4", "format.heading5": "heading5", "format.heading6": "heading6", "format.body": "body",
   "format.monostyled": "monostyled", "format.quote": "quote", "format.bold": "bold", "format.italic": "italic", "format.underline": "underline",
   "format.strikethrough": "strike", "format.inlineCode": "inlineCode", "format.checklist": "checklist", "format.bulletList": "bullet",
   "format.dashedList": "dashed", "format.numberedList": "numbered", "format.table": "table", "format.sketch": "sketch",
@@ -21,9 +22,10 @@ export const NATIVE_EDITOR_MENU_COMMANDS: Readonly<Record<string, EditorCommandN
   "format.collapseAll": "collapseAll", "format.expandAll": "expandAll", "format.moveLineUp": "moveLineUp", "format.moveLineDown": "moveLineDown",
 };
 
-/** Only H2 (`heading`) and H3 (`subheading`) fold in Swift `91b9caf`; H1 (`title`) never folds. */
+/** H2–H6 fold as sections; H1 (`title`) never folds, matching the original Swift behavior. */
 export function headingFoldLevel(style: unknown): number {
-  return style === "heading" ? 2 : style === "subheading" ? 3 : 0;
+  return style === "heading" ? 2 : style === "subheading" ? 3
+    : style === "heading4" ? 4 : style === "heading5" ? 5 : style === "heading6" ? 6 : 0;
 }
 
 function isAtVisualStart(node: ProseMirrorNode, parentOffset: number): boolean {
@@ -212,7 +214,9 @@ export function adjustEditorFontSize(editor: Editor, step: -1 | 0 | 1, defaultFo
   const metrics = resolveTypography({ defaultFontSize });
   const nextDelta = (style: unknown, previous: number) => {
     const base = style === "title" ? metrics.title : style === "heading" ? metrics.heading
-      : style === "subheading" ? metrics.subheading : style === "monostyled" ? metrics.mono : metrics.body;
+      : style === "subheading" ? metrics.subheading : style === "heading4" ? metrics.heading4
+      : style === "heading5" ? metrics.heading5 : style === "heading6" ? metrics.heading6
+      : style === "monostyled" ? metrics.mono : metrics.body;
     if (step === 0) return 0;
     const clamped = Math.min(96 - base, Math.max(8 - base, previous + step * 2));
     return Math.sign(clamped) * Math.round(Math.abs(clamped) * 2) / 2;
@@ -244,7 +248,8 @@ export function runEditorCommand(editor: Editor, command: EditorCommandName, val
   if (command === "focus") { editor.commands.focus(); return true; }
   if (!editor.isEditable || editor.view.composing) return false;
   const styleMap: Partial<Record<EditorCommandName, string>> = {
-    title: "title", heading: "heading", subheading: "subheading", body: "body", monostyled: "monostyled",
+    title: "title", heading: "heading", subheading: "subheading",
+    heading4: "heading4", heading5: "heading5", heading6: "heading6", body: "body", monostyled: "monostyled",
     quote: "blockQuote", bullet: "bulletList", dashed: "dashedList", numbered: "numberedList",
   };
   if (styleMap[command]) { editor.commands.focus(); return setParagraphStyle(editor, styleMap[command]); }

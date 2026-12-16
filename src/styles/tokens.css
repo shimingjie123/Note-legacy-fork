@@ -25,6 +25,9 @@
   --font-editor-title: 25px;
   --font-editor-heading: 20px;
   --font-editor-subheading: 17px;
+  --font-editor-heading4: 15.5px;
+  --font-editor-heading5: 14.5px;
+  --font-editor-heading6: 13.5px;
   --font-editor-mono: 13.5px;
   --font-editor: var(--font-editor-body);
   --weight-regular: 400;

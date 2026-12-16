@@ -33,7 +33,8 @@ export function FormatPanel({ editor, anchor, trigger, onClose, onCommand, onHis
   const marks = editor.getAttributes("noteStyle");
   const color = canonicalEditorTextColor(marks.textColorHex);
   const formats: [EditorCommandName, string][] = [
-    ["title", t("大标题", "Title")], ["heading", t("标题", "Heading")], ["subheading", t("副标题", "Subheading")],
+    ["title", t("一级标题", "Heading 1")], ["heading", t("二级标题", "Heading 2")], ["subheading", t("三级标题", "Heading 3")],
+    ["heading4", t("四级标题", "Heading 4")], ["heading5", t("五级标题", "Heading 5")], ["heading6", t("六级标题", "Heading 6")],
     ["body", t("正文", "Body")], ["monostyled", t("等宽", "Mono")],
   ];
   const inline = [

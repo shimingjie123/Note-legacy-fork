@@ -492,7 +492,9 @@ function NoteEditorSession(props: NoteEditorProps) {
   const pixel = (value: number) => value + "px";
   const style = {
     "--ax-editor-body-size": pixel(metrics.body), "--ax-editor-title-size": pixel(metrics.title), "--ax-editor-heading-size": pixel(metrics.heading),
-    "--ax-editor-subheading-size": pixel(metrics.subheading), "--ax-editor-mono-size": pixel(metrics.mono),
+    "--ax-editor-subheading-size": pixel(metrics.subheading),
+    "--ax-editor-heading4-size": pixel(metrics.heading4), "--ax-editor-heading5-size": pixel(metrics.heading5),
+    "--ax-editor-heading6-size": pixel(metrics.heading6), "--ax-editor-mono-size": pixel(metrics.mono),
     "--ax-editor-zoom": metrics.zoomScale, "--ax-editor-scale": metrics.scale,
     "--ax-editor-indent": pixel(metrics.indentStep), "--ax-editor-mono-indent": pixel(metrics.monoIndentStep),
     "--ax-editor-check-leading": pixel(metrics.checklistLeading), "--ax-editor-checkbox": pixel(metrics.checkboxSize), "--ax-editor-marker-gap": pixel(metrics.markerGap),

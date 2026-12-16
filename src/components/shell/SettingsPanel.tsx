@@ -152,8 +152,10 @@ export function SettingsPanel({ standalone = false, authentication, value, error
     { hex: '#34C759', label: t('绿色', 'Green') }, { hex: '#636366', label: t('石墨', 'Graphite') },
   ];
   const styles = [
-    { value: 'title', label: t('标题', 'Title') }, { value: 'heading', label: t('一级标题', 'Heading') },
-    { value: 'subheading', label: t('二级标题', 'Subheading') }, { value: 'body', label: t('正文', 'Body') },
+    { value: 'title', label: t('一级标题', 'Heading 1') }, { value: 'heading', label: t('二级标题', 'Heading 2') },
+    { value: 'subheading', label: t('三级标题', 'Heading 3') }, { value: 'heading4', label: t('四级标题', 'Heading 4') },
+    { value: 'heading5', label: t('五级标题', 'Heading 5') }, { value: 'heading6', label: t('六级标题', 'Heading 6') },
+    { value: 'body', label: t('正文', 'Body') },
     { value: 'monostyled', label: t('等宽文本', 'Monostyled') }, { value: 'blockQuote', label: t('引用', 'Block Quote') },
     { value: 'checklist', label: t('清单', 'Checklist') }, { value: 'bulletList', label: t('项目符号', 'Bulleted List') },
     { value: 'dashedList', label: t('短横线列表', 'Dashed List') }, { value: 'numberedList', label: t('编号列表', 'Numbered List') },
