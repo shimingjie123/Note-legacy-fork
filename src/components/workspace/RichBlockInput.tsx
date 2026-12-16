@@ -25,7 +25,7 @@ import { blockRuns } from './blockTreeModel';
 import { readClipboardText, writeClipboardText } from '../common/clipboard';
 import { IconButton, Popover, t } from './ui';
 
-const highlightColors: Record<string, string> = { purple: '#EBD9FA', pink: '#FFD6E0', orange: '#FFE5C2', mint: '#CCF5F2', blue: '#D1E7FF' };
+const highlightColors: Record<string, string> = { purple: '#EBD9FA', pink: '#FFD6E0', orange: '#FFE5C2', mint: '#CCF5F2', blue: '#D1E7FF', yellow: '#FEF08A', red: '#FECACA', green: '#BBF7D0', indigo: '#C7D2FE', gray: '#E4E4E7' };
 const PRESET_COLOR_VARS = new Map<string, string>(
   EDITOR_TEXT_COLORS.filter(preset => preset.lightHex).flatMap(preset => [
     [preset.lightHex!.toUpperCase(), `var(--ax-editor-color-${preset.id}, ${preset.lightHex})`] as [string, string],

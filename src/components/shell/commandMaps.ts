@@ -6,7 +6,7 @@ import type { ShellCommand } from './useShellCommands';
 /** Shared menu-ID -> NoteEditor command mapping used by main, detached and quick-note windows. */
 export const EDITOR_MENU_COMMANDS = NATIVE_EDITOR_MENU_COMMANDS;
 
-const HIGHLIGHT_MENU_COLORS = ['purple', 'pink', 'orange', 'mint', 'blue', 'none'] as const;
+const HIGHLIGHT_MENU_COLORS = ['purple', 'pink', 'orange', 'mint', 'blue', 'yellow', 'red', 'green', 'indigo', 'gray', 'none'] as const;
 const DATABASE_MENU_VIEWS = ['Table', 'Board', 'List'] as const;
 const TEXT_COLOR_MENU_NAMES = ['graphite', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'] as const;
 const TEXT_COLOR_ALIASES: Readonly<Record<string, string>> = { red: 'crimson', orange: 'coral', green: 'emerald', blue: 'cobalt', pink: 'rose' };

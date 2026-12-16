@@ -1,7 +1,7 @@
 import type { EpochSeconds, HexColor, LegacyDatabaseViewType, UUID } from './common';
 
 /** NoteCore/Models/DocumentModels.swift. Optional values may be absent or JSON null. */
-export type HighlightColor = 'purple' | 'pink' | 'orange' | 'mint' | 'blue';
+export type HighlightColor = 'purple' | 'pink' | 'orange' | 'mint' | 'blue' | 'yellow' | 'red' | 'green' | 'indigo' | 'gray';
 export type ParagraphStyle =
   | 'title' | 'heading' | 'subheading' | 'heading4' | 'heading5' | 'heading6' | 'body' | 'monostyled'
   | 'blockQuote' | 'checklist' | 'bulletList' | 'dashedList' | 'numberedList';

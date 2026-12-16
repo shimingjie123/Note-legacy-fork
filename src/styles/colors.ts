@@ -38,6 +38,11 @@ export const EDITOR_HIGHLIGHTS = {
   orange: '#FF9500',
   mint: '#00C7BE',
   blue: '#007AFF',
+  yellow: '#FFCC00',
+  red: '#FF3B30',
+  green: '#34C759',
+  indigo: '#5856D6',
+  gray: '#8E8E93',
 } as const;
 
 export type EditorHighlightName = keyof typeof EDITOR_HIGHLIGHTS;

@@ -357,6 +357,11 @@ fn format_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::W
         ("format.highlight.orange", "橙色", "Orange", None),
         ("format.highlight.mint", "薄荷绿", "Mint", None),
         ("format.highlight.blue", "蓝色", "Blue", None),
+        ("format.highlight.yellow", "黄色", "Yellow", None),
+        ("format.highlight.red", "红色", "Red", None),
+        ("format.highlight.green", "绿色", "Green", None),
+        ("format.highlight.indigo", "靛蓝", "Indigo", None),
+        ("format.highlight.gray", "灰色", "Gray", None),
         ("", "", "", None),
         ("format.highlight.none", "移除高亮", "Remove Highlight", None),
     ])?)?;

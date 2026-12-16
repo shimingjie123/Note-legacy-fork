@@ -8,6 +8,7 @@ export const SEGMENT_KINDS: readonly SegmentKind[] = [
 export const HIGHLIGHTS: Readonly<Record<string, string>> = EDITOR_HIGHLIGHTS;
 export const HIGHLIGHT_RGB: Readonly<Record<string, readonly [number, number, number]>> = {
   purple: [.686, .322, .871], pink: [1, .176, .333], orange: [1, .584, 0], mint: [0, .780, .745], blue: [0, .478, 1],
+  yellow: [1, .8, 0], red: [1, .231, .188], green: [.204, .780, .349], indigo: [.345, .337, .839], gray: [.557, .557, .576],
 };
 export const TEXT_COLORS: ReadonlyArray<readonly [string, string, string, string, string]> = EDITOR_TEXT_COLORS
   .filter((preset): preset is typeof preset & { lightHex: string; darkHex: string } => preset.lightHex !== null && preset.darkHex !== null)

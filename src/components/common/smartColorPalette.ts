@@ -62,6 +62,11 @@ export const SEQUOIA_HIGHLIGHT_TO_HEX: Readonly<Record<string, string>> = {
   orange: '#FED7AA',
   mint: '#BBF7D0',
   blue: '#BFDBFE',
+  yellow: '#FEF08A',
+  red: '#FECACA',
+  green: '#86EFAC',
+  indigo: '#C7D2FE',
+  gray: '#E4E4E7',
 };
 
 const HEX_TO_SEQUOIA_HIGHLIGHT: Readonly<Record<string, string>> = {
@@ -70,6 +75,11 @@ const HEX_TO_SEQUOIA_HIGHLIGHT: Readonly<Record<string, string>> = {
   '#FED7AA': 'orange',
   '#BBF7D0': 'mint',
   '#BFDBFE': 'blue',
+  '#FEF08A': 'yellow',
+  '#FECACA': 'red',
+  '#86EFAC': 'green',
+  '#C7D2FE': 'indigo',
+  '#E4E4E7': 'gray',
 };
 
 export function normalizeHexColor(raw: string | null | undefined): string | null {

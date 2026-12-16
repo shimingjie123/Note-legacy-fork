@@ -26,6 +26,7 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
   const customColorBtnRef = useRef<HTMLButtonElement>(null);
   const highlightNames: Record<string, string> = {
     purple: t("紫色", "Purple"), pink: t("粉色", "Pink"), orange: t("橙色", "Orange"), mint: t("薄荷绿", "Mint"), blue: t("蓝色", "Blue"),
+    yellow: t("黄色", "Yellow"), red: t("红色", "Red"), green: t("绿色", "Green"), indigo: t("靛蓝", "Indigo"), gray: t("灰色", "Gray"),
   };
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

@@ -23,7 +23,7 @@ export function FormatPanel({ editor, anchor, trigger, onClose, onCommand, onHis
   const [, refresh] = useState(0);
   const [pickerAnchor, setPickerAnchor] = useState<{ x: number; y: number } | null>(null);
   const customColorBtnRef = useRef<HTMLButtonElement>(null);
-  const highlightNames: Record<string, string> = { purple: t("紫色", "Purple"), pink: t("粉色", "Pink"), orange: t("橙色", "Orange"), mint: t("薄荷绿", "Mint"), blue: t("蓝色", "Blue") };
+  const highlightNames: Record<string, string> = { purple: t("紫色", "Purple"), pink: t("粉色", "Pink"), orange: t("橙色", "Orange"), mint: t("薄荷绿", "Mint"), blue: t("蓝色", "Blue"), yellow: t("黄色", "Yellow"), red: t("红色", "Red"), green: t("绿色", "Green"), indigo: t("靛蓝", "Indigo"), gray: t("灰色", "Gray") };
   useEffect(() => { const listener = () => refresh(value => value + 1); editor.on("transaction", listener); return () => { editor.off("transaction", listener); }; }, [editor]);
   useEffect(() => {
     trigger?.onOpenChange(true);
