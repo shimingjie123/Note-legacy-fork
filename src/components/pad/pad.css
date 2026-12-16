@@ -61,22 +61,22 @@
 .pad-workspace:has(.pad-error-banner[data-fatal="true"]) .pad-drawio-frame { pointer-events: none; }
 .pad-canvas-controls { pointer-events: none; position: absolute; inset: 0; z-index: 3; }
 .pad-floating-tools, .pad-view-controls, .pad-binding-pill, .pad-walkthrough { position: absolute; display: flex; align-items: center; pointer-events: auto; background: color-mix(in srgb, var(--pad-paper) 88%, transparent); backdrop-filter: blur(20px) saturate(1.35); -webkit-backdrop-filter: blur(20px) saturate(1.35); border: .75px solid var(--pad-line); box-shadow: 0 3px 12px rgb(0 0 0 / 8%), 0 .5px 2px rgb(0 0 0 / 6%); }
-.pad-floating-tools { left: 14px; bottom: 12px; gap: 4px; padding: 5px 8px; border-radius: 15px; }
+.pad-floating-tools { left: 14px; top: 12px; bottom: auto; gap: 5px; padding: 6px 9px; border-radius: 16px; }
 .pad-floating-tools, .pad-view-controls { background: color-mix(in srgb, var(--note-control, var(--pad-surface)) 82%, transparent); border: 0; box-shadow: inset 0 0 0 .8px var(--note-glass-border, var(--pad-line)), 0 4px 10px rgb(0 0 0 / 8%); }
-.pad-floating-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 0; height: 30px; width: 30px; border-radius: 8px; border: .75px solid transparent; color: var(--pad-secondary); }
+.pad-floating-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 0; height: 36px; width: 36px; border-radius: 9px; border: .75px solid transparent; color: var(--pad-secondary); }
 .pad-floating-tools button:hover:not(:disabled), .pad-view-controls button:hover:not(:disabled) { background: var(--note-hover, var(--pad-hover)); border-color: var(--note-hairline, var(--pad-line)); color: var(--pad-ink); }
 .pad-floating-tools button:is(.is-active,.is-open) { color: var(--pad-accent-ink); background: color-mix(in srgb, var(--pad-accent) 15%, transparent); border-color: color-mix(in srgb, var(--pad-accent) 36%, transparent); }
 .pad-dock-modes, .pad-primary-shapes, .pad-dock-pills { display: flex; align-items: center; }
-.pad-dock-modes { position: relative; isolation: isolate; gap: 2px; padding: 2px; background: color-mix(in srgb, var(--note-control, var(--pad-surface)) 65%, transparent); border-radius: 10px; }
-.pad-dock-modes button { height: 28px; color: var(--pad-ink); border-color: transparent; }
+.pad-dock-modes { position: relative; isolation: isolate; gap: 2px; padding: 2px; background: color-mix(in srgb, var(--note-control, var(--pad-surface)) 65%, transparent); border-radius: 11px; }
+.pad-dock-modes button { height: 34px; color: var(--pad-ink); border-color: transparent; }
 .pad-floating-tools .pad-dock-modes button.is-active { color: var(--pad-accent-ink); border-color: transparent; background: transparent; }
 .pad-dock-modes::before {
-  content: ""; position: absolute; z-index: -1; left: 2px; top: 2px; width: 30px; height: 28px; border-radius: 8px;
+  content: ""; position: absolute; z-index: -1; left: 2px; top: 2px; width: 36px; height: 34px; border-radius: 9px;
   transition: translate var(--duration-snappy) var(--ease-snappy), opacity var(--duration-hover) ease-out;
   background: var(--surface-elevated, var(--pad-paper));
   box-shadow: inset 0 0 0 .8px color-mix(in srgb, var(--pad-accent) 36%, transparent), 0 1px 3px rgb(0 0 0 / 8%);
 }
-.pad-dock-modes[data-tool="pan"]::before { translate: 32px 0; }
+.pad-dock-modes[data-tool="pan"]::before { translate: 38px 0; }
 .pad-dock-modes[data-tool="connect"]::before { opacity: 0; }
 .pad-floating-tools button, .pad-view-controls button {
   transition: background-color var(--duration-hover) ease-out, color var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out, scale var(--duration-press) var(--ease-press);
@@ -84,22 +84,22 @@
 .pad-floating-tools button:active:not(:disabled) { scale: .94; }
 .pad-floating-tools .pad-dock-pills button:active:not(:disabled) { scale: .96; }
 .pad-workspace-header .pad-icon-button:active:not(:disabled) { transform: scale(.94); }
-.pad-primary-shapes { gap: 2.5px; }
-.pad-primary-shapes button:not(.pad-shapes-menu) { width: 32px; height: 32px; border-radius: 8.5px; font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-size: 13.5px; font-weight: 600; }
-.pad-tool-divider { width: 1px; height: 20px; margin: 0 3px; background: var(--pad-line); }
-.pad-dock-pills { gap: 3px; }
-.pad-dock-pills button { width: auto; min-width: 32px; padding: 0 8px; border-radius: 8.5px; background: color-mix(in srgb, var(--note-control, var(--pad-surface)) 55%, transparent); color: var(--pad-ink); white-space: nowrap; font-weight: 500; font-size: 12px; }
-.pad-dock-dot { width: 5.5px; height: 5.5px; flex: 0 0 5.5px; border-radius: 50%; background: var(--pad-accent); }
-.pad-floating-tools[data-tier='labels'] .pad-dock-pills button { padding-inline: 9px; }
+.pad-primary-shapes { gap: 3px; }
+.pad-primary-shapes button:not(.pad-shapes-menu) { width: 37px; height: 37px; border-radius: 9.5px; font-family: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; font-size: 15.5px; font-weight: 600; }
+.pad-tool-divider { width: 1px; height: 24px; margin: 0 4px; background: var(--pad-line); }
+.pad-dock-pills { gap: 4px; }
+.pad-dock-pills button { width: auto; min-width: 36px; padding: 0 9px; border-radius: 9.5px; background: color-mix(in srgb, var(--note-control, var(--pad-surface)) 55%, transparent); color: var(--pad-ink); white-space: nowrap; font-weight: 500; font-size: 13px; }
+.pad-dock-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--pad-accent); }
+.pad-floating-tools[data-tier='labels'] .pad-dock-pills button { padding-inline: 10px; }
 .pad-floating-tools[data-tier='minimal'] { gap: 2.5px; }
-.pad-floating-tools .pad-dock-overflow { width: 28px; }
-.pad-workspace .pad-connect-hint { gap: 8px; top: 12px; padding: 7px 13px; border-radius: 99px; font-size: 12px; color: var(--pad-ink); }
+.pad-floating-tools .pad-dock-overflow { width: 34px; }
+.pad-workspace .pad-connect-hint { gap: 8px; top: 66px; padding: 7px 13px; border-radius: 99px; font-size: 12px; color: var(--pad-ink); }
 .pad-connect-hint > svg { color: var(--pad-accent-ink); }
 .pad-connect-hint button { white-space: nowrap; }
 @container pad-canvas (max-width: 620px) { .pad-walkthrough { bottom: 58px; } }
 @container pad-canvas (max-width: 419px) { .pad-floating-tools { left: 8px; } }
 @container pad-canvas (max-width: 350px) { .pad-binding-pill .pad-binding-label { max-width: 130px; } }
-.pad-binding-pill { z-index: 3; top: 12px; left: 50%; transform: translateX(-50%); gap: 6px; border-radius: 12px; padding: 4.5px 8px; max-width: calc(100% - 28px); min-height: 32px; color: var(--pad-secondary); }
+.pad-binding-pill { z-index: 3; top: 68px; left: 50%; transform: translateX(-50%); gap: 6px; border-radius: 12px; padding: 4.5px 8px; max-width: calc(100% - 28px); min-height: 32px; color: var(--pad-secondary); }
 .pad-binding-pill { animation: pad-binding-appear var(--duration-snappy) var(--ease-snappy); }
 @keyframes pad-binding-appear { from { opacity: 0; translate: 0 -100%; } }
 .pad-binding-pill > button { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--pad-accent-ink); font-size: 11.5px; font-weight: 600; white-space: nowrap; }

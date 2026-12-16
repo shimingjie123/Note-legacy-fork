@@ -364,9 +364,9 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
       <span>{t('单击连线选中并修改样式 · 双击连线编辑标签', 'Click any line to style or reverse · Double-click a line to label it')}</span></div>}
     <div className="map-canvas-bottom" onPointerDown={event => event.stopPropagation()}>
       <div className="map-zoom-pill">
-        <button aria-label={t('缩小', 'Zoom out')} onClick={() => applyViewport(zoomAround(viewportRef.current, viewportRef.current.zoom - 0.15))}><Minus size={12} /></button>
+        <button aria-label={t('缩小', 'Zoom out')} onClick={() => applyViewport(zoomAround(viewportRef.current, viewportRef.current.zoom - 0.15))}><Minus size={17} /></button>
         <button className="map-zoom-label" onClick={fit} title={t('点击适应画布', 'Click to fit view')}>{Math.round(viewport.zoom * 100)}%</button>
-        <button aria-label={t('放大', 'Zoom in')} onClick={() => applyViewport(zoomAround(viewportRef.current, viewportRef.current.zoom + 0.15))}><Plus size={12} /></button>
+        <button aria-label={t('放大', 'Zoom in')} onClick={() => applyViewport(zoomAround(viewportRef.current, viewportRef.current.zoom + 0.15))}><Plus size={17} /></button>
       </div>
       {props.children}
     </div>

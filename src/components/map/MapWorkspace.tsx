@@ -453,7 +453,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
         event.preventDefault();
         setMenu({ kind: 'overflow', anchor: { x: event.clientX, y: event.clientY } });
       }}>
-      <TopologySymbol size={15} strokeWidth={1.9} className="map-accent" />
+      <TopologySymbol size={19} strokeWidth={1.9} className="map-accent" />
       {renamingMap && map ? <MapInlineField value={map.title} label={t('图谱名称', 'Map title')} onCancel={() => setRenamingMap(false)}
         onCommit={title => { setRenamingMap(false); if (title && title !== map.title) run(state.mutate(current => ({ ...current, title })).then(() => useWorkspaceStore.getState().refresh())); }} />
         : <strong onDoubleClick={() => { if (map) setRenamingMap(true); }}>{map?.title || t('图谱', 'Map')}</strong>}
@@ -462,10 +462,10 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
       {state.saving && <span className="map-save-dot" aria-label={t('正在保存', 'Saving')} />}
       {map && <>
         <button className="map-pill is-accent" onClick={addAtCenter} title={t('在画布中央快速新建节点（双击空白处也可新建）', 'Create a new node on canvas (or double-click empty space)')}
-          aria-label={t('新建节点', 'New Node')}><Plus size={11} strokeWidth={2.8} /><span>{t('新建节点', 'New Node')}</span></button>
-        <button className="map-icon-button" onClick={() => run(autoLayout())} title={t('自动整理布局', 'Auto Layout')} aria-label={t('自动整理布局', 'Auto Layout')}><MapLayoutSymbol size={16} strokeWidth={1.65} /></button>
-        <button className="map-icon-button" onClick={() => canvas.current?.fit()} title={t('适应画布', 'Fit to View')} aria-label={t('适应画布', 'Fit to View')}><MapFitSymbol size={14} strokeWidth={1.65} /></button>
-        <button className="map-button" onClick={() => run(openCode())} title={t('导出拓扑代码或根据代码渲染图谱', 'Export topology code or render map from code')}><CodeXml size={14} strokeWidth={2} /><span>{t('代码', 'Code')}</span></button>
+          aria-label={t('新建节点', 'New Node')}><Plus size={15} strokeWidth={2.8} /><span>{t('新建节点', 'New Node')}</span></button>
+        <button className="map-icon-button" onClick={() => run(autoLayout())} title={t('自动整理布局', 'Auto Layout')} aria-label={t('自动整理布局', 'Auto Layout')}><MapLayoutSymbol size={19} strokeWidth={1.65} /></button>
+        <button className="map-icon-button" onClick={() => canvas.current?.fit()} title={t('适应画布', 'Fit to View')} aria-label={t('适应画布', 'Fit to View')}><MapFitSymbol size={18} strokeWidth={1.65} /></button>
+        <button className="map-button" onClick={() => run(openCode())} title={t('导出拓扑代码或根据代码渲染图谱', 'Export topology code or render map from code')}><CodeXml size={17} strokeWidth={2} /><span>{t('代码', 'Code')}</span></button>
       </>}
     </header>
     {!masked && (message || state.error || state.recovery) && <div className="map-error" role="alert" data-conflict-entity={state.conflict?.entity}><span>{state.conflict ? t('图谱已有较新版本；本地草稿已保留。 ', 'A newer map version exists; your local draft is retained. ') : ''}{message || state.error || t('本地草稿已保留，可另存为新图谱。', 'Your local draft is retained and can be saved as a new map.')}</span>
@@ -516,8 +516,8 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
       </ResizableSplit>}
     </div> : !masked && <div className="map-workspace-empty"><TopologySymbol size={36} strokeWidth={1.2} /><h2>{t('暂无图谱或脑图', 'No Map Selected')}</h2>
       <div style={{ display: 'flex', gap: 10 }}>
-        <button className="map-button is-primary" disabled={busy} onClick={() => { void createMap('topology'); }}><Plus size={15} />{t('新建图谱', 'New Map')}</button>
-        <button className="map-button" disabled={busy} onClick={() => { void createMap('mindmap'); }}><MindMapSymbol size={15} />{t('新建脑图', 'New Mind Map')}</button>
+        <button className="map-button is-primary" disabled={busy} onClick={() => { void createMap('topology'); }}><Plus size={17} />{t('新建图谱', 'New Map')}</button>
+        <button className="map-button" disabled={busy} onClick={() => { void createMap('mindmap'); }}><MindMapSymbol size={17} />{t('新建脑图', 'New Mind Map')}</button>
       </div></div>}
     {!masked && menu?.kind === 'binding' && bindingNode && <MapBindingPopover anchor={menu.anchor} node={bindingNode} notes={projectedNotes} busy={busy} translate={t}
       onChoose={choice => { void bind(bindingNode.id, choice); }} onClose={() => setMenu(null)} />}

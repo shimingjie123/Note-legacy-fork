@@ -640,7 +640,7 @@ export function MindMapWorkspace({
   return <section className="note-map-theme mind-workspace" aria-label={t('思维导图工作区', 'Mind Map Workspace')}>
     {!masked && <header className="mind-header">
       <div className="mind-header-title-wrap">
-        <MindMapSymbol size={16} className="mind-header-icon" strokeWidth={1.75} />
+        <MindMapSymbol size={19} className="mind-header-icon" strokeWidth={1.75} />
         {renamingMap
           ? <MapInlineField value={map.title} label={t('脑图名称', 'Mind Map Name')}
             onCommit={title => {
@@ -663,25 +663,25 @@ export function MindMapWorkspace({
         <button type="button" className="mind-pill-btn is-primary"
           onClick={() => handleAddChild(selectedTopicId ?? sheet.root.id)}
           title={t('添加子主题 (Tab)', 'Add Subtopic (Tab)')}>
-          <Plus size={13} strokeWidth={2.3} /><span>{t('子主题', 'Subtopic')}</span>
+          <Plus size={16} strokeWidth={2.3} /><span>{t('子主题', 'Subtopic')}</span>
         </button>
         <button type="button" className="mind-pill-btn"
           aria-expanded={popover?.kind === 'structure' && !popover.branchOnly}
           onClick={e => togglePopover({ kind: 'structure', anchor: e.currentTarget, branchOnly: false })}
           title={t('切换骨架结构', 'Switch Structure')}>
-          <LayoutGrid size={13} /><span>{t('骨架', 'Structure')}</span>
+          <LayoutGrid size={16} /><span>{t('骨架', 'Structure')}</span>
         </button>
         <button type="button" className="mind-pill-btn"
           aria-expanded={popover?.kind === 'theme'}
           onClick={e => togglePopover({ kind: 'theme', anchor: e.currentTarget })}
           title={t('主题与分支样式', 'Theme & Branch Style')}>
-          <Palette size={13} /><span>{t('风格', 'Style')}</span>
+          <Palette size={16} /><span>{t('风格', 'Style')}</span>
         </button>
         <button type="button" className="mind-pill-btn"
           aria-expanded={popover?.kind === 'overflow'}
           onClick={e => togglePopover({ kind: 'overflow', anchor: e.currentTarget })}
           aria-label={t('更多操作', 'More actions')}>
-          <MoreHorizontal size={14} />
+          <MoreHorizontal size={18} />
         </button>
       </div>
     </header>}
@@ -753,11 +753,11 @@ export function MindMapWorkspace({
         {/* Signature Note Note Floating Bottom Dock */}
         <div className={'mind-bottom-hud' + (hasOpenPane ? ' is-compact' : '')}>
           <div className="mind-hud-pill">
-            <button type="button" className="mind-hud-btn" title={t('缩小', 'Zoom Out')} onClick={() => canvasRef.current?.zoomBy(1 / 1.15)}><Minus size={13} /></button>
+            <button type="button" className="mind-hud-btn" title={t('缩小', 'Zoom Out')} onClick={() => canvasRef.current?.zoomBy(1 / 1.15)}><Minus size={18} /></button>
             {!hasOpenPane && <button type="button" className="mind-zoom-label" title={t('重置缩放', 'Reset Zoom')} onClick={() => canvasRef.current?.resetZoom()}>{zoomPct}%</button>}
-            <button type="button" className="mind-hud-btn" title={t('放大', 'Zoom In')} onClick={() => canvasRef.current?.zoomBy(1.15)}><Plus size={13} /></button>
+            <button type="button" className="mind-hud-btn" title={t('放大', 'Zoom In')} onClick={() => canvasRef.current?.zoomBy(1.15)}><Plus size={17} /></button>
             <div className="mind-hud-sep" />
-            <button type="button" className="mind-hud-btn" title={t('适应画布 (⌘0)', 'Fit to View')} onClick={() => canvasRef.current?.fit()}><MapFitSymbol size={14} /></button>
+            <button type="button" className="mind-hud-btn" title={t('适应画布 (⌘0)', 'Fit to View')} onClick={() => canvasRef.current?.fit()}><MapFitSymbol size={18} /></button>
           </div>
 
           {selectedTopic && (
@@ -765,7 +765,7 @@ export function MindMapWorkspace({
               <button type="button" className="mind-hud-btn is-accent" disabled={busy}
                 onClick={() => handleOpenOrBindTopicNote(selectedTopic.id)}
                 title={t('打开或绑定笔记 (⌘O)', 'Open or Bind Note (⌘O)')}>
-                <FileText size={13} />
+                <FileText size={17} />
                 <span>{getTopicBinding(selectedTopic).kind !== 'none'
                   ? (openTopicId === selectedTopic.id ? t('收起笔记', 'Close') : t('打开笔记', 'Open Note'))
                   : t('绑定笔记', 'Bind Note')}</span>
@@ -774,51 +774,51 @@ export function MindMapWorkspace({
                 aria-expanded={popover?.kind === 'binding' && popover.topicId === selectedTopic.id}
                 onClick={e => togglePopover({ kind: 'binding', anchor: e.currentTarget, topicId: selectedTopic.id })}
                 title={t('管理笔记绑定', 'Note Binding')}>
-                <Link size={13} />{!hasOpenPane && <span>{t('绑定', 'Link')}</span>}
+                <Link size={17} />{!hasOpenPane && <span>{t('绑定', 'Link')}</span>}
               </button>
               <div className="mind-hud-sep" />
               <button type="button" className="mind-hud-btn" onClick={() => handleAddChild(selectedTopic.id)} title={t('添加子主题 (Tab)', 'Add Subtopic (Tab)')}>
-                <GitBranch size={13} />{!hasOpenPane && <span>{t('子主题', 'Child')}</span>}
+                <GitBranch size={17} />{!hasOpenPane && <span>{t('子主题', 'Child')}</span>}
               </button>
               {selectedTopic.id !== sheet.root.id && (
                 <button type="button" className="mind-hud-btn" onClick={() => handleAddSibling(selectedTopic.id)} title={t('添加同级主题 (Enter)', 'Add Sibling (Enter)')}>
-                  <Plus size={13} />{!hasOpenPane && <span>{t('同级', 'Sibling')}</span>}
+                  <Plus size={17} />{!hasOpenPane && <span>{t('同级', 'Sibling')}</span>}
                 </button>
               )}
               <button type="button" className="mind-hud-btn"
                 aria-expanded={popover?.kind === 'structure' && Boolean(popover.branchOnly)}
                 onClick={e => togglePopover({ kind: 'structure', anchor: e.currentTarget, branchOnly: true })}
                 title={t('分支局部骨架', 'Branch Structure')}>
-                <LayoutGrid size={13} />
+                <LayoutGrid size={17} />
               </button>
               <button type="button" className="mind-hud-btn"
                 aria-expanded={popover?.kind === 'annotate' && popover.topicId === selectedTopic.id}
                 onClick={e => togglePopover({ kind: 'annotate', anchor: e.currentTarget, topicId: selectedTopic.id })}
                 title={t('标注：外框 / 概要 / 标注 / 联系线', 'Annotate: Boundary / Summary / Callout / Link')}>
-                <SquareDashed size={13} />
+                <SquareDashed size={17} />
               </button>
               <button type="button" className="mind-hud-btn"
                 aria-expanded={popover?.kind === 'color' && popover.topicId === selectedTopic.id}
                 onClick={e => togglePopover({ kind: 'color', anchor: e.currentTarget, topicId: selectedTopic.id })}
                 title={t('节点颜色', 'Topic Color')}>
-                <span style={{ width: 12, height: 12, borderRadius: '50%', background: selectedTopic.style?.fill || '#E5A900', border: '1px solid rgba(0,0,0,0.2)' }} />
+                <span style={{ width: 15, height: 15, borderRadius: '50%', background: selectedTopic.style?.fill || '#E5A900', border: '1px solid rgba(0,0,0,0.2)' }} />
               </button>
               {(selectedTopic.children?.length ?? 0) > 0 && (
                 <button type="button" className="mind-hud-btn" onClick={() => handleToggleCollapse(selectedTopic.id)} title={t('折叠/展开分支 (⌘/)', 'Fold/Unfold Branch')}>
-                  {selectedTopic.collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                  {selectedTopic.collapsed ? <ChevronRight size={18} /> : <ChevronDown size={18} />}
                 </button>
               )}
               {selectedTopic.id !== sheet.root.id && (
                 <button type="button" className="mind-hud-btn is-danger" onClick={() => handleDeleteTopic(selectedTopic.id)} title={t('删除节点', 'Delete Topic')}>
-                  <Trash2 size={13} />
+                  <Trash2 size={17} />
                 </button>
               )}
             </div>
           )}
 
           <div className="mind-hud-pill">
-            <button type="button" className="mind-hud-btn" disabled={!state.canUndo} onClick={handleUndo} title={t('撤销 (⌘Z)', 'Undo')}><Undo2 size={13} /></button>
-            <button type="button" className="mind-hud-btn" disabled={!state.canRedo} onClick={handleRedo} title={t('重做 (⇧⌘Z)', 'Redo')}><Redo2 size={13} /></button>
+            <button type="button" className="mind-hud-btn" disabled={!state.canUndo} onClick={handleUndo} title={t('撤销 (⌘Z)', 'Undo')}><Undo2 size={18} /></button>
+            <button type="button" className="mind-hud-btn" disabled={!state.canRedo} onClick={handleRedo} title={t('重做 (⇧⌘Z)', 'Redo')}><Redo2 size={18} /></button>
           </div>
         </div>
       </div>
@@ -1021,7 +1021,7 @@ export function MindMapWorkspace({
           })));
           setPopover(null);
         }}><ChevronsDownUp size={14} /><span>{t('折叠至一级分支', 'Collapse to Level 1')}</span></button>
-        <button className="map-menu-row" onClick={() => { canvasRef.current?.fit(); setPopover(null); }}><MapFitSymbol size={14} /><span>{t('适应画布', 'Fit to View')}</span></button>
+        <button className="map-menu-row" onClick={() => { canvasRef.current?.fit(); setPopover(null); }}><MapFitSymbol size={18} /><span>{t('适应画布', 'Fit to View')}</span></button>
       </MapPopover>
     )}
 

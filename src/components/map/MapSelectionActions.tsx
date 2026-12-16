@@ -14,17 +14,17 @@ export function MapSelectionActions(props: SelectionActionProps) {
   const { node, edge, translate: t } = props;
   if (node) return <div className="map-actions" role="toolbar" aria-label={t('节点操作', 'Node actions')}>
     {node.noteBinding.kind !== 'none' && <button className="map-pill is-accent" onClick={props.onOpenNote}>
-      {node.noteBinding.kind === 'detachedMapNote' ? <MapNoteSymbol size={14} /> : <FileText size={14} />}
+      {node.noteBinding.kind === 'detachedMapNote' ? <MapNoteSymbol size={17} /> : <FileText size={17} />}
       <span>{props.openNoteNodeId === node.id ? t('收起笔记', 'Close Note') : t('打开笔记', 'Open Note')}</span>
     </button>}
-    <button className="map-pill" onClick={event => props.onBinding(event.currentTarget)}><Link size={13} />
+    <button className="map-pill" onClick={event => props.onBinding(event.currentTarget)}><Link size={17} />
       <span>{node.noteBinding.kind === 'none' ? t('绑定笔记', 'Bind Note') : t('更改绑定', 'Binding')}</span></button>
     <button className="map-color-button" onClick={event => props.onColor(event.currentTarget)} title={t('节点颜色', 'Node Color')} aria-label={t('节点颜色', 'Node Color')}>
       <span style={{ background: node.colorHex || 'var(--map-text-tertiary)' }} />
     </button>
-    {canRenameNode(node) && <button className="map-icon-button" onClick={props.onRename} title={t('重命名节点', 'Rename Node')} aria-label={t('重命名节点', 'Rename Node')}><Pencil size={13} /></button>}
+    {canRenameNode(node) && <button className="map-icon-button" onClick={props.onRename} title={t('重命名节点', 'Rename Node')} aria-label={t('重命名节点', 'Rename Node')}><Pencil size={17} /></button>}
     <span className="map-action-divider" />
-    <button className="map-icon-button is-destructive" onClick={props.onDelete} title={t('删除节点', 'Delete Node')} aria-label={t('删除节点', 'Delete Node')}><Trash2 size={13} /></button>
+    <button className="map-icon-button is-destructive" onClick={props.onDelete} title={t('删除节点', 'Delete Node')} aria-label={t('删除节点', 'Delete Node')}><Trash2 size={17} /></button>
   </div>;
   if (edge) return <EdgeActions key={edge.id} {...props} edge={edge} />;
   return null;
@@ -43,11 +43,11 @@ function EdgeActions({ edge, translate: t, onEdgeChange, onColor, onDelete, onRe
         if (event.key === 'Escape') { event.preventDefault(); setLabel(edge.label); }
       }} />
     <span className="map-action-divider" />
-    <button className="map-icon-button map-control-fill" onClick={onReverse} title={t('反转连线方向', 'Reverse Direction')} aria-label={t('反转连线方向', 'Reverse Direction')}><ArrowLeftRight size={13} /></button>
+    <button className="map-icon-button map-control-fill" onClick={onReverse} title={t('反转连线方向', 'Reverse Direction')} aria-label={t('反转连线方向', 'Reverse Direction')}><ArrowLeftRight size={17} /></button>
     <button className="map-icon-button map-control-fill" onClick={() => onEdgeChange({ arrowStyle: nextArrow })}
       title={t('切换箭头样式（单向 / 双向 / 无箭头）', 'Cycle arrow style (Directed / Bidirectional / Line)')}
       aria-label={t('切换箭头样式', 'Cycle arrow style')}>
-      {edge.arrowStyle === 'directed' ? <ArrowRight size={13} /> : edge.arrowStyle === 'bidirectional' ? <ArrowLeftRight size={13} /> : <Minus size={13} />}
+      {edge.arrowStyle === 'directed' ? <ArrowRight size={17} /> : edge.arrowStyle === 'bidirectional' ? <ArrowLeftRight size={17} /> : <Minus size={17} />}
     </button>
     <button className="map-line-style" onClick={() => onEdgeChange({ style: edge.style === 'solid' ? 'dashed' : 'solid' })}
       title={t('切换实线 / 虚线', 'Toggle Solid / Dashed')}>{edge.style === 'solid' ? t('实线', 'Solid') : t('虚线', 'Dashed')}</button>
@@ -55,6 +55,6 @@ function EdgeActions({ edge, translate: t, onEdgeChange, onColor, onDelete, onRe
       <span style={{ background: edge.colorHex || 'var(--map-text-tertiary)' }} />
     </button>
     <span className="map-action-divider" />
-    <button className="map-icon-button is-destructive" onClick={onDelete} title={t('删除连线', 'Delete Edge')} aria-label={t('删除连线', 'Delete Edge')}><Trash2 size={13} /></button>
+    <button className="map-icon-button is-destructive" onClick={onDelete} title={t('删除连线', 'Delete Edge')} aria-label={t('删除连线', 'Delete Edge')}><Trash2 size={17} /></button>
   </div>;
 }
