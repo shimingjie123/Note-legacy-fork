@@ -65,9 +65,9 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
     }}>
     <div className="ax-format-group">
       <button type="button" title={t("撤销", "Undo") + " (" + shortcutLabel("Z") + ")"} aria-label={t("撤销", "Undo")}
-        onClick={() => onCommand("undo")}><Undo2 size={15} /></button>
+        onClick={() => onCommand("undo")}><Undo2 size={18} /></button>
       <button type="button" title={t("重做", "Redo") + " (" + shortcutLabel("Z", { shift: true }) + ")"} aria-label={t("重做", "Redo")}
-        onClick={() => onCommand("redo")}><Redo2 size={15} /></button>
+        onClick={() => onCommand("redo")}><Redo2 size={18} /></button>
     </div>
     <span className="ax-format-sep" aria-hidden="true" />
     <div className="ax-format-group ax-format-styles">
@@ -80,22 +80,22 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
         title={shortcut ? label + " (" + shortcut + ")" : label} aria-label={label} aria-pressed={!!usable?.isActive(command)}
         onClick={() => onCommand(command)}>{letter}</button>)}
       <button type="button" title={t("行内代码", "Inline Code") + " (" + shortcutLabel("E") + ")"} aria-label={t("行内代码", "Inline Code")}
-        aria-pressed={!!usable?.isActive("code")} onClick={() => onCommand("inlineCode")}><CodeXml size={14} /></button>
+        aria-pressed={!!usable?.isActive("code")} onClick={() => onCommand("inlineCode")}><CodeXml size={17} /></button>
     </div>
     <span className="ax-format-sep" aria-hidden="true" />
     <div className="ax-format-group">
       {alignment.map(([command, Icon, label, value]) => <button type="button" key={command}
-        title={label} aria-label={label} aria-pressed={paragraph.alignment === value} onClick={() => onCommand(command)}><Icon size={14} /></button>)}
+        title={label} aria-label={label} aria-pressed={paragraph.alignment === value} onClick={() => onCommand(command)}><Icon size={17} /></button>)}
     </div>
     <span className="ax-format-sep" aria-hidden="true" />
     <div className="ax-format-group">
       {lists.map(([command, Icon, label, style, shortcut]) => <button type="button" key={command} title={shortcut ? label + " (" + shortcut + ")" : label}
         aria-label={label} aria-pressed={paragraph.style === style}
-        onClick={() => { if (command !== "checklist" || paragraph.style !== style) onCommand(command); }}><Icon size={14.5} /></button>)}
+        onClick={() => { if (command !== "checklist" || paragraph.style !== style) onCommand(command); }}><Icon size={17.5} /></button>)}
       <button type="button" title={t("减少缩进", "Decrease Indent") + " (" + shortcutLabel("[") + ")"} aria-label={t("减少缩进", "Decrease Indent")}
-        onClick={() => onCommand("outdent")}><IndentDecrease size={14.5} /></button>
+        onClick={() => onCommand("outdent")}><IndentDecrease size={17.5} /></button>
       <button type="button" title={t("增加缩进", "Increase Indent") + " (" + shortcutLabel("]") + ")"} aria-label={t("增加缩进", "Increase Indent")}
-        onClick={() => onCommand("indent")}><IndentIncrease size={14.5} /></button>
+        onClick={() => onCommand("indent")}><IndentIncrease size={17.5} /></button>
     </div>
     <span className="ax-format-sep" aria-hidden="true" />
     <div className="ax-format-group ax-format-swatches" role="group" aria-label={t("文字颜色", "Text Color")}>
@@ -109,7 +109,7 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
           setPickerAnchor(open => open ? null : { x: Math.max(8, Math.min(rect.left - 190, window.innerWidth - 248)), y: rect.bottom + 8 });
-        }}><Palette size={14} /></button>
+        }}><Palette size={17} /></button>
       {pickerAnchor && usable && <UniversalColorPicker
         anchor={pickerAnchor}
         triggerRef={customColorBtnRef}
@@ -128,7 +128,7 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
         aria-label={highlightNames[name]} style={{ background: value }} aria-pressed={marks.highlight === name}
         onClick={() => onCommand("highlight", marks.highlight === name ? null : name)} />)}
       <button type="button" className="ax-format-eraser" title={t("清除格式", "Clear Formatting")} aria-label={t("清除格式", "Clear Formatting")}
-        onClick={() => onCommand("clearFormatting")}><Eraser size={14} /></button>
+        onClick={() => onCommand("clearFormatting")}><Eraser size={17} /></button>
     </div>
   </div>;
 }
