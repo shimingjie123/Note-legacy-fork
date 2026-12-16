@@ -8,7 +8,7 @@ import type { MenuItem } from '../common/Dropdown';
 import { shortcutLabel } from '../../api';
 import { isMac, modifierLabel } from '../common/models';
 import { useLanguage } from '../common/useLanguage';
-import type { EditorCommandName, FormatAnchor } from '../editor/types';
+import type { EditorCommandName } from '../editor/types';
 
 interface Props {
   sidebarVisible: boolean; inspectorVisible: boolean; canEdit: boolean; showEditorTools: boolean; canGoBack: boolean;
@@ -29,7 +29,6 @@ export function Toolbar({
   const t = useLanguage(), modifier = modifierLabel(), mac = isMac();
   const toolbar = useRef<HTMLElement>(null), navigation = useRef<HTMLDivElement>(null), actions = useRef<HTMLDivElement>(null);
   const scale = Math.min(1.12, Math.max(.95, Number.isFinite(zoomScale) ? zoomScale : 1));
-  const [formatOpen, setFormatOpen] = useState(false);
   const [searchLayout, setSearchLayout] = useState({ size: 'full' as SearchSize, minWidth: 218, maxWidth: 268 });
   useLayoutEffect(() => {
     const root = toolbar.current, left = navigation.current, right = actions.current;
@@ -105,11 +104,6 @@ export function Toolbar({
     <div ref={actions} className="ax-toolbar-actions">
       {showNewNote && <IconButton label={t('新建笔记', 'New Note') + ' (' + modifier + 'N)'} onClick={onNew}><SquarePen size={16.5} strokeWidth={1.5} /></IconButton>}
       {showEditorTools && <>
-        <IconButton className="ax-toolbar-format" label={t('文本样式与颜色 (Aa)', 'Typography & Color (Aa)')} disabled={!canEdit}
-          active={formatOpen} aria-haspopup="dialog" aria-expanded={formatOpen} preserveSelection
-          onClick={event => onEditorCommand('format', { element: event.currentTarget, onOpenChange: setFormatOpen } satisfies FormatAnchor)}>
-          <span className="ax-format-symbol">Aa</span>
-        </IconButton>
         <IconButton label={t('核对清单', 'Checklist') + ' (' + shortcutLabel('L', { shift: true }) + ')'} disabled={!canEdit}
           preserveSelection onClick={() => onEditorCommand('checklist')}><ListChecks size={17} strokeWidth={1.55} /></IconButton>
         <Dropdown label={t('插入', 'Insert')} disabled={!canEdit} trigger={<Plus size={17} strokeWidth={1.7} />} items={insert}

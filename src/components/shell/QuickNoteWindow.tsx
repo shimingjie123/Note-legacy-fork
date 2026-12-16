@@ -19,7 +19,7 @@ import { formatForDisplay } from '../common/formulaDisplay';
 import { dateLabel, isMac, isTextInput, message, modifierLabel, record, text } from '../common/models';
 import { isEnglishDocument, useLanguage } from '../common/useLanguage';
 import { makeRichText } from '../editor/model';
-import type { EditorCommandName, FormatAnchor } from '../editor/types';
+import type { EditorCommandName } from '../editor/types';
 import { assignEditorCommandHandlers, SECONDARY_MAIN_COMMANDS } from './commandMaps';
 import { useIdleLock } from './useIdleLock';
 import { useNativeAuthentication } from './useNativeAuthentication';
@@ -49,8 +49,7 @@ export function QuickNoteWindow({ noteId: initialId }: QuickNoteWindowProps) {
   const { unlock } = useNotePassword({ recoverAccess: session.recoverAccess, auth: authentication.status,
     useBiometrics: preferences.value.useBiometricsForLockedNotes, refresh, onError });
   const [discardDraft, setDiscardDraft] = useState(false);
-  const [formatOpen, setFormatOpen] = useState(false);
-  const [floating, setFloating] = useState<boolean | null>(null), [busy, setBusy] = useState(false);
+    const [floating, setFloating] = useState<boolean | null>(null), [busy, setBusy] = useState(false);
   const actionPending = useRef(false), mounted = useRef(true), focusOwner = useRef<string | null>(null);
   const floatBootstrap = useRef<Promise<void> | null>(null);
   const note = session.note, readable = !!note && (!note.isLocked || note.isUnlocked), canEdit = readable && !note?.isDeleted;
@@ -213,8 +212,6 @@ export function QuickNoteWindow({ noteId: initialId }: QuickNoteWindowProps) {
       <div className="ax-quick-heading" data-tauri-drag-region><span><Zap size={11} aria-hidden="true" /></span><strong>{t('快速笔记', 'Quick Note')}</strong></div>
       <span className="ax-quick-toolbar-spacer" data-tauri-drag-region />
       {canEdit && <><div className="ax-quick-formatting" role="toolbar" aria-label={t('文本格式', 'Text Formatting')}>
-        <IconButton label={t('文本格式', 'Format Text')} disabled={disabled} active={formatOpen} aria-haspopup="dialog" aria-expanded={formatOpen} preserveSelection
-          onClick={event => command('format', { element: event.currentTarget, onOpenChange: setFormatOpen } satisfies FormatAnchor)}><span className="ax-quick-aa">Aa</span></IconButton>
         <IconButton label={t('待办清单', 'Checklist') + ' (' + (modifier === '⌘' ? '⇧⌘L' : 'Ctrl+Shift+L') + ')'} disabled={disabled} preserveSelection onClick={() => command('checklist')}><ListChecks size={13} /></IconButton>
         <IconButton label={t('插入表格', 'Insert Table')} disabled={disabled} preserveSelection onClick={() => command('table')}><Table2 size={13} /></IconButton>
         <IconButton label={t('添加链接', 'Add Link')} disabled={disabled} preserveSelection onClick={() => command('link')}><Link size={13} /></IconButton>

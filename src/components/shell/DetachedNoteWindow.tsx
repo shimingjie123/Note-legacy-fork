@@ -21,7 +21,7 @@ import type { NoteExportFormat } from '../common/files';
 import { formatForDisplay } from '../common/formulaDisplay';
 import { dateLabel, isMac, isTextInput, message, modifierLabel, record, text } from '../common/models';
 import { isEnglishDocument, useLanguage } from '../common/useLanguage';
-import type { EditorCommandName, FormatAnchor } from '../editor/types';
+import type { EditorCommandName } from '../editor/types';
 import { assignEditorCommandHandlers, SECONDARY_MAIN_COMMANDS } from './commandMaps';
 import { useIdleLock } from './useIdleLock';
 import { useNativeAuthentication } from './useNativeAuthentication';
@@ -46,8 +46,7 @@ export function DetachedNoteWindow({ noteId }: DetachedNoteWindowProps) {
 
   const [discardDraft, setDiscardDraft] = useState(false), [deleting, setDeleting] = useState(false);
   const [showCreated, setShowCreated] = useState(false), [floating, setFloating] = useState(false);
-  const [formatOpen, setFormatOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState(false);
   const actionPending = useRef(false), mounted = useRef(true);
   const note = session.note, readable = !!note && (!note.isLocked || note.isUnlocked);
   const canEdit = readable && !note?.isDeleted;
@@ -190,9 +189,7 @@ export function DetachedNoteWindow({ noteId }: DetachedNoteWindowProps) {
   const saveLabel = session.saveState === 'saving' ? t('正在保存…', 'Saving…') : session.saveState === 'pending' ? t('待保存', 'Unsaved') : session.saveState === 'error' ? t('保存失败', 'Save failed') : '';
   return <div className="ax-detached-note">
     <header className="ax-detached-toolbar" data-tauri-drag-region>
-      <div className="ax-detached-formatting" role="toolbar" aria-label={t('文本格式', 'Text Formatting')}>
-        <IconButton label={t('文本格式', 'Format Text')} disabled={!canEdit || busy} active={formatOpen} aria-haspopup="dialog" aria-expanded={formatOpen} preserveSelection
-          onClick={event => command('format', { element: event.currentTarget, onOpenChange: setFormatOpen } satisfies FormatAnchor)}><span className="ax-detached-aa">Aa</span></IconButton>
+      <div className="ax-detached-formatting" role="toolbar" aria-label={t('插入', 'Insert')}>
         <IconButton label={t('待办清单', 'Checklist') + ' (' + (modifier === '⌘' ? '⇧⌘L' : 'Ctrl+Shift+L') + ')'} disabled={!canEdit || busy} preserveSelection onClick={() => command('checklist')}><ListChecks size={15} /></IconButton>
         <IconButton label={t('插入表格', 'Insert Table')} disabled={!canEdit || busy} preserveSelection onClick={() => command('table')}><Table2 size={15} /></IconButton>
         <IconButton label={t('插入手绘草图', 'Insert Inline Sketch')} disabled={!canEdit || busy} preserveSelection onClick={() => command('sketch')}><PenTool size={15} /></IconButton>

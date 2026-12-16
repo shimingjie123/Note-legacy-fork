@@ -10,7 +10,8 @@ import { BlockSegment } from "./BlockSegments";
 import { headingFoldLevel, NATIVE_EDITOR_MENU_COMMANDS, runEditorCommand, selectedParagraphs } from "./commands";
 import { insertSegmentsAtSelection, mergeAdjacentRichText, rememberInsertion, segmentKey } from "./documentEditing";
 import { FindBar } from "./FindBar";
-import { FormatPanel, LinkPanel, TaskPanel } from "./EditorPanels";
+import { LinkPanel, TaskPanel } from "./EditorPanels";
+import { FormatToolbar } from "./FormatToolbar";
 import { RichTextSegment } from "./RichTextSegment";
 import type { SegmentFlushHandle } from "./RichTextSegment";
 import { array, changeSegment, jsonKey, makeRichText, makeSegment, newId, paragraphText, readDocument, readSegment, text } from "./model";
@@ -20,10 +21,10 @@ import { useAudioRequests } from "./useAudioRequests";
 import { useEditorRegistry } from "./useEditorRegistry";
 import type { DecodedDocument } from "./model";
 import type { TaskTarget } from "./extensions";
-import type { EditorCommandDetail, EditorCommandName, EditorScrollDetail, FormatAnchor, NoteEditorProps } from "./types";
+import type { EditorCommandDetail, EditorCommandName, EditorScrollDetail, NoteEditorProps } from "./types";
 import "./editor.css";
 
-interface Panel { kind: "format" | "link"; editor: Editor; anchor: DOMRect; trigger?: FormatAnchor }
+interface Panel { kind: "link"; editor: Editor; anchor: DOMRect }
 interface AudioDraft { segment: unknown; target: ReturnType<typeof rememberInsertion>; }
 interface SavedSelection { segmentId: string; from: number; to: number }
 interface HistoryEntry { doc: DecodedDocument; selection?: SavedSelection }
@@ -107,7 +108,10 @@ function NoteEditorSession(props: NoteEditorProps) {
   };
   const [panel, setPanel] = useState<Panel | null>(null), [task, setTask] = useState<TaskTarget | null>(null);
   const [findFocusRequest, setFindFocusRequest] = useState(0), [importing, setImporting] = useState(false);
-  const { registry, editors } = useEditorRegistry(findFocusRequest !== 0 || !!props.scrollTargetId);
+  const [activeSegment, setActiveSegment] = useState<string | null>(null);
+  const { registry, editors } = useEditorRegistry(true);
+  const toolbarEditor = (activeSegment ? editors.get(activeSegment) : null)
+    ?? Array.from(editors.values()).find(editor => !editor.isDestroyed) ?? null;
   const [audioDraft, setAudioDraft] = useState<AudioDraft | null>(null);
   const audioDraftRef = useRef<AudioDraft | null>(null);
   const audioRequests = useAudioRequests(props.noteId, document.segments, audioDraft?.segment);
@@ -126,6 +130,7 @@ function NoteEditorSession(props: NoteEditorProps) {
     pendingSelection.current = selection ?? null;
     if (!selection) return;
     activeId.current = selection.segmentId;
+    setActiveSegment(selection.segmentId);
     requestAnimationFrame(() => {
       if (!mounted.current || pendingSelection.current !== selection) return;
       const editor = registry.current.get(selection.segmentId);
@@ -288,11 +293,10 @@ function NoteEditorSession(props: NoteEditorProps) {
     }
     if (name === "database" || name === "drawioDiagram") { void insertExternal(name, value); return true; }
     if (!editor) return false;
-    if (name === "format" || name === "link") {
-      const trigger = name === "format" ? value as FormatAnchor | undefined : undefined;
+    if (name === "format") return true;
+    if (name === "link") {
       setTask(null);
-      setPanel(open => open?.kind === "format" && name === "format" && open.trigger?.element === trigger?.element
-        ? null : { kind: name, editor, anchor: trigger?.element.getBoundingClientRect() ?? anchorFor(editor), trigger });
+      setPanel({ kind: "link", editor, anchor: anchorFor(editor) });
       return true;
     }
     if (name === "task") {
@@ -395,7 +399,7 @@ function NoteEditorSession(props: NoteEditorProps) {
       restoreSelection(pendingSelection.current);
     } else if (focusAfterMount.current?.segmentId === id) {
       const target = focusAfterMount.current;
-      focusAfterMount.current = null; activeId.current = id;
+      focusAfterMount.current = null; activeId.current = id; setActiveSegment(id);
       requestAnimationFrame(() => focusSegmentTarget(id, editor, target.paragraphIndex, target.edge));
     }
     return unregister;
@@ -550,8 +554,13 @@ function NoteEditorSession(props: NoteEditorProps) {
     onCompositionStart={() => { composing.current = true; useWorkspaceStore.getState().setComposing(true); }}
     onCompositionEnd={() => { composing.current = false; useWorkspaceStore.getState().setComposing(false); requestAnimationFrame(() => handleCompositionSettled(false)); }}>
     <input ref={fileInput} type="file" multiple hidden onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void importFiles(files); }} />
-    <FindBar editors={editors} segments={document.segments} focusRequest={findFocusRequest} readOnly={props.readOnly === true} onReplace={replaceMatches}
-      onClose={() => { setFindFocusRequest(0); activeEditor()?.commands.focus(); }} />
+    <div className="ax-editor-top">
+      {!props.readOnly && document.valid && <FormatToolbar editor={toolbarEditor}
+        onCommand={(name, value) => { execute(name, value, toolbarEditor ?? undefined); }}
+        onHistoryBoundary={() => { history.current.group = ""; }} />}
+      <FindBar editors={editors} segments={document.segments} focusRequest={findFocusRequest} readOnly={props.readOnly === true} onReplace={replaceMatches}
+        onClose={() => { setFindFocusRequest(0); activeEditor()?.commands.focus(); }} />
+    </div>
     {!document.valid ? <div className="ax-editor-invalid" role="alert">{document.error}</div> : <div className="ax-editor-segments">
       {document.segments.map((value, index) => {
         const segment = readSegment(value), id = segmentKey(value, index);
@@ -560,7 +569,7 @@ function NoteEditorSession(props: NoteEditorProps) {
           onHistoryBoundary={() => { history.current.group = ""; }}
           readOnly={props.readOnly === true} markdown={props.enableMarkdownShortcuts !== false} mathNotes={props.enableMathNotes !== false} sortChecked={props.sortCheckedItemsToBottom === true}
           linesBefore={linesBefore.get(id) ?? []} notes={props.availableNotes ?? EMPTY_NOTES} tags={props.availableTags ?? EMPTY_TAGS} categories={props.taskCategories ?? EMPTY_CATEGORIES}
-          onChange={(paragraphs, options) => patch(id, { paragraphs }, options?.historyGroup ?? (options?.breakHistory ? "" : "text:" + id), options?.beforeSelection ? { segmentId: id, ...options.beforeSelection } : undefined)} onReady={ready} onFlushRegister={registerFlusher} onCompositionSettled={handleCompositionSettled} onFocus={id => { activeId.current = id; }}
+          onChange={(paragraphs, options) => patch(id, { paragraphs }, options?.historyGroup ?? (options?.breakHistory ? "" : "text:" + id), options?.beforeSelection ? { segmentId: id, ...options.beforeSelection } : undefined)} onReady={ready} onFlushRegister={registerFlusher} onCompositionSettled={handleCompositionSettled} onFocus={id => { activeId.current = id; setActiveSegment(id); }}
           onCommand={execute} onTask={target => { setPanel(null); setTask(target); }} onOpenNote={(id, subId) => latest.current.onOpenNote?.(id, subId)}
           onSelectTag={tag => latest.current.onSelectTag?.(tag)} onFiles={files => void importFiles(files)} onPasteSegments={(segments, editor) => { insert(segments, editor, true, true); }}
           onCreateNote={props.onCreateNote} onCreateTaskCategory={props.onCreateTaskCategory} onError={report} />;
@@ -588,8 +597,6 @@ function NoteEditorSession(props: NoteEditorProps) {
       {!props.readOnly && <div className="ax-editor-trailing-space" aria-hidden="true" onMouseDown={event => { event.preventDefault(); append(); }} />}
     </div>}
     {importing && <div className="ax-editor-import-status" role="status">{t("正在保存附件…", "Saving attachments…")}</div>}
-    {panel?.kind === "format" && !panel.editor.isDestroyed && <FormatPanel editor={panel.editor} anchor={panel.anchor} trigger={panel.trigger}
-      onClose={() => setPanel(null)} onCommand={(name, value) => execute(name, value, panel.editor)} onHistoryBoundary={() => { history.current.group = ""; }} />}
     {panel?.kind === "link" && !panel.editor.isDestroyed && <LinkPanel editor={panel.editor} anchor={panel.anchor} notes={props.availableNotes ?? EMPTY_NOTES} noteId={props.noteId} onClose={() => setPanel(null)} onCreateNote={props.onCreateNote} onError={report} />}
     {task && !task.editor.isDestroyed && <TaskPanel key={task.paragraphId} target={task} categories={props.taskCategories ?? EMPTY_CATEGORIES} onCreateCategory={props.onCreateTaskCategory} onClose={() => setTask(null)} />}
   </div>;
