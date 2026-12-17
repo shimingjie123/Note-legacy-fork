@@ -190,7 +190,9 @@ jobs:
           out_dir="${RUNNER_TEMP}/release-assets"
           mkdir -p "${out_dir}"
           dmg_name="Note-${VERSION}-macos-arm64.dmg"
-          ./scripts/build-dmg.sh "target/release/bundle/macos/Note.app" "${out_dir}/${dmg_name}"
+          app_path="target/release/bundle/macos/Note.app"
+          if [ ! -d "${app_path}" ]; then app_path="target/release/bundle/macos/Note.app"; fi
+          ./scripts/build-dmg.sh "${app_path}" "${out_dir}/${dmg_name}"
           (cd "${out_dir}" && shasum -a 256 "${dmg_name}" > "${dmg_name}.sha256")
           alias_name="Note-macos-arm64.dmg"
           cp "${out_dir}/${dmg_name}" "${out_dir}/${alias_name}"

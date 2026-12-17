@@ -24,8 +24,15 @@ fi
 python3 scripts/extract-drawio-webapp.py
 cargo build --locked --release -p note-cli
 npx tauri build --bundles app
-bundle="$project_root/target/release/bundle/macos/Note.app"
-[[ -d "$bundle/Contents/MacOS" ]] || { printf '%s\n' 'Expected Note.app bundle is missing.' >&2; exit 1; }
+bundle=""
+for name in "Note.app" "Note.app"; do
+  candidate="$project_root/target/release/bundle/macos/$name"
+  if [[ -d "$candidate/Contents/MacOS" ]]; then
+    bundle="$candidate"
+    break
+  fi
+done
+[[ -n "$bundle" ]] || { printf '%s\n' 'Expected Note.app or Note.app bundle is missing.' >&2; exit 1; }
 install -m 755 "$project_root/target/release/note" "$bundle/Contents/MacOS/note"
 codesign --force --deep --sign - "$bundle"
 codesign --verify --deep --strict "$bundle"
