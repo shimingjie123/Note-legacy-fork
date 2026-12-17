@@ -8,6 +8,7 @@ import { Dialog, ConfirmDialog } from '../common/Dialog';
 import { EmptyState, ErrorState, LoadingState } from '../common/ResourceState';
 import { useLanguage } from '../common/useLanguage';
 import { exportAttachment, resolveAttachment } from '../common/files';
+import { FileName, FileTypeIcon } from '../common/fileTypes';
 import { dateValue, isMac, message } from '../common/models';
 import { formatForDisplay } from '../common/formulaDisplay';
 import { SidebarMenu } from '../sidebar/ui';
@@ -31,26 +32,8 @@ interface Props {
 type Guard = (row: AttachmentRow) => boolean;
 
 function AttachmentIcon({ row, nativeIcon, onError, size = 48 }: { row: AttachmentRow; nativeIcon?: string; onError?: () => void; size?: number }) {
-  const t = useLanguage();
-  const ext = row.filename.match(/[^.]\.([^./\\]+)$/u)?.[1]?.toUpperCase() ?? '';
-  const file = row.kind === 'file', audio = row.kind === 'audio';
-  const label = file ? ext : audio ? ext || t('音频', 'AUDIO') : row.kind === 'image' ? t('图片', 'IMAGE')
-    : row.kind === 'sketch' ? t('手绘', 'SKETCH') : 'PDF';
-  const Icon = audio ? AudioLines : row.kind === 'image' ? Image : row.kind === 'sketch' ? PencilLine : FileText;
-  const documentType = /^(DOCX?|ODT|RTF)$/.test(ext) ? 'word' : /^(XLSX?|CSV|ODS)$/.test(ext) ? 'sheet'
-    : /^(PPTX?|ODP)$/.test(ext) ? 'slides' : /^(ZIP|7Z|TAR|GZ|RAR)$/.test(ext) ? 'archive'
-    : row.mimeType.startsWith('text/') || /^(TXT|MD|JSON|XML|LOG)$/.test(ext) ? 'text' : 'other';
-  return <span className="ax-file-art" data-kind={row.kind} aria-hidden="true">
-    {file && nativeIcon ? <img className="ax-file-system-icon" alt="" src={nativeIcon} onError={onError} /> : file ? <svg viewBox="0 0 48 48" width={size} height={size} data-type={documentType}>
-      <path d="M12 3h16l11 11v28a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" fill="#f4f4f4" stroke="#c5c5c5" strokeWidth=".65" />
-      <path d="M28 3v9a2 2 0 0 0 2 2h9" fill="#d2d2d2" stroke="#bababa" strokeWidth=".55" />
-      {documentType === 'archive' ? <path d="M21 5v22m-3 2h6v9h-6z" stroke="#888" strokeWidth="3" strokeDasharray="3 1" fill="none" />
-        : documentType === 'sheet' ? <path d="M14 18h20v18H14zM14 24h20M14 30h20M20 18v18M27 18v18" stroke="currentColor" fill="none" />
-        : documentType === 'slides' ? <path d="M13 17h22v15H13zM24 32v5m-6 0h12" stroke="currentColor" strokeWidth="2" fill="none" />
-        : documentType !== 'other' && <path d="M14 10h9M14 13h7M14 19h20M14 22h20M14 25h16M14 28h19M14 31h20M14 34h15M14 37h18" stroke="currentColor" strokeWidth=".95" />}
-    </svg> : <Icon size={audio ? 32 : 30} strokeWidth={audio ? 2.2 : 1.3} />}
-    {label && <span>{label}</span>}
-  </span>;
+  return <FileTypeIcon filename={row.filename} mimeType={row.mimeType} kind={row.kind} size={size}
+    nativeIcon={nativeIcon} onNativeIconError={onError} />;
 }
 
 interface TileContentsProps {
@@ -90,7 +73,7 @@ function TileContents({ row, owns, date, title, pending, openLabel, openNote }: 
       {row.ocrText.trim() && <span className="ax-file-ocr"><ScanText size={11} /></span>}
     </span>
     <div className="ax-file-info">
-      <strong title={row.filename}>{row.filename}</strong>
+      <strong><FileName name={row.filename} /></strong>
       <button type="button" disabled={pending} title={openLabel} aria-label={openLabel + ' ' + title}
         onClick={event => { event.stopPropagation(); openNote(row); }} onDoubleClick={event => event.stopPropagation()}>
         <NotebookText size={11} /><span>{title}</span>
@@ -257,7 +240,7 @@ export function AttachmentView({ revision, selectedId, kind, query, onQueryChang
     </header>
     {showsCategoryTabs && <div className="ax-file-tabs">{tabs.map(({ value, title, icon: Icon }) =>
       <button type="button" key={value ?? 'all'} aria-pressed={category === value} onClick={() => changeKind(value)}>
-        <Icon size={13} />{title}<span>{value ? rows.filter(row => row.kind === value).length : rows.length}</span>
+        <Icon size={13} strokeWidth={1.75} />{title}<span>{value ? rows.filter(row => row.kind === value).length : rows.length}</span>
       </button>)}</div>}
     {error ? <ErrorState error={error} onRetry={reload} /> : pending && !visible.length ? <LoadingState />
       : !visible.length ? <div className="ax-file-empty">
@@ -317,7 +300,7 @@ export function AttachmentView({ revision, selectedId, kind, query, onQueryChang
       </div>}
     {selected && <footer className="ax-attachment-footer">
       <div>
-        <div><strong>{selected.filename}</strong><span>{sizeLabel(selected.byteSize)}</span></div>
+        <div><strong><FileName name={selected.filename} /></strong><span>{sizeLabel(selected.byteSize)}</span></div>
         {selected.ocrText.trim() && <span>{selected.ocrText.trim()}</span>}
       </div>
       <button type="button" className="ax-button" disabled={pending} onClick={() => preview(selected)}><Eye size={13} />{previewLabel}</button>

@@ -288,6 +288,7 @@
 .ax-recent-attachments button:hover { background: var(--sb-hover); }
 .ax-recent-attachments button.is-selected { background: var(--sb-selection); }
 .ax-recent-attachments button > svg { width: calc(15px * var(--ui-scale, 1)); height: calc(15px * var(--ui-scale, 1)); color: var(--sb-accent-ink); flex-shrink: 0; }
+.ax-recent-attachments .ax-file-type { flex: none; }
 .ax-recent-attachments button > span { display: flex; flex-direction: column; gap: 1.5px; flex: 1; min-width: 0; }
 .ax-recent-attachments strong, .ax-recent-attachments small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ax-recent-attachments strong { font-size: calc(12.5px * var(--ui-scale, 1)); font-weight: 500; }

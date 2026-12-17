@@ -17,6 +17,13 @@
 .ax-attachment-workspace .ax-search-field input::placeholder { color:var(--ax-text-secondary); }
 .ax-attachment-workspace .ax-search-field button { border:0; padding:0; background:none; color:inherit; display:flex; cursor:pointer; }
 .ax-attachment-workspace .ax-utility-header:has(+ .ax-file-tabs) { border-bottom:0; }
+/* Narrow windows: let the header wrap instead of clipping the search field. */
+@media (max-width: 720px) {
+  .ax-attachment-workspace .ax-utility-header {
+    height:auto; flex-basis:auto; flex-wrap:wrap; padding-block:10px; row-gap:8px;
+  }
+  .ax-attachment-workspace .ax-utility-header .ax-search-field { width:100%; }
+}
 .ax-file-tabs {
   display:flex; gap:8px; padding:0 20px 12px; overflow-x:auto; scrollbar-width:none;
   border-bottom:var(--hairline-width) solid var(--ax-divider); flex:none;
@@ -52,7 +59,7 @@
   border:0; box-shadow:0 1px 3px rgb(0 0 0 / 4%);
 }
 .ax-attachment-workspace .ax-attachment-preview img { object-fit:cover; }
-.ax-attachment-workspace .ax-attachment-preview img.ax-file-system-icon { width:48px; height:48px; object-fit:contain; }
+.ax-attachment-workspace .ax-attachment-preview img.ax-file-type-native { object-fit:contain; }
 .ax-file-pdf-badge {
   position:absolute; left:7px; bottom:7px; color:white; background:rgb(255 59 48 / 85%);
   font-size:9.5px; font-weight:700; border-radius:4px; padding:2px 6px;
@@ -67,21 +74,12 @@
 .ax-attachment-workspace .ax-attachment-tile[aria-selected="true"] .ax-attachment-preview {
   border:0; outline:1.4px solid var(--file-key); outline-offset:-1.4px; box-shadow:0 1px 3px rgb(0 0 0 / 4%);
 }
-.ax-file-art { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; color:var(--ax-text-secondary); }
-.ax-file-art > span {
-  font-size:9.5px; line-height:11.5px; font-weight:600; padding:2px 6px; border-radius:12px;
-  background:color-mix(in srgb,var(--ax-text) 7%,transparent); max-width:90%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+/* Type artwork and badges come from common/fileTypes.css. Audio tiles keep a
+   soft accent wash so recordings read differently from documents at a glance. */
+.ax-attachment-preview:has(.ax-file-type[data-category="audio"]) {
+  background:linear-gradient(135deg,color-mix(in srgb,var(--ax-accent) 16%,transparent),color-mix(in srgb,var(--ax-accent) 4%,transparent));
 }
-.ax-file-art[data-kind="file"] { gap:6px; }
-.ax-file-art svg[data-type] { color:#bdbdbd; filter:drop-shadow(0 .6px .75px #0002); }
-.ax-file-art svg[data-type="word"] { color:#2677c9; }
-.ax-file-art svg[data-type="slides"] { color:#e27644; }
-.ax-file-art svg[data-type="sheet"] { color:#2d9861; }
-.ax-file-art[data-kind="audio"] {
-  gap:8px; width:100%; height:100%; color:var(--ax-accent);
-  background:linear-gradient(135deg,color-mix(in srgb,var(--ax-accent) 18%,transparent),color-mix(in srgb,var(--ax-accent) 5%,transparent));
-}
-.ax-file-art[data-kind="audio"] > span { padding-inline:7px; font-weight:700; background:color-mix(in srgb,var(--ax-accent) 15%,transparent); }
+.ax-attachment-preview:has(.ax-file-type[data-category="audio"]) .ax-file-type { gap:8px; }
 .ax-file-ocr,.ax-file-actions { position:absolute; top:7px; right:7px; display:flex; gap:4px; }
 .ax-file-ocr { padding:5px; border-radius:50%; color:#fff; background:rgb(0 0 0 / 55%); }
 .ax-file-actions { opacity:0; pointer-events:none; }

@@ -8,6 +8,7 @@ import { noteDestination, readSegment, record, safeURL, text } from "./model";
 import { SketchBlock } from "./SketchBlock";
 import { TableBlock, tableData } from "./TableBlock";
 import { writeClipboardText } from "../common/clipboard";
+import { FileName, FileTypeIcon } from "../common/fileTypes";
 import { useLanguage } from "../common/useLanguage";
 import { editorText } from "./localization";
 import type { AttachmentReference, JsonRecord, NoteEditorProps, NoteReference } from "./types";
@@ -96,7 +97,7 @@ function MediaBlock(props: BlockSegmentProps) {
   return <div className={"ax-editor-attachment" + (small ? " is-small" : "")}>
     {source && isImage && <button type="button" className="ax-editor-attachment-preview-trigger" tabIndex={-1} onClick={() => void openAttachment()}><img src={source.url} alt={source.name || t("图片附件", "Image Attachment")} loading="lazy" /></button>}
     {source && isVideo && <video src={source.url} controls preload="metadata" />}
-    <div className="ax-editor-media-heading"><File size={17} /><strong>{source?.name || t("附件", "Attachment")}</strong>
+    <div className="ax-editor-media-heading"><FileTypeIcon filename={source?.name ?? ""} mimeType={source?.mimeType ?? ""} kind={kind === "audio" ? "audio" : ""} size={18} badge={false} /><strong><FileName name={source?.name || t("附件", "Attachment")} /></strong>
       {source && <button type="button" className="ax-editor-icon-button" onClick={() => void openAttachment()} aria-label={t("打开附件", "Open Attachment")} title={t("打开附件", "Open Attachment")}><ExternalLink size={14} /></button>}
       {!props.readOnly && <button type="button" title={small ? t("以大图显示", "View as Large") : t("以小图显示", "View as Small")} aria-label={small ? t("以大图显示", "View as Large") : t("以小图显示", "View as Small")}
         onClick={() => props.onChange({ displaySize: small ? "large" : "small" })}>{small ? <Maximize2 size={13} /> : <Minimize2 size={13} />}</button>}

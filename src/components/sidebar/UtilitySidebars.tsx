@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { File, FileText, Image, LayoutGrid, Paperclip, PencilLine, Trash2, Waves } from 'lucide-react';
+import { File, FileText, Image, LayoutGrid, PencilLine, Trash2, Waves } from 'lucide-react';
 import { request } from '../../api';
 import { formatForDisplay } from '../common/formulaDisplay';
+import { FileName, FileTypeIcon } from '../common/fileTypes';
 import type { SidebarProps } from './props';
 import type { SidebarNote } from './model';
 import { errorMessage, loadNotes } from './sidebarApi';
@@ -56,13 +57,15 @@ export function AttachmentsSidebar({ revision, selectedId, onSelect, onError, on
       const items = attachments.filter(item => category.kind === null || item.kind === category.kind);
       const Icon = category.icon;
       return <button type="button" key={category.kind ?? 'all'} className={'ax-attachment-category' + (kind === category.kind ? ' is-selected' : '')} aria-pressed={kind === category.kind} onClick={() => choose(category.kind)} style={{ '--category-tint': category.color } as CSSProperties}>
-        <span className="ax-attachment-category-icon"><Icon size={14} /></span><span className="ax-attachment-category-text"><strong>{category.title}</strong>{items.length > 0 && <small>{byteSize(items.reduce((total, item) => total + item.byteSize, 0), english)}</small>}</span><span className="ax-attachment-count">{items.length}</span>
+        <span className="ax-attachment-category-icon"><Icon size={14} strokeWidth={1.75} /></span><span className="ax-attachment-category-text"><strong>{category.title}</strong>{items.length > 0 && <small>{byteSize(items.reduce((total, item) => total + item.byteSize, 0), english)}</small>}</span><span className="ax-attachment-count">{items.length}</span>
       </button>;
     })}</div>
       {recent.length > 0 && <><div className="ax-sidebar-hairline" /><h3 className="ax-utility-section-title">{l('最近使用', 'Recent')}</h3><div className="ax-recent-attachments">{recent.map(item => {
-        const Icon = categories.find(category => category.kind === item.kind)?.icon ?? Paperclip;
         const title = formatForDisplay(noteById.get(item.noteId)?.title ?? '') || l('未命名笔记', 'Untitled Note');
-        return <button type="button" className={selectedId === item.id ? 'is-selected' : undefined} key={item.id} onClick={() => onSelect(item.id, 'attachment')} title={item.filename}><Icon size={14} /><span><strong>{item.filename}</strong><small>{title + ' · ' + byteSize(item.byteSize, english)}</small></span></button>;
+        return <button type="button" className={selectedId === item.id ? 'is-selected' : undefined} key={item.id} onClick={() => onSelect(item.id, 'attachment')} title={item.filename}>
+          <FileTypeIcon filename={item.filename} kind={item.kind} size={20} badge={false} />
+          <span><strong><FileName name={item.filename} /></strong><small>{title + ' · ' + byteSize(item.byteSize, english)}</small></span>
+        </button>;
       })}</div></>}
     </div>
   </section>;
