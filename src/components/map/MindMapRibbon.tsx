@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown,
@@ -9,6 +9,7 @@ import {
 import { MapFitSymbol } from './MapSymbols';
 import { MapPopover } from './MapPopover';
 import { usePersistedFlag } from '../common/usePersistedFlag';
+import { useHorizontalWheel } from '../common/useHorizontalWheel';
 import { getTopicBinding, getTopicImage, getTopicImagePlacement, resolveMindOptions } from './mindmapTypes';
 import type { MindSheet, MindTopic, MindTopicImagePlacement, MindTopicStyle } from './mindmapTypes';
 import { NODE_COLORS } from './types';
@@ -155,6 +156,8 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
   } = props;
   const [tab, setTab] = useState<TabKey>('home');
   const [ribbonCollapsed, setRibbonCollapsed] = usePersistedFlag('note.ui.mindRibbonCollapsed', false);
+  const ribbonRowRef = useRef<HTMLDivElement>(null);
+  useHorizontalWheel(ribbonRowRef, !ribbonCollapsed);
   const [menu, setMenu] = useState<LocalMenu | null>(null);
   const [query, setQuery] = useState('');
   const options = resolveMindOptions(sheet.options);
@@ -372,7 +375,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
         </button>
       </div>
     </div>
-    {!ribbonCollapsed && <div className="mind-ribbon-row">
+    {!ribbonCollapsed && <div className="mind-ribbon-row" ref={ribbonRowRef}>
       {tab === 'home' && <RibbonGroup>
         <RibbonButton icon={<Undo2 size={17} />} label={t('撤销', 'Undo')} title={t('撤销 (Ctrl+Z)', 'Undo (Ctrl+Z)')} disabled={!canUndo} onClick={onUndo} />
         <RibbonButton icon={<Redo2 size={17} />} label={t('重做', 'Redo')} title={t('重做 (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')} disabled={!canRedo} onClick={onRedo} />

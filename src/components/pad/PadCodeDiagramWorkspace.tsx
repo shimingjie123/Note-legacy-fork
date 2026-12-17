@@ -9,6 +9,7 @@ import { registerWorkspaceFlush } from '../../store/transitions';
 import { writeClipboardText } from '../common/clipboard';
 import { ResizableDock } from '../common/ResizableDock';
 import { usePersistedFlag } from '../common/usePersistedFlag';
+import { useHorizontalWheel } from '../common/useHorizontalWheel';
 import {
   downloadTextFile, exportSvgMarkupToPng, handleCodeTextareaKeyDown, useWheelZoom,
 } from '../common/studioUtils';
@@ -88,6 +89,8 @@ export function PadCodeDiagramWorkspace({
   const [wordWrap, setWordWrap] = useState(true);
   const [ribbonTab, setRibbonTab] = useState<RibbonTab>('home');
   const [ribbonCollapsed, setRibbonCollapsed] = usePersistedFlag('note.ui.codeRibbonCollapsed', false);
+  const ribbonBodyRef = useRef<HTMLDivElement>(null);
+  useHorizontalWheel(ribbonBodyRef, !ribbonCollapsed);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const storedThemeRef = useRef<DiagramTheme | null>(readStoredTheme());
@@ -697,7 +700,7 @@ export function PadCodeDiagramWorkspace({
         </button>
       </div>
 
-      {!ribbonCollapsed && <div className="pad-code-ribbon-body" role="tabpanel">
+      {!ribbonCollapsed && <div className="pad-code-ribbon-body" role="tabpanel" ref={ribbonBodyRef}>
         {ribbonTab === 'home' && (
           <>
             <div className="pad-code-rb-group">
@@ -838,7 +841,7 @@ export function PadCodeDiagramWorkspace({
       {/* ── Body ──────────────────────────────────────────────────── */}
       <div className="pad-code-body">
         {libraryOpen && (
-          <ResizableDock className="pad-code-library" storageKey="pad.codeLibraryWidth" defaultWidth={236} minWidth={190} maxWidth={380}
+          <ResizableDock className="pad-code-library" storageKey="pad.codeLibraryWidth" defaultWidth={236} minWidth={160} maxWidth={520}
             label={t('调整模板库宽度', 'Resize template library')} hint={t('拖动调整模板库宽度，双击恢复默认', 'Drag to resize the template library, double-click to reset')}>
             <div className="pad-code-library-head">
               <strong><LayoutTemplate size={14} />{t('图表模板库', 'Template Library')}</strong>

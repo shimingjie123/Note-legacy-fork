@@ -39,7 +39,7 @@ export function PadShapeDock({ t, run, advancedShapesOpen, onClose, disabled = f
   };
   const recentItems = recent.map(kind => SHAPE_INDEX.get(kind)).filter((item): item is StencilItem => !!item);
   const drawerLabel = t('专业完整元件库', 'Full Stencil Library');
-  return <ResizableDock className="pad-shape-dock" storageKey="pad.shapeDockWidth" defaultWidth={236} minWidth={200} maxWidth={420}
+  return <ResizableDock className="pad-shape-dock" storageKey="pad.shapeDockWidth" defaultWidth={236} minWidth={168} maxWidth={520}
     label={t('调整图形库宽度', 'Resize shape library')} hint={t('拖动调整图形库宽度，双击恢复默认', 'Drag to resize the shape library, double-click to reset')}>
     <header className="pad-shape-dock-head">
       <div className="pad-shape-dock-tabs" role="tablist" aria-label={t('图形面板', 'Shape Panel')}>

@@ -98,7 +98,9 @@ function WorkspaceApp() {
     observer.observe(node); return () => observer.disconnect();
   }, []);
   const metrics = resolveSidebarMetrics({ zoomScale: preferences.value.zoomScale, availableWidth: width, isCanvas: section === 'pad' || section === 'map', persistedWidth: state.sidebarWidth });
-  const minWidth = Math.min(metrics.maxWidth, Math.max(metrics.minWidth, Math.round(WORKSPACE_LAYOUT.sidebarMinimum * metrics.widthFactor)));
+  // The sidebar can always be dragged down to its minimum width (176px at 100% zoom),
+  // regardless of how large the rest of the layout is.
+  const minWidth = Math.min(metrics.maxWidth, Math.round(WORKSPACE_LAYOUT.sidebarMinimum * metrics.widthFactor));
   const clampWidth = (value: number) => Math.round(Math.max(minWidth, Math.min(metrics.maxWidth, value)));
   const sidebarVisible = state.sidebarVisible && !state.focusMode;
   const cancelResize = useCallback(() => {

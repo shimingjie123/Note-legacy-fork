@@ -148,17 +148,49 @@
 /* Ribbon row */
 .pad-wps-ribbon {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 0;
-  padding: 4px 10px 5px;
+  padding: 4px 0 5px 10px;
   border-bottom: .5px solid var(--pad-line);
   background: var(--pad-paper);
+  overflow: hidden;
+  user-select: none;
+}
+/* Only the tool groups scroll; the collapse control is pinned beside them (never overlaps). */
+.pad-wps-ribbon-scroll {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 4px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  user-select: none;
 }
-.pad-wps-ribbon::-webkit-scrollbar { display: none; }
+.pad-wps-ribbon-scroll::-webkit-scrollbar { display: none; }
+.pad-wps-ribbon-collapse {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 48px;
+  padding: 0 2px;
+  margin-left: 2px;
+  border: 0;
+  border-left: .5px solid var(--pad-line);
+  background: var(--pad-paper);
+  color: var(--pad-secondary);
+  font-size: 10.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
+}
+.pad-wps-ribbon-collapse:hover { background: var(--pad-hover); color: var(--pad-ink); }
+.pad-wps-ribbon-collapse:focus-visible { outline: 2px solid var(--pad-accent); outline-offset: -2px; }
 .pad-rb-group {
   display: flex;
   flex-direction: column;
@@ -232,18 +264,6 @@
 }
 .pad-rb-glyph { font-size: 13px; font-weight: 700; line-height: 1; font-family: ui-rounded, "Segoe UI", sans-serif; }
 .pad-rb-glyph svg { width: 17px; height: 17px; }
-.pad-rb-zoom { font-size: 11px; font-variant-numeric: tabular-nums; min-width: 36px; text-align: center; }
-.pad-wps-zoom {
-  position: sticky;
-  right: 0;
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding-left: 10px;
-  background: linear-gradient(to right, transparent, var(--pad-paper) 26%);
-}
-.pad-wps-zoom .pad-rb-btn { min-width: 44px; }
 
 /* Ribbon popovers */
 .pad-rb-swatches { display: grid; grid-template-columns: repeat(6, 28px); gap: 7px; padding: 10px; }
@@ -304,6 +324,14 @@
   border-right: .5px solid var(--pad-line);
   background: var(--pad-paper);
   z-index: 2;
+  container-type: inline-size;
+  container-name: shape-dock;
+}
+/* Narrow dock (dragged left): drop tab icons so both labels still fit without clipping. */
+@container shape-dock (max-width: 212px) {
+  .pad-shape-dock-tabs button { padding: 0 6px; font-size: 12px; }
+  .pad-shape-dock-tabs button > svg { display: none; }
+  .pad-shape-dock-body { padding: 8px; }
 }
 .pad-shape-dock-head {
   height: 38px;

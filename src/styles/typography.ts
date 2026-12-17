@@ -149,13 +149,15 @@ export function resolveSidebarMetrics(options: SidebarMetricOptions = {}): Sideb
   const viewport = availableWidth !== undefined && Number.isFinite(availableWidth) && availableWidth > 0
     ? availableWidth : undefined;
   const narrowCanvas = viewport !== undefined && viewport < 1040 && options.isCanvas === true;
-  const zoomedMin = Math.round((narrowCanvas ? 212 : 252) * Math.min(1.25, widthFactor));
-  const zoomedMax = Math.round(600 * Math.min(1.25, widthFactor));
+  // Keep a usable floor (files/rows stay legible) while letting the sidebar shrink
+  // freely towards the left edge, like WPS / Feishu / VS Code side panels.
+  const zoomedMin = Math.round((narrowCanvas ? 160 : 176) * Math.min(1.25, widthFactor));
+  const zoomedMax = Math.round(640 * Math.min(1.25, widthFactor));
   const minWidth = viewport !== undefined
-    ? Math.min(zoomedMin, Math.max(240, Math.floor(viewport - railWidth - 2 - 360)))
+    ? Math.min(zoomedMin, Math.max(150, Math.floor(viewport - railWidth - 2 - 360)))
     : zoomedMin;
   const roomForPanel = viewport !== undefined
-    ? (narrowCanvas ? Math.floor(viewport * 0.26) : viewport - railWidth - 2 - 360)
+    ? (narrowCanvas ? Math.floor(viewport * 0.30) : viewport - railWidth - 2 - 360)
     : zoomedMax;
   const maxWidth = Math.max(minWidth, Math.min(zoomedMax, Math.floor(roomForPanel)));
   const preferred = options.persistedWidth ?? 286;
