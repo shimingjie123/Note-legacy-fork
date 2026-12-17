@@ -76,6 +76,17 @@ pub(crate) fn forwarded(app: &AppHandle, args: Vec<String>, cwd: String) {
             if let Err(error) = show_main_workspace(window) {
                 eprintln!("Unable to focus the workspace: {error}");
             }
+        } else {
+            let mut others = app.webview_windows().into_values();
+            match others.next() {
+                // Main is gone but another workspace window is still alive: raise it.
+                Some(window) => {
+                    let _ = window.unminimize().and_then(|()| window.show()).and_then(|()| window.set_focus());
+                }
+                // A forwarded launch reached an instance with no window at all:
+                // it is stuck shutting down, so release the single-instance lock now.
+                None => crate::process_guard::hard_exit(0),
+            }
         }
     }
 }

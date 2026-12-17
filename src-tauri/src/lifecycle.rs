@@ -313,6 +313,8 @@ pub(crate) fn on_run_event(app: &AppHandle, event: RunEvent) {
                 Ok(decision) => {
                     if decision.prevent {
                         api.prevent_exit();
+                    } else {
+                        crate::process_guard::arm_exit_watchdog();
                     }
                     apply_effects(app, decision.effects);
                 }

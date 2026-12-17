@@ -13,6 +13,7 @@ mod ocr;
 mod ocr_queue;
 mod ocr_service;
 mod pdf;
+mod process_guard;
 mod protocol;
 mod rich_text;
 mod rich_text_service;
@@ -39,6 +40,19 @@ pub fn run() {
     if std::env::var_os("NOTE_CROSS_AUDIT_RESULT").is_some() {
         eprintln!("Native audit mode requires a debug build.");
         std::process::exit(2);
+    }
+
+    // Windows: clear a windowless stale instance that still owns the
+    // single-instance mutex before the database or Tauri runtime starts.
+    #[cfg(target_os = "windows")]
+    {
+        #[cfg(debug_assertions)]
+        let single_instance = audit_configuration.is_none();
+        #[cfg(not(debug_assertions))]
+        let single_instance = true;
+        if single_instance {
+            process_guard::reap_stale_instance();
+        }
     }
 
     #[cfg(debug_assertions)]
@@ -306,6 +320,9 @@ pub fn run() {
             }
         }
         if matches!(&event, tauri::RunEvent::Exit) {
+            // If WebView2 / tao teardown stalls after the windows are gone,
+            // finish the process anyway instead of leaving a hidden zombie.
+            process_guard::arm_exit_watchdog();
             handle.state::<session_monitor::SessionMonitor>().stop();
             handle.state::<workspace::retention::RetentionState>().stop();
             handle.state::<speech::SpeechState>().cancel_all();
