@@ -65,7 +65,6 @@ fn create(connection: &Connection, requested: &Path, overwrite: bool) -> Result<
     let snapshot_path = staging.path().join(manifest::SNAPSHOT_FILE);
     copy_to_file(connection, &snapshot_path)?;
     let snapshot = sqlite::prepare(&snapshot_path)?;
-    crate::mirror::strip_from_backup(&snapshot)?;
     let archive = manifest::export(&snapshot)?;
     if let Some(root) = source_attachments {
         files::validate_references(&snapshot, &root)?;
