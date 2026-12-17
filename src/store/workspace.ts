@@ -40,6 +40,7 @@ export interface WorkspaceState extends WorkspaceLayoutPreferences, WorkspaceHis
   setSidebarVisible: (visible: boolean) => void;
   toggleSidebar: () => void;
   setSidebarWidth: (width: number) => void;
+  setInspectorWidth: (width: number) => void;
   setInspectorVisible: (visible: boolean) => void;
   toggleInspector: () => void;
   setFocusMode: (enabled: boolean) => void;
@@ -224,6 +225,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     ? { ...exitFocusPatch(state), sidebarVisible: true }
     : { sidebarVisible: !state.sidebarVisible }),
   setSidebarWidth: (sidebarWidth) => set((state) => layoutPatch(state, { sidebarWidth })),
+  setInspectorWidth: (inspectorWidth) => set((state) => layoutPatch(state, { inspectorWidth })),
   setInspectorVisible: (inspectorVisible) => set((state) => state.inspectorVisible === inspectorVisible ? state : { inspectorVisible }),
   toggleInspector: () => set((state) => ({ inspectorVisible: !state.inspectorVisible })),
   setFocusMode: (focusMode) => set((state) => {

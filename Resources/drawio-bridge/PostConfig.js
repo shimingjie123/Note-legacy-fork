@@ -2452,6 +2452,19 @@ window.ICON_SERVICE_PATH = null;
       var strokeW = parseFloat(st.strokeWidth || '1.6') || 1.6;
       var isDashed = String(st.dashed || '0') === '1';
       var isRounded = String(st.rounded || '1') !== '0';
+      var fontHex = (typeof st.fontColor === 'string' && st.fontColor !== 'none') ? st.fontColor : '#1E293B';
+      var fontSizeValue = parseFloat(st.fontSize || '13') || 13;
+      var fontFamilyValue = typeof st.fontFamily === 'string' && st.fontFamily ? st.fontFamily : 'Microsoft YaHei';
+      var fontStyleBits = parseInt(st.fontStyle || '0', 10) || 0;
+      var isBold = (fontStyleBits & 1) !== 0;
+      var isItalic = (fontStyleBits & 2) !== 0;
+      var isUnderline = (fontStyleBits & 4) !== 0;
+      var textAlign = (st.align === 'left' || st.align === 'right') ? st.align : 'center';
+      var dashPatternText = String(st.dashPattern || '').trim();
+      var dashFirst = parseFloat(dashPatternText.split(/\s+/)[0]);
+      var dashStyle = !isDashed ? 'solid' : ((isFinite(dashFirst) && dashFirst <= 2.5) ? 'dotted' : 'dashed');
+      var startArrow = (typeof st.startArrow === 'string' && st.startArrow && st.startArrow !== 'none') ? st.startArrow : 'none';
+      var endArrow = (typeof st.endArrow === 'string' && st.endArrow && st.endArrow !== 'none') ? st.endArrow : 'none';
       var edgeRouting = 'orthogonal';
       if (String(st.curved || '0') === '1') {
         edgeRouting = 'curved';
@@ -2477,6 +2490,16 @@ window.ICON_SERVICE_PATH = null;
         isDashed: isDashed,
         isRounded: isRounded,
         edgeRouting: edgeRouting,
+        fontColor: fontHex,
+        fontSize: fontSizeValue,
+        fontFamily: fontFamilyValue,
+        isBold: isBold,
+        isItalic: isItalic,
+        isUnderline: isUnderline,
+        textAlign: textAlign,
+        dashStyle: dashStyle,
+        startArrow: startArrow,
+        endArrow: endArrow,
         zoomPercent: zoomPct
       });
     },
@@ -4552,12 +4575,148 @@ window.ICON_SERVICE_PATH = null;
             graph.setCellStyles('curved', '0', targets);
           }
         }
+        if (typeof patch.fillColor === 'string') {
+          graph.setCellStyles(mxConstants.STYLE_FILLCOLOR, patch.fillColor, cells);
+        }
+        if (typeof patch.strokeColor === 'string') {
+          graph.setCellStyles(mxConstants.STYLE_STROKECOLOR, patch.strokeColor, cells);
+        }
+        if (typeof patch.fontColor === 'string') {
+          graph.setCellStyles(mxConstants.STYLE_FONTCOLOR, patch.fontColor, cells);
+        }
+        if (typeof patch.fontFamily === 'string') {
+          graph.setCellStyles(mxConstants.STYLE_FONTFAMILY, patch.fontFamily, cells);
+        }
+        if (typeof patch.fontSize === 'number' && isFinite(patch.fontSize)) {
+          graph.setCellStyles(mxConstants.STYLE_FONTSIZE, String(Math.max(8, Math.min(96, patch.fontSize))), cells);
+        }
+        if (typeof patch.align === 'string') {
+          graph.setCellStyles(mxConstants.STYLE_ALIGN, patch.align === 'left' ? 'left' : patch.align === 'right' ? 'right' : 'center', cells);
+        }
+        var setFontFlag = function (flag, wanted) {
+          for (var fi = 0; fi < cells.length; fi++) {
+            var cur = parseInt(graph.getCellStyle(cells[fi])[mxConstants.STYLE_FONTSTYLE] || '0', 10) || 0;
+            var next = wanted ? (cur | flag) : (cur & ~flag);
+            if (next !== cur) graph.setCellStyles(mxConstants.STYLE_FONTSTYLE, String(next), [cells[fi]]);
+          }
+        };
+        if (typeof patch.isBold === 'boolean') setFontFlag(1, patch.isBold);
+        if (typeof patch.isItalic === 'boolean') setFontFlag(2, patch.isItalic);
+        if (typeof patch.isUnderline === 'boolean') setFontFlag(4, patch.isUnderline);
+        if (typeof patch.dashStyle === 'string') {
+          if (patch.dashStyle === 'dashed') {
+            graph.setCellStyles(mxConstants.STYLE_DASHED, '1', cells);
+            graph.setCellStyles('dashPattern', '6 4', cells);
+          } else if (patch.dashStyle === 'dotted') {
+            graph.setCellStyles(mxConstants.STYLE_DASHED, '1', cells);
+            graph.setCellStyles('dashPattern', '2 4', cells);
+          } else {
+            graph.setCellStyles(mxConstants.STYLE_DASHED, '0', cells);
+            graph.setCellStyles('dashPattern', null, cells);
+          }
+        }
+        if (typeof patch.startArrow === 'string') {
+          var startTargets = cells.filter(function (c) { return model.isEdge(c); });
+          graph.setCellStyles(mxConstants.STYLE_STARTARROW, patch.startArrow === 'none' ? mxConstants.NONE : patch.startArrow, startTargets.length ? startTargets : cells);
+        }
+        if (typeof patch.endArrow === 'string') {
+          var endTargets = cells.filter(function (c) { return model.isEdge(c); });
+          graph.setCellStyles(mxConstants.STYLE_ENDARROW, patch.endArrow === 'none' ? mxConstants.NONE : patch.endArrow, endTargets.length ? endTargets : cells);
+        }
       } finally {
         model.endUpdate();
       }
       this._emitSelectionState();
       this.scheduleSnapshotSync(true);
       return true;
+    },
+
+    // Applies a hyperlink to the current selection (or inserts a link text shape when nothing is selected).
+    setSelectionLink: function (url) {
+      if (!this.ui || !this.ui.editor || !this.ui.editor.graph) return false;
+      var graph = this.ui.editor.graph;
+      var model = graph.getModel();
+      var value = typeof url === 'string' ? url.trim() : '';
+      var cells = graph.getSelectionCells() || [];
+      if (cells.length === 0) {
+        if (!value) return false;
+        var parent = graph.getDefaultParent();
+        var center = graph.getBoundingBoxFromGeometry([], true) || { x: 0, y: 0 };
+        var view = graph.getGraphBounds();
+        var x = (view && isFinite(view.x) && view.width > 0) ? view.x + Math.min(120, view.width * 0.1) : 80;
+        var y = (view && isFinite(view.y) && view.height > 0) ? view.y + Math.min(80, view.height * 0.1) : 80;
+        var inserted = null;
+        model.beginUpdate();
+        try {
+          inserted = graph.insertVertex(parent, null, escapeHtml(value), x, y, Math.max(120, Math.min(280, value.length * 8 + 24)), 36,
+            'text;html=1;strokeColor=none;fillColor=none;whiteSpace=wrap;align=left;verticalAlign=middle;fontColor=#2563EB;fontUnderlined=1;');
+          if (inserted) graph.setLinkForCell(inserted, value);
+        } finally {
+          model.endUpdate();
+        }
+        if (inserted) {
+          graph.setSelectionCell(inserted);
+          graph.scrollCellToVisible(inserted, false);
+        }
+        this._emitSelectionState();
+        this.scheduleSnapshotSync(true);
+        return true;
+      }
+      model.beginUpdate();
+      try {
+        for (var i = 0; i < cells.length; i++) {
+          graph.setLinkForCell(cells[i], value || null);
+        }
+      } finally {
+        model.endUpdate();
+      }
+      this._emitSelectionState();
+      this.scheduleSnapshotSync(true);
+      return true;
+    },
+
+    // Inserts an embedded raster image (PNG / JPEG / WebP / GIF data URL) at the view center.
+    insertImage: function (dataUrl, options) {
+      if (!this.ui || !this.ui.editor || !this.ui.editor.graph) return false;
+      if (typeof dataUrl !== 'string' || !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(dataUrl)) return false;
+      var graph = this.ui.editor.graph;
+      var model = graph.getModel();
+      var opts = options || {};
+      var natW = Number(opts.width) || 320;
+      var natH = Number(opts.height) || 200;
+      var maxEdge = 360;
+      var scale = Math.min(1, maxEdge / Math.max(natW, natH));
+      var w = Math.max(32, Math.round(natW * scale));
+      var h = Math.max(24, Math.round(natH * scale));
+      var embedded;
+      try {
+        embedded = this.ui.convertDataUri ? this.ui.convertDataUri(dataUrl) : dataUrl.replace(';base64,', ',');
+      } catch (_e) {
+        embedded = dataUrl;
+      }
+      var style = 'shape=image;html=1;verticalLabelPosition=bottom;verticalAlign=top;imageAspect=0;strokeColor=none;fillColor=none;image=' + embedded + ';';
+      var bounds = graph.getGraphBounds();
+      var x = 80;
+      var y = 80;
+      if (bounds && isFinite(bounds.x) && isFinite(bounds.y) && bounds.width > 0 && bounds.height > 0) {
+        x = Math.round(bounds.x + Math.min(160, bounds.width / 2));
+        y = Math.round(bounds.y + Math.min(120, bounds.height / 2));
+      }
+      var inserted = null;
+      var parent = graph.getDefaultParent();
+      model.beginUpdate();
+      try {
+        inserted = graph.insertVertex(parent, null, '', x, y, w, h, style);
+      } finally {
+        model.endUpdate();
+      }
+      if (inserted) {
+        graph.setSelectionCell(inserted);
+        graph.scrollCellToVisible(inserted, false);
+        this._emitSelectionState();
+        this.scheduleSnapshotSync(true);
+      }
+      return inserted ? inserted.id : null;
     },
 
     alignOrDistributeSelection: function (action) {
@@ -4690,6 +4849,9 @@ window.ICON_SERVICE_PATH = null;
         case 'removeFromGroup':
         case 'toBack':
         case 'toFront':
+        case 'copy':
+        case 'cut':
+        case 'paste':
         case 'editStyle':
         case 'editLink':
         case 'layers':

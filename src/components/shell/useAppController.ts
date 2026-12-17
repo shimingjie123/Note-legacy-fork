@@ -41,11 +41,11 @@ export function useAppController() {
     activeTarget: s.activeTarget, navigationHistory: s.navigationHistory, historyIndex: s.historyIndex,
     canNavigateBack: s.canNavigateBack, canNavigateForward: s.canNavigateForward,
     focusMode: s.focusMode, sidebarVisible: s.sidebarVisible, sidebarWidth: s.sidebarWidth,
-    inspectorVisible: s.inspectorVisible, isGlobalSearchOpen: s.isGlobalSearchOpen,
+    inspectorVisible: s.inspectorVisible, inspectorWidth: s.inspectorWidth, isGlobalSearchOpen: s.isGlobalSearchOpen,
     setSection: s.setSection, select: s.select, refresh: s.refresh, navigateTo: s.navigateTo,
     navigateBack: s.navigateBack, openNoteFromNodeFlow: s.openNoteFromNodeFlow, forgetEntity: s.forgetEntity,
     setFocusMode: s.setFocusMode, setSidebarVisible: s.setSidebarVisible, setSidebarWidth: s.setSidebarWidth,
-    setInspectorVisible: s.setInspectorVisible, setGlobalSearchOpen: s.setGlobalSearchOpen,
+    setInspectorVisible: s.setInspectorVisible, setInspectorWidth: s.setInspectorWidth, setGlobalSearchOpen: s.setGlobalSearchOpen,
   })));
   useEffect(() => {
     const invalidate = (event: Event) => useWorkspaceStore.getState().redactNodeFlowReturn((event as CustomEvent<NoteVisibilityInvalidation>).detail?.noteIds);
@@ -185,6 +185,9 @@ export function useAppController() {
   useEffect(() => {
     if (typeof preferences.value.sidebarWidth === 'number') state.setSidebarWidth(preferences.value.sidebarWidth);
   }, [preferences.value.sidebarWidth, state.setSidebarWidth]);
+  useEffect(() => {
+    if (typeof preferences.value.inspectorWidth === 'number') state.setInspectorWidth(preferences.value.inspectorWidth);
+  }, [preferences.value.inspectorWidth, state.setInspectorWidth]);
   const initializeStudios = async (sections: readonly StudioSection[]) => {
     const pending = sections.filter(section => !initializedStudios.current.has(section));
     if (!pending.length) return;

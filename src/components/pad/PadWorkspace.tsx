@@ -11,8 +11,8 @@ import { useWorkspaceStore } from '../../store';
 import { flushWorkspaceChanges, registerWorkspaceFlush, withWorkspaceWriteBarrier } from '../../store/transitions';
 import { PadController, isFatalPadError } from './PadController';
 import { PadFrame } from './PadFrame';
-import { PadHeader } from './PadHeader';
-import { PadToolbar } from './PadToolbar';
+import { PadRibbon } from './PadRibbon';
+import { PadShapeDock } from './PadShapeDock';
 import { PadCodePanel, type PadCodeDrafts } from './PadCodePanel';
 import { PadCodeDiagramWorkspace } from './PadCodeDiagramWorkspace';
 import { PadNotePane } from './PadNotePane';
@@ -131,6 +131,18 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     return true;
   });
   const [heatmap, setHeatmap] = useState(false);
+  const [shapeDockOpen, setShapeDockOpen] = useState(() => {
+    try {
+      const saved = localStorage.getItem('note.pad.shapeDockOpen.v1');
+      if (saved !== null) return saved === '1';
+    } catch { /* storage unavailable */ }
+    return typeof window !== 'undefined' && window.innerWidth >= 1080;
+  });
+  const toggleShapeDock = () => setShapeDockOpen((open) => {
+    const next = !open;
+    try { localStorage.setItem('note.pad.shapeDockOpen.v1', next ? '1' : '0'); } catch { /* storage unavailable */ }
+    return next;
+  });
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [bindingBusy, setBindingBusy] = useState(false);
   const bindingBusyRef = useRef(false);
@@ -573,30 +585,33 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     );
   }
 
-  const padToolbar = state.diagram && !unavailable && state.visualReady && <PadToolbar tool={state.tool} advancedShapesOpen={state.advancedShapesOpen} walkthrough={steps.length > 0} zoom={state.zoom} selection={state.selection} pages={state.pages} pageId={state.pageId} disabled={!state.visualReady || state.loading || fatalError} t={t} run={run}
-    note={selectedNote} detached={controller.notes.isDetached(state.selection.noteId ?? '')}
-    onOpenNote={openSelectedNote} onBindNote={pickNote} onNewNote={() => createForSelection(false)}
-    onProjectNote={() => noteAction('requestProjectNoteSpec')} onExpandOutline={() => noteAction('expandNoteOutlineDownstream')}
-    onTemplates={() => setTemplatesVisible(true)}
-    onRenamePage={(page) => setDialog({ title: t('重命名页面', 'Rename Page'), initialValue: page.name, submitLabel: t('保存', 'Save'), submit: async (name) => { await controller.run('renamePageById', [page.id, name]); await controller.flush(); } })}
-    onDeletePage={(page) => setDialog({ title: t('删除画布页面？', 'Delete canvas page?'), description: t(`将删除「${page.name}」中的形状与连线。`, `Shapes and edges in “${page.name}” will be removed.`), submitLabel: t('删除', 'Delete'), danger: true, submit: async () => { await controller.run('removePageById', [page.id]); await controller.flush(); } })}/>;
-
   return <div ref={root} className={`pad-workspace ${narrow ? 'pad-narrow' : ''}`} style={{ '--pad-accent': state.diagram?.accentHex || '#C68A12' } as CSSProperties} data-active={active} data-workspace-focus="canvas" onKeyDown={(event) => {
     if (!active || event.nativeEvent.isComposing || event.keyCode === 229 || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
     const primary = environment.isMac ? event.metaKey : event.ctrlKey;
     if (primary && event.key.toLowerCase() === 's') { event.preventDefault(); guard(flushWorkspaceChanges); }
     if (event.key === 'Escape') { setSteps([]); controller.patch({ bindingTarget: null }); }
   }}>
-    <PadHeader controller={controller} state={state} t={t} shortcut={shortcut} codeVisible={codeVisible} noteVisible={noteVisible} heatmap={heatmap} walkthrough={steps.length > 0}
+    <PadRibbon controller={controller} state={state} t={t} shortcut={shortcut} codeVisible={codeVisible} noteVisible={noteVisible} heatmap={heatmap} walkthrough={steps.length > 0}
+      shapeDockOpen={shapeDockOpen} onToggleShapeDock={toggleShapeDock}
+      onTemplates={() => setTemplatesVisible(true)}
+      onRenamePage={(page) => setDialog({ title: t('重命名页面', 'Rename Page'), initialValue: page.name, submitLabel: t('保存', 'Save'), submit: async (name) => { await controller.run('renamePageById', [page.id, name]); await controller.flush(); } })}
+      onDeletePage={(page) => setDialog({ title: t('删除画布页面？', 'Delete canvas page?'), description: t(`将删除「${page.name}」中的形状与连线。`, `Shapes and edges in “${page.name}” will be removed.`), submitLabel: t('删除', 'Delete'), danger: true, submit: async () => { await controller.run('removePageById', [page.id]); await controller.flush(); } })}
       onCreate={createDiagram} onRename={rename} onImport={chooseImport} onCode={() => setCodeVisible((value) => !value)}
       onNote={() => guard(toggleSplit)}
       onHeatmap={() => { const next = !heatmap; setHeatmap(next); controller.notes.heatmap = next; guard(() => controller.applyPreferences()); }}
-      onWalkthrough={() => guard(startWalkthrough)} onSynthesize={() => guard(synthesize)} run={run}>{padToolbar}</PadHeader>
+      onWalkthrough={() => guard(startWalkthrough)} onSynthesize={() => guard(synthesize)} run={run}
+      note={selectedNote} detached={controller.notes.isDetached(state.selection.noteId ?? '')}
+      onOpenNote={openSelectedNote}
+      onBindNote={pickNote}
+      onNewNote={() => createForSelection(false)}
+      onProjectNote={() => noteAction('requestProjectNoteSpec')}
+      onExpandOutline={() => noteAction('expandNoteOutlineDownstream')}/>
     <input ref={importInput} type="file" accept=".drawio,.xml,.notecanvas" className="pad-file-input" aria-label={t('导入画布文件', 'Import canvas file')} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) guard(() => importDiagram(file)); }}/>
     {bannerError && <div className="pad-error-banner" data-fatal={fatalError || undefined} role="alert"><span>{bannerError}</span><button type="button" onClick={() => { const retryTarget = chosenId; guard(async () => { if (state.privacyPending) { controller.retryVisibility(); } else if (!state.engineReady) { controller.patch({ error: '', failure: null }); setFrameKey((value) => value + 1); } else { try { const outcome = await controller.retry(retryTarget); if (outcome === 'stale' || latestChoice.current !== retryTarget) return; if (outcome === 'missing') { choose(controller.getSnapshot().catalog[0]?.id ?? null); } } catch (reason) { if (latestChoice.current === retryTarget) throw reason; } } }); }}><RefreshCw size={13}/>{t('重试', 'Retry')}</button>{!state.privacyPending && isPadConflict(bannerFailure) && <button type="button" onClick={() => guard(async () => { const copy = await controller.saveConflictCopy(); choose(copy.id); })}>{t('将画布草稿保存为副本', 'Save canvas draft as a copy')}</button>}{!fatalError && !state.writeFailure && <button type="button" aria-label={t('关闭提示', 'Dismiss')} onClick={() => controller.patch({ error: '', failure: null })}><X size={13}/></button>}</div>}
     {state.privacyPending && <div className="pad-privacy-notice" role="status"><LockKeyhole size={16}/><span>{t('正在重新确认笔记的访问权限…', 'Checking access to linked notes…')}</span></div>}
     <div ref={body} className="pad-workspace-body" inert={state.privacyPending} style={{ opacity: state.privacyPending ? 0 : undefined }}>
       <div className="pad-stage">
+        {state.diagram && !unavailable && shapeDockOpen && <PadShapeDock t={t} run={run} advancedShapesOpen={state.advancedShapesOpen} onClose={toggleShapeDock} disabled={!state.visualReady || state.loading || Boolean(fatalError)}/>}
         <div ref={canvas} className="pad-canvas-area" style={{ visibility: state.diagram ? 'visible' : 'hidden' }}>
           {unavailable ? <div className="pad-loading-cover" role="alert"><LockKeyhole size={20}/><span>{state.diagram?.xmlUnavailableForPrivacy
             ? t('无法安全显示此画布。原始内容已保留，当前不可编辑。', 'This canvas cannot be displayed safely. The original is preserved and editing is disabled.')

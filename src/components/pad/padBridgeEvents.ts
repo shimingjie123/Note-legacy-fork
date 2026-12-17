@@ -77,6 +77,11 @@ export async function dispatchPadEvent(controller: PadController, event: DrawioE
         fillColor: stringValue(payload.fillColor, '#FFFFFF'), strokeColor: stringValue(payload.strokeColor, '#CBD5E1'),
         strokeWidth: numberValue(payload.strokeWidth, 1.6), isDashed: payload.isDashed === true,
         isRounded: payload.isRounded !== false, edgeRouting: stringValue(payload.edgeRouting, 'orthogonal'),
+        fontColor: stringValue(payload.fontColor, '#1E293B'), fontSize: numberValue(payload.fontSize, 13),
+        fontFamily: stringValue(payload.fontFamily, 'Microsoft YaHei'), isBold: payload.isBold === true,
+        isItalic: payload.isItalic === true, isUnderline: payload.isUnderline === true,
+        textAlign: stringValue(payload.textAlign, 'center'), dashStyle: stringValue(payload.dashStyle, 'solid'),
+        startArrow: stringValue(payload.startArrow, 'none'), endArrow: stringValue(payload.endArrow, 'none'),
       };
       controller.patch({ selection, zoom: Math.min(400, Math.max(10, numberValue(payload.zoomPercent, state.zoom))) });
       syncPages(controller, payload);

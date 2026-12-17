@@ -12,8 +12,8 @@ export const WORKSPACE_LAYOUT = Object.freeze({
   sidebarMinimum: 252,
   sidebarMaximum: 600,
   inspectorDefault: 275,
-  inspectorMinimum: 250,
-  inspectorMaximum: 320,
+  inspectorMinimum: 230,
+  inspectorMaximum: 560,
   inspectorDrawerMinimum: 265,
   inspectorDrawerMaximum: 295,
 });
@@ -53,7 +53,7 @@ export function normalizeLayoutPreferences(
 /** Mirrors MainWorkspaceView.shouldDockInspectorInline, including its focus-mode exception. */
 export function resolveInspectorMode(
   workspaceWidth: number,
-  layout: Pick<WorkspaceLayoutPreferences, 'sidebarVisible' | 'sidebarWidth' | 'focusMode'>,
+  layout: Pick<WorkspaceLayoutPreferences, 'sidebarVisible' | 'sidebarWidth' | 'focusMode'> & { inspectorWidth?: number },
   zoomScale = 1,
 ): 'inline' | 'drawer' {
   if (!Number.isFinite(workspaceWidth) || workspaceWidth <= 0) return 'drawer';
@@ -65,6 +65,8 @@ export function resolveInspectorMode(
       WORKSPACE_LAYOUT.sidebarMinimum, WORKSPACE_LAYOUT.sidebarMaximum)
     : 0;
   const rail = Math.round(WORKSPACE_LAYOUT.railWidth * Math.min(1.18, Math.max(0.88, scale)));
-  return workspaceWidth >= 1050 && workspaceWidth - rail - sidebar - 283 >= 540
+  const inspector = clamp(Math.round((layout.inspectorWidth ?? WORKSPACE_LAYOUT.inspectorDefault) * widthFactor),
+    WORKSPACE_LAYOUT.inspectorDefault, WORKSPACE_LAYOUT.inspectorMinimum, WORKSPACE_LAYOUT.inspectorMaximum);
+  return workspaceWidth >= 1050 && workspaceWidth - rail - sidebar - inspector >= 480
     ? 'inline' : 'drawer';
 }

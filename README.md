@@ -2,6 +2,8 @@
 
 A cross-platform desktop workspace for macOS and Windows, built with Tauri v2, Rust, React/TypeScript, and SQLite WAL/FTS5. It preserves the Schema v7 storage format (the legacy macOS-only Swift implementation remains tagged at `v1.0.0` in Git history).
 
+> **项目总纲（最高优先级）**：本项目的界面、功能与综合使用体验以 **飞书文档** 和 **WPS 365** 为长期标杆，详见 [`AGENTS.md`](./AGENTS.md)。顶部工具栏图标须配中文说明，流程图与思维导图采用 WPS 风格功能区与图形库面板。
+
 ## Downloads
 
 Prebuilt installers are published on [GitHub Releases](https://github.com/shimingjie123/Note/releases):

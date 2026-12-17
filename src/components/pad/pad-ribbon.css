@@ -1,0 +1,365 @@
+/* WPS-style tabbed ribbon for Pad (Node Flow). */
+.pad-workspace-header.pad-wps-header {
+  height: auto;
+  min-height: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border-bottom: 0;
+  background: var(--pad-paper);
+}
+.pad-wps-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-bottom: .5px solid var(--pad-line);
+}
+.pad-wps-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 280px;
+  flex: 0 1 auto;
+}
+.pad-wps-title-group h2 {
+  margin: 0;
+  max-width: 100%;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pad-wps-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.pad-wps-tab {
+  position: relative;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pad-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.pad-wps-tab:hover {
+  color: var(--pad-ink);
+  background: var(--pad-hover);
+}
+.pad-wps-tab.is-active {
+  color: var(--pad-accent-ink, var(--pad-ink));
+  font-weight: 700;
+  background: color-mix(in srgb, var(--pad-accent) 12%, transparent);
+}
+.pad-wps-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 22px;
+  height: 2.5px;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  background: var(--pad-accent);
+}
+.pad-wps-side {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+}
+.pad-wps-side .pad-view-controls {
+  position: static;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  gap: 2px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.pad-wps-side .pad-view-controls > button { height: 28px; border-radius: 7px; }
+.pad-wps-side .pad-view-controls > .pad-page-switcher { max-width: 132px; font-size: 12px; padding-inline: 5px; }
+.pad-wps-side .pad-view-controls > .pad-zoom-value { min-width: 40px; font-size: 12px; }
+.pad-wps-side-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pad-secondary);
+  white-space: nowrap;
+}
+.pad-wps-side-btn:hover:not(:disabled) { background: var(--pad-hover); color: var(--pad-ink); }
+.pad-wps-side-btn.is-active {
+  color: var(--pad-accent-ink);
+  background: color-mix(in srgb, var(--pad-accent) 14%, transparent);
+}
+.pad-wps-side-btn:disabled { opacity: .38; }
+.pad-wps-side .pad-wps-more.pad-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pad-secondary);
+}
+.pad-wps-side .pad-wps-more.pad-menu-trigger:hover,
+.pad-wps-side .pad-wps-more.pad-menu-trigger.is-open { background: var(--pad-hover); color: var(--pad-ink); }
+
+/* Ribbon row */
+.pad-wps-ribbon {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  padding: 4px 10px 5px;
+  border-bottom: .5px solid var(--pad-line);
+  background: var(--pad-paper);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  user-select: none;
+}
+.pad-wps-ribbon::-webkit-scrollbar { display: none; }
+.pad-rb-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+  padding: 0 6px;
+}
+.pad-rb-group + .pad-rb-group { border-left: .5px solid var(--pad-line); }
+.pad-rb-group-items { display: inline-flex; align-items: center; gap: 1px; }
+.pad-rb-group-caption {
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: var(--pad-tertiary);
+  white-space: nowrap;
+}
+.pad-wps-ribbon .pad-rb-btn,
+.pad-wps-ribbon .pad-rb-menu-trigger {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: none;
+  min-width: 46px;
+  height: 46px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  border: .75px solid transparent;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--pad-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease, transform 90ms ease;
+}
+.pad-wps-ribbon .pad-rb-btn:hover:not(:disabled),
+.pad-wps-ribbon .pad-rb-menu-trigger:hover:not(:disabled),
+.pad-wps-ribbon .pad-rb-menu-trigger.is-open { background: var(--pad-hover); }
+.pad-wps-ribbon .pad-rb-btn.is-active,
+.pad-wps-ribbon .pad-rb-menu-trigger.is-active {
+  color: var(--pad-accent-ink);
+  background: color-mix(in srgb, var(--pad-accent) 14%, transparent);
+}
+.pad-wps-ribbon .pad-rb-btn:active:not(:disabled) { transform: scale(.96); }
+.pad-wps-ribbon .pad-rb-btn:disabled,
+.pad-wps-ribbon .pad-rb-menu-trigger:disabled { opacity: .36; cursor: default; }
+.pad-rb-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--pad-secondary);
+}
+.pad-rb-btn:hover:not(:disabled) .pad-rb-icon,
+.pad-rb-btn.is-active .pad-rb-icon,
+.pad-rb-menu-trigger:hover:not(:disabled) .pad-rb-icon,
+.pad-rb-menu-trigger.is-active .pad-rb-icon { color: currentColor; }
+.pad-rb-label {
+  display: block;
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  line-height: 1.1;
+  font-weight: 500;
+}
+.pad-rb-glyph { font-size: 13px; font-weight: 700; line-height: 1; font-family: ui-rounded, "Segoe UI", sans-serif; }
+.pad-rb-glyph svg { width: 17px; height: 17px; }
+.pad-rb-zoom { font-size: 11px; font-variant-numeric: tabular-nums; min-width: 36px; text-align: center; }
+.pad-wps-zoom {
+  position: sticky;
+  right: 0;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding-left: 10px;
+  background: linear-gradient(to right, transparent, var(--pad-paper) 26%);
+}
+.pad-wps-zoom .pad-rb-btn { min-width: 44px; }
+
+/* Ribbon popovers */
+.pad-rb-swatches { display: grid; grid-template-columns: repeat(6, 28px); gap: 7px; padding: 10px; }
+.pad-rb-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--pad-rb-swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%), 0 1px 2px rgb(0 0 0 / 10%);
+  cursor: pointer;
+}
+.pad-rb-swatch:hover { transform: scale(1.08); }
+.pad-rb-swatch[data-none] { position: relative; background: transparent; }
+.pad-rb-swatch[data-none]::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 1.5px;
+  background: #d9382e;
+  transform: rotate(-45deg);
+}
+.pad-rb-link-form { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.pad-rb-link-form label { font-size: 12px; font-weight: 600; color: var(--pad-ink); }
+.pad-rb-link-form input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: .75px solid var(--pad-line);
+  background: var(--pad-surface, #fff);
+  color: var(--pad-ink);
+  font-size: 12.5px;
+}
+.pad-rb-link-form input:focus { outline: 2px solid color-mix(in srgb, var(--pad-accent) 50%, transparent); outline-offset: 1px; }
+.pad-rb-link-form small { font-size: 11px; line-height: 1.4; color: var(--pad-secondary); }
+.pad-rb-link-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.pad-rb-text-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pad-secondary);
+}
+.pad-rb-text-btn:hover:not(:disabled) { background: var(--pad-hover); color: var(--pad-ink); }
+.pad-rb-text-btn.is-primary { color: #fff; background: var(--pad-accent); }
+.pad-rb-text-btn.is-primary:hover:not(:disabled) { background: var(--pad-accent); filter: brightness(.95); color: #fff; }
+.pad-rb-text-btn:disabled { opacity: .4; }
+.pad-wps-ribbon .pad-menu-trigger { border: .75px solid transparent; }
+
+/* WPS-style left shape dock (图形库 / 我的组件) */
+.pad-shape-dock {
+  flex: 0 0 236px;
+  width: 236px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: .5px solid var(--pad-line);
+  background: var(--pad-paper);
+  z-index: 2;
+}
+.pad-shape-dock-head {
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 8px;
+  border-bottom: .5px solid var(--pad-line);
+}
+.pad-shape-dock-tabs { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; }
+.pad-shape-dock-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--pad-secondary);
+  white-space: nowrap;
+}
+.pad-shape-dock-tabs button:hover { background: var(--pad-hover); color: var(--pad-ink); }
+.pad-shape-dock-tabs button.is-active {
+  color: var(--pad-accent-ink);
+  background: color-mix(in srgb, var(--pad-accent) 12%, transparent);
+  font-weight: 600;
+}
+.pad-shape-dock-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--pad-secondary);
+}
+.pad-shape-dock-close:hover { background: var(--pad-hover); color: var(--pad-ink); }
+.pad-shape-dock-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; }
+.pad-shape-dock .pad-stencil { max-width: none; max-height: none; padding: 0; gap: 10px; }
+.pad-shape-dock .pad-stencil-list { max-height: none; overflow: visible; }
+.pad-shape-mine { display: flex; flex-direction: column; gap: 10px; }
+.pad-shape-mine h3 { margin: 0; font-size: 11px; font-weight: 600; color: var(--pad-secondary); }
+.pad-shape-mine-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 6px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--pad-tertiary);
+}
+.pad-shape-mine-empty strong { font-size: 12px; font-weight: 600; color: var(--pad-secondary); }
+
+@media (max-width: 1080px) {
+  .pad-wps-side-btn span { display: inline; }
+  .pad-wps-title-group { max-width: 190px; }
+}
+@media (max-width: 860px) {
+  .pad-shape-dock {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    box-shadow: 6px 0 20px rgb(0 0 0 / 12%);
+  }
+  .pad-wps-side .pad-view-controls { display: none; }
+}

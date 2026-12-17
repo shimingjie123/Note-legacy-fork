@@ -132,12 +132,32 @@ function WorkspaceApp() {
   const dockInspector = resolveInspectorMode(width, state, preferences.value.zoomScale) === 'inline';
   const drawerOpen = inspectorVisible && !dockInspector;
   const inspectorHost = useRef<HTMLElement>(null);
+  const inspectorDrag = useRef<{ pointerId: number; startX: number; startWidth: number; live?: number } | null>(null);
   const panel = usePanelPresence(inspectorVisible, inspectorApplicable);
   const search = usePanelPresence(state.isGlobalSearchOpen);
   const shortcuts = usePanelPresence(app.shortcutsOpen);
   const toggleInspector = () => app.run(() => dispatchWorkspaceCommand('view.inspector'));
   const remaining = width - (state.focusMode ? 0 : metrics.railWidth) - (sidebarVisible ? metrics.width : 0);
-  const inspectorWidth = dockInspector ? Math.min(320, Math.max(250, remaining - 540)) : Math.min(295, Math.max(265, width - 80));
+  const inspectorScale = metrics.widthFactor;
+  const inspectorMin = Math.round(WORKSPACE_LAYOUT.inspectorMinimum * Math.min(1.2, inspectorScale));
+  const inspectorMax = Math.max(inspectorMin, Math.min(Math.round(WORKSPACE_LAYOUT.inspectorMaximum * Math.min(1.2, inspectorScale)), remaining - 480));
+  const clampInspector = (value: number) => Math.round(Math.max(inspectorMin, Math.min(inspectorMax, value)));
+  const inspectorWidth = dockInspector
+    ? clampInspector(state.inspectorWidth * inspectorScale)
+    : Math.min(295, Math.max(265, width - 80));
+  const cancelInspectorResize = useCallback(() => {
+    inspectorDrag.current = null;
+    inspectorHost.current?.style.removeProperty('--ax-inspector-live-width');
+  }, []);
+  useEffect(() => {
+    if (!dockInspector || !inspectorVisible) cancelInspectorResize();
+  }, [dockInspector, inspectorVisible, cancelInspectorResize]);
+  const persistInspectorWidth = (value: number) => {
+    const stored = Math.min(WORKSPACE_LAYOUT.inspectorMaximum, Math.max(WORKSPACE_LAYOUT.inspectorMinimum, Math.round(value / inspectorScale)));
+    if (stored === state.inspectorWidth) return;
+    state.setInspectorWidth(stored);
+    app.run(() => preferences.update({ inspectorWidth: stored }));
+  };
   const closeInspector = state.setInspectorVisible;
   useLayoutEffect(() => {
     const drawer = inspectorHost.current;
@@ -232,6 +252,36 @@ function WorkspaceApp() {
         {(notePaneMounted || showEditor) && <div className="ax-studio-pane" hidden={!showEditor} aria-hidden={!showEditor} inert={!showEditor}><NotePane mainScene library={section === 'notes' ? library : undefined} active={showEditor} note={session.note} selectedId={app.sessionNoteId} scrollTargetId={showEditor && state.activeTarget.id === app.sessionNoteId ? state.activeTarget.subId ?? undefined : undefined} loading={session.loading} revalidatingMask={session.revalidatingMask} error={session.error} saveState={session.saveState} saveError={session.saveError} saveConflict={session.saveConflict} revision={state.revision} preferences={preferences.value} readOnlyMode={readOnlyMode} onChange={session.updateDocument} onRetry={session.reload} onRetrySave={() => app.run(session.retrySave)} onDiscardDraft={() => setDiscardDraft(true)} onSaveDraftAsNew={() => app.run(async () => { const id = await session.saveDraftAsNew(); app.openNote(id); })} onNew={() => app.run(() => app.create('notes'))} onSelectTag={app.selectTag} unlock={app.unlock} onRestore={() => app.run(() => app.mutateNote('note.restore'))} onOpen={app.onOpen} onError={app.onError} onChanged={state.refresh} /></div>}
       </main>
       {showDrawer && <button type="button" className="ax-inspector-scrim" aria-label={t('关闭检查器', 'Close Inspector')} onClick={() => state.setInspectorVisible(false)} data-closing={panel.closing || undefined} inert={panel.closing} />}
+      {panel.present && dockInspector && !panel.closing && <div className="ax-inspector-resizer" inert={panel.closing || undefined} role="separator" aria-label={t('调整右侧栏宽度', 'Resize Inspector')} aria-orientation="vertical" aria-valuemin={inspectorMin} aria-valuemax={inspectorMax} aria-valuenow={Math.round(inspectorWidth)} tabIndex={0}
+        onPointerDown={(event) => {
+          if (event.button !== 0 || !event.isPrimary || inspectorDrag.current) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          inspectorDrag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: inspectorWidth };
+        }}
+        onPointerMove={(event) => {
+          const active = inspectorDrag.current;
+          if (!active || active.pointerId !== event.pointerId) return;
+          const movement = active.startX - event.clientX;
+          if (active.live === undefined && Math.abs(movement) < 1) return;
+          active.live = clampInspector(active.startWidth + movement);
+          inspectorHost.current?.style.setProperty('--ax-inspector-live-width', active.live + 'px');
+        }}
+        onPointerUp={(event) => {
+          const active = inspectorDrag.current;
+          if (!active || active.pointerId !== event.pointerId) return;
+          cancelInspectorResize();
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          if (active.live !== undefined) persistInspectorWidth(active.live);
+        }}
+        onLostPointerCapture={(event) => { if (inspectorDrag.current?.pointerId === event.pointerId) cancelInspectorResize(); }}
+        onPointerCancel={(event) => { if (inspectorDrag.current?.pointerId === event.pointerId) cancelInspectorResize(); }}
+        onDoubleClick={() => persistInspectorWidth(WORKSPACE_LAYOUT.inspectorDefault * inspectorScale)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          persistInspectorWidth(clampInspector(inspectorWidth + (event.key === 'ArrowLeft' ? 10 : -10)));
+        }} />}
       {panel.present && <aside ref={inspectorHost} tabIndex={drawerOpen ? -1 : undefined} data-workspace-focus="sidebar" aria-label={t('检查器', 'Inspector')} className={`ax-inspector-host${dockInspector ? '' : ' ax-inspector-drawer'}`} style={{ '--inspector-width': inspectorWidth + 'px' } as CSSProperties}
         data-closing={panel.closing || undefined} inert={panel.closing} aria-hidden={panel.closing} onAnimationEnd={panel.finishExit}>{inspector}</aside>}
     </div>

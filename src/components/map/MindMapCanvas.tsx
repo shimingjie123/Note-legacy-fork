@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { isDescendantTopic, walkTopics } from './mindmapTypes';
+import { getTopicImage, isDescendantTopic, walkTopics } from './mindmapTypes';
 import type {
   MindLayoutEdge, MindLayoutNode, MindSheet, MindSheetLayout, MindTopic,
 } from './mindmapTypes';
@@ -10,6 +10,7 @@ export interface MindMapCanvasHandle {
   fit: () => void;
   zoomBy: (factor: number) => void;
   resetZoom: () => void;
+  centerOnTopic: (topicId: string) => void;
   focusCanvas: () => void;
   commitEdit: () => void;
 }
@@ -32,6 +33,7 @@ export interface MindMapCanvasProps {
   onToggleCollapse: (topicId: string) => void;
   onReparent: (sourceId: string, targetId: string, placement: 'child' | 'before' | 'after') => void;
   onOpenNoteForTopic: (topicId: string) => void;
+  onOpenLinkForTopic?: (topicId: string) => void;
   onContextMenuTopic: (topicId: string, point: Point) => void;
   onCompleteLink?: (sourceId: string, targetId: string) => void;
   onCancelLink?: () => void;
@@ -60,6 +62,16 @@ function pillBadgeRect(node: MindLayoutNode) {
   return {
     x: node.x + node.width - size * 0.55,
     y: node.y - size * 0.35,
+    width: size,
+    height: size,
+  };
+}
+
+function linkBadgeRect(node: MindLayoutNode) {
+  const size = 20;
+  return {
+    x: node.x + node.width - size * 0.55,
+    y: node.y + node.height - size * 0.65,
     width: size,
     height: size,
   };
@@ -126,7 +138,7 @@ function drawTopicShape(ctx: CanvasRenderingContext2D, node: MindLayoutNode, x: 
     ctx.lineTo(x + cut, y + h);
     ctx.lineTo(x, y + h / 2);
     ctx.closePath();
-  } else if (shape === 'rect') {
+  } else if (shape === 'rect' || shape === 'rectangle' || shape === 'square') {
     drawRoundedRect(ctx, x, y, w, h, 4);
   } else {
     drawRoundedRect(ctx, x, y, w, h, node.depth === 0 ? 12 : 9);
@@ -193,7 +205,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
   sheet, layout, selectedTopicId, editingTopicId, editingInitialText, noteTitlesByTopicId, linkingFromId,
   onSelectTopic, onStartEdit, onCommitEdit, onCancelEdit,
   onAddChild, onAddSibling, onDeleteTopic, onToggleCollapse, onReparent,
-  onOpenNoteForTopic, onContextMenuTopic, onCompleteLink, onCancelLink, onUndo, onRedo, onZoomChange,
+  onOpenNoteForTopic, onOpenLinkForTopic, onContextMenuTopic, onCompleteLink, onCancelLink, onUndo, onRedo, onZoomChange,
 }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -204,6 +216,8 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
   const [viewport, setViewport] = useState({ width: 900, height: 600 });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const [imageTick, setImageTick] = useState(0);
+  const imageCacheRef = useRef(new Map<string, { state: 'loading' | 'ready' | 'error'; image?: HTMLImageElement }>());
   const lastFittedRef = useRef<{ sheetId: string; skeleton: string; viewportW: number; viewportH: number } | null>(null);
   const [dragState, setDragState] = useState<{
     sourceId: string;
@@ -297,13 +311,25 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
     commit(activeId, draft.trim() || activeNode?.title || '');
   }, []);
 
+  const centerOnTopic = useCallback((topicId: string) => {
+    let target: MindLayoutNode | undefined;
+    for (const node of layout?.nodes ?? []) if (node.id === topicId) { target = node; break; }
+    if (!target) return;
+    const vw = hostRef.current?.clientWidth || viewport.width;
+    const vh = hostRef.current?.clientHeight || viewport.height;
+    const cx = target.x + target.width / 2;
+    const cy = target.y + target.height / 2;
+    setCamera(prev => ({ ...prev, x: vw / 2 - cx * prev.zoom, y: vh / 2 - cy * prev.zoom }));
+  }, [layout, viewport.width, viewport.height]);
+
   useImperativeHandle(ref, () => ({
     fit,
     zoomBy: (f: number) => zoomBy(f),
     resetZoom,
+    centerOnTopic,
     focusCanvas: () => hostRef.current?.focus({ preventScroll: true }),
     commitEdit: commitActiveEdit,
-  }), [fit, zoomBy, resetZoom, commitActiveEdit]);
+  }), [fit, zoomBy, resetZoom, centerOnTopic, commitActiveEdit]);
 
   // Measure host viewport
   useEffect(() => {
@@ -653,18 +679,29 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
         }
 
         const mode = drawTopicShape(ctx, node, x, y);
+        const dashFor = (dash: string | undefined) => {
+          ctx.setLineDash(dash === 'dashed' ? [6, 4] : dash === 'dotted' ? [2, 4] : []);
+        };
         if (mode === 'fillAndStroke') {
+          const opacity = typeof node.fillOpacity === 'number' ? Math.max(0, Math.min(1, node.fillOpacity)) : 1;
+          ctx.save();
+          ctx.globalAlpha *= opacity;
           ctx.fillStyle = node.effectiveFill || '#FFFFFF';
           ctx.fill();
+          ctx.restore();
           ctx.shadowColor = 'transparent';
           ctx.strokeStyle = isSelected ? '#E5A900' : (node.effectiveBorder || 'rgba(0,0,0,0.12)');
           ctx.lineWidth = isSelected ? 2.2 : Math.max(1, node.borderWidth || 1.2);
+          dashFor(node.borderDash);
           ctx.stroke();
+          ctx.setLineDash([]);
         } else if (mode === 'strokeOnly') {
           ctx.shadowColor = 'transparent';
           ctx.strokeStyle = isSelected ? '#E5A900' : (node.branchColor || '#8c7a5b');
-          ctx.lineWidth = isSelected ? 2.4 : 1.6;
+          ctx.lineWidth = isSelected ? 2.4 : Math.max(1, node.borderWidth || 1.6);
+          dashFor(node.borderDash);
           ctx.stroke();
+          ctx.setLineDash([]);
         }
 
         // Selection or hover aura
@@ -682,6 +719,44 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
           ctx.stroke();
         }
 
+        // Embedded topic image placed by the layout engine (top / bottom / left / right of text)
+        const imgRect = node.imageRect;
+        if (imgRect && imgRect.width > 0 && imgRect.height > 0) {
+          const imageInfo = getTopicImage(topicsByIdRef.current.get(node.id));
+          if (imageInfo?.src) {
+            let cached = imageCacheRef.current.get(imageInfo.src);
+            if (!cached) {
+              const img = new Image();
+              const entry: { state: 'loading' | 'ready' | 'error'; image?: HTMLImageElement } = { state: 'loading', image: img };
+              imageCacheRef.current.set(imageInfo.src, entry);
+              img.onload = () => { entry.state = 'ready'; setImageTick(value => value + 1); };
+              img.onerror = () => { entry.state = 'error'; setImageTick(value => value + 1); };
+              img.src = imageInfo.src;
+              cached = entry;
+            }
+            ctx.shadowColor = 'transparent';
+            const ix = x + imgRect.x;
+            const iy = y + imgRect.y;
+            const imgRadius = Math.min(8, imgRect.width / 2, imgRect.height / 2);
+            ctx.save();
+            drawRoundedRect(ctx, ix, iy, imgRect.width, imgRect.height, imgRadius);
+            ctx.clip();
+            if (cached.state === 'ready' && cached.image) {
+              ctx.drawImage(cached.image, ix, iy, imgRect.width, imgRect.height);
+            } else {
+              ctx.fillStyle = darkCanvas ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+              ctx.fill();
+            }
+            ctx.restore();
+            ctx.save();
+            drawRoundedRect(ctx, ix, iy, imgRect.width, imgRect.height, imgRadius);
+            ctx.strokeStyle = darkCanvas ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.08)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
         // Title text (hidden while inline textarea is open for this node)
         if (editingTopicId !== node.id) {
           ctx.shadowColor = 'transparent';
@@ -689,13 +764,41 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
           const fontSize = Math.max(11, node.fontSize || (node.depth === 0 ? 15 : 13));
           ctx.font = `${node.italic ? 'italic ' : ''}${weight} ${fontSize}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
           ctx.fillStyle = node.effectiveText || (darkCanvas ? '#F5F2EB' : '#1F1D19');
-          ctx.textAlign = 'center';
+          const align = node.textAlignment === 'left' || node.textAlignment === 'right' ? node.textAlignment : 'center';
+          ctx.textAlign = align;
           ctx.textBaseline = 'middle';
+          const content = node.textContentRect;
+          const boxX = content ? x + content.x : x;
+          const boxY = content ? y + content.y : y;
+          const boxW = content ? content.width : node.width;
+          const boxH = content ? content.height : node.height;
+          const pad = Math.min(14, Math.max(8, boxW * 0.08));
+          const maxTextW = Math.max(24, boxW - pad * 2);
+          const anchorX = align === 'left' ? boxX + pad : align === 'right' ? boxX + boxW - pad : boxX + boxW / 2;
           const lines = (node.title || '').split('\n');
           const lineH = fontSize * 1.32;
-          const startY = y + node.height / 2 - ((lines.length - 1) * lineH) / 2;
+          const startY = boxY + boxH / 2 - ((lines.length - 1) * lineH) / 2;
           for (let li = 0; li < lines.length; li += 1) {
-            ctx.fillText(lines[li], x + node.width / 2, startY + li * lineH, Math.max(24, node.width - 18));
+            const lineY = startY + li * lineH;
+            ctx.fillText(lines[li], anchorX, lineY, maxTextW);
+            if (node.underline || node.strikethrough) {
+              const textW = Math.min(ctx.measureText(lines[li]).width, maxTextW);
+              const leftX = align === 'left' ? anchorX : align === 'right' ? anchorX - textW : anchorX - textW / 2;
+              ctx.save();
+              ctx.strokeStyle = ctx.fillStyle as string;
+              ctx.lineWidth = Math.max(1, fontSize / 15);
+              ctx.beginPath();
+              if (node.underline) {
+                ctx.moveTo(leftX, lineY + fontSize * 0.52);
+                ctx.lineTo(leftX + textW, lineY + fontSize * 0.52);
+              }
+              if (node.strikethrough) {
+                ctx.moveTo(leftX, lineY + (node.underline ? 0.02 : 0.05));
+                ctx.lineTo(leftX + textW, lineY + (node.underline ? 0.02 : 0.05));
+              }
+              ctx.stroke();
+              ctx.restore();
+            }
           }
         }
 
@@ -725,6 +828,38 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
           ctx.beginPath();
           ctx.moveTo(cx - 2.2, cy - 1.4); ctx.lineTo(cx + 2.2, cy - 1.4);
           ctx.moveTo(cx - 2.2, cy + 1.4); ctx.lineTo(cx + 1.2, cy + 1.4);
+          ctx.stroke();
+        }
+
+        // Hyperlink badge (bottom-right corner; click opens the topic link)
+        const linked = topicsByIdRef.current.get(node.id)?.link;
+        if (linked && linked.trim()) {
+          const lr = linkBadgeRect({ ...node, x, y });
+          ctx.shadowColor = 'rgba(0,0,0,0.16)';
+          ctx.shadowBlur = 4;
+          ctx.shadowOffsetY = 1;
+          ctx.beginPath();
+          ctx.arc(lr.x + lr.width / 2, lr.y + lr.height / 2, lr.width / 2, 0, Math.PI * 2);
+          ctx.fillStyle = '#2563EB';
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = paperBg;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          const lx = lr.x + lr.width / 2;
+          const ly = lr.y + lr.height / 2;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1.45;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(lx - 2.1, ly + 1.1, 2.5, Math.PI * 0.25, Math.PI * 1.25);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(lx + 2.1, ly - 1.1, 2.5, Math.PI * 1.25, Math.PI * 2.25);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(lx - 1.4, ly + 1.4);
+          ctx.lineTo(lx + 1.4, ly - 1.4);
           ctx.stroke();
         }
 
@@ -826,12 +961,16 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
 
     rafId = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(rafId);
-  }, [layout, camera, viewport, selectedTopicId, hoveredId, editingTopicId, noteTitlesByTopicId, linkingFromId, dragState, nodesById]);
+  }, [layout, camera, viewport, selectedTopicId, hoveredId, editingTopicId, noteTitlesByTopicId, linkingFromId, dragState, nodesById, imageTick]);
 
   const hitTest = useCallback((worldPt: Point) => {
     if (!layout) return null;
     for (let i = layout.nodes.length - 1; i >= 0; i -= 1) {
       const node = layout.nodes[i];
+      const linked = topicsById.get(node.id)?.link;
+      if (!linkingFromId && linked && linked.trim() && hitRect(worldPt.x, worldPt.y, linkBadgeRect(node), 3)) {
+        return { kind: 'linkBadge' as const, node };
+      }
       if (!linkingFromId && noteTitlesByTopicId.has(node.id) && hitRect(worldPt.x, worldPt.y, pillBadgeRect(node), 3)) {
         return { kind: 'noteBadge' as const, node };
       }
@@ -848,7 +987,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
       }
     }
     return null;
-  }, [layout, editingTopicId, linkingFromId, hoveredId, selectedTopicId, noteTitlesByTopicId]);
+  }, [layout, editingTopicId, linkingFromId, hoveredId, selectedTopicId, noteTitlesByTopicId, topicsById]);
 
   const computeDropCue = useCallback((sourceId: string, worldPt: Point): DropCue | null => {
     if (!layout) return null;
@@ -872,6 +1011,12 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
     hostRef.current?.focus({ preventScroll: true });
     const worldPt = screenToWorld(event.clientX, event.clientY);
     const hit = hitTest(worldPt);
+    if (hit?.kind === 'linkBadge') {
+      event.stopPropagation();
+      onSelectTopic(hit.node.id);
+      onOpenLinkForTopic?.(hit.node.id);
+      return;
+    }
     if (hit?.kind === 'noteBadge') {
       event.stopPropagation();
       onSelectTopic(hit.node.id);

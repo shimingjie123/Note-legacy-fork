@@ -18,7 +18,7 @@ const TRANSITION_GUARD_EVENTS = [
   'pointerdown', 'mousedown', 'click', 'dblclick', 'auxclick', 'submit', 'contextmenu',
 ] as const;
 
-const TRANSITION_INERT_SELECTOR = '.ax-toolbar, .ax-sidebar-host, .ax-sidebar-resizer, .ax-detail, .ax-inspector-host';
+const TRANSITION_INERT_SELECTOR = '.ax-toolbar, .ax-sidebar-host, .ax-sidebar-resizer, .ax-detail, .ax-inspector-resizer, .ax-inspector-host';
 
 function shouldRegionStayInert(element: HTMLElement): boolean {
   if (element.hidden || element.getAttribute('aria-hidden') === 'true' || element.hasAttribute('data-closing')) return true;

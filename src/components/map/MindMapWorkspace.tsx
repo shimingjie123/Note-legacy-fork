@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CodeXml, Download, FilePlus2, FileText, GitBranch,
-  LayoutGrid, Link, Link2Off, MessageSquare, Minus, MoreHorizontal, Palette,
-  Pencil, Plus, Redo2, SquareDashed, StickyNote, Trash2, Undo2, Waypoints, X,
+  ChevronsDownUp, ChevronsUpDown, CodeXml, Download, ExternalLink, FilePlus2, FileText, GitBranch,
+  ImageOff, ImagePlus, Link, Link2, Link2Off, MessageSquare,
+  Pencil, Plus, SquareDashed, StickyNote, Trash2, Waypoints, X,
 } from 'lucide-react';
 import { downloadTextFile, saveBinaryFile } from '../common/studioUtils';
+import { writeClipboardText } from '../common/clipboard';
 import type { NoteActionTarget } from '../common/models';
 import { ResizableSplit } from '../workspace/ResizableSplit';
+import { MindMapOutline } from './MindMapOutline';
+import { MindMapRibbon } from './MindMapRibbon';
 import { MapBindingPopover } from './MapBindingPopover';
 import type { BindingChoice } from './MapBindingPopover';
 import { MapConfirmDialog, MapDialog } from './MapDialog';
@@ -19,12 +22,13 @@ import { MindMapCanvas } from './MindMapCanvas';
 import type { MindMapCanvasHandle } from './MindMapCanvas';
 import { errorText, mapApi } from './mapApi';
 import {
-  addChildTopicToSheet, addSiblingTopicToSheet, countSheetTopics, createDefaultMindSheet,
-  findTopic, findTopicIdByNoteId, getTopicBinding, mapTopicTree, MIND_SKELETON_GROUPS,
-  MIND_THEME_PRESETS, removeTopicFromSheet, reparentTopicInSheet, updateTopicInSheet,
-  walkTopics, withTopicBinding,
+  addChildTopicToSheet, addSiblingTopicToSheet, countSheetTopics, createDefaultMindSheet, createTopic,
+  findTopic, findTopicIdByNoteId, findTopicParent, getTopicBinding, mapTopicTree, MIND_SKELETON_GROUPS,
+  MIND_THEME_PRESETS, normalizeTopicLink, removeTopicFromSheet, reparentTopicInSheet, resolveMindOptions, updateTopicInSheet,
+  walkTopics, withTopicBinding, withTopicImage, withTopicImagePlacement, withTopicLink, withoutTopicImage, isOpenableTopicLink,
 } from './mindmapTypes';
-import type { MindSheet, MindSheetLayout, MindSkeletonKey, MindTopic } from './mindmapTypes';
+import { readMindTopicImage } from './mindmapMedia';
+import type { MindSheet, MindSheetLayout, MindSkeletonKey, MindTopic, MindTopicImagePlacement, MindTopicStyle } from './mindmapTypes';
 import { acknowledgeMapFocus, subscribeMapFocus } from './navigation';
 import { bindingId, NODE_COLORS } from './types';
 import type { DetachedNote, MapDocument, MapNode, NoteBinding, NoteSummary, Point, Translate } from './types';
@@ -74,6 +78,7 @@ type PopoverState =
   | { kind: 'structure'; anchor: PopoverAnchor; branchOnly?: boolean }
   | { kind: 'theme'; anchor: PopoverAnchor }
   | { kind: 'binding'; anchor: PopoverAnchor; topicId: string }
+  | { kind: 'topicLink'; anchor: PopoverAnchor; topicId: string }
   | { kind: 'color'; anchor: PopoverAnchor; topicId: string }
   | { kind: 'annotate'; anchor: PopoverAnchor; topicId: string }
   | { kind: 'overflow'; anchor: PopoverAnchor }
@@ -112,6 +117,8 @@ export function MindMapWorkspace({
     return () => obs.disconnect();
   }, []);
   const canvasRef = useRef<MindMapCanvasHandle>(null);
+  const pendingCenterRef = useRef<string | null>(null);
+  const [viewMode, setViewMode] = useState<'canvas' | 'outline'>('canvas');
 
   const fallbackSheet = useMemo(
     () => createDefaultMindSheet(map.title, isChinese),
@@ -134,6 +141,9 @@ export function MindMapWorkspace({
   const [linkingFromId, setLinkingFromId] = useState<string | null>(null);
   const [confirmUnbind, setConfirmUnbind] = useState<{ topic: MindTopic; choice: BindingChoice } | null>(null);
   const [calloutTarget, setCalloutTarget] = useState<{ topicId: string; draft: string } | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const pendingImageTopicRef = useRef<string | null>(null);
+  const [linkDraft, setLinkDraft] = useState('');
   const [codeDialog, setCodeDialog] = useState<{ format: 'markdown' | 'mermaid'; text: string; error?: string | null } | null>(null);
   const [zoomPct, setZoomPct] = useState(100);
   const [busy, setBusy] = useState(false);
@@ -172,6 +182,9 @@ export function MindMapWorkspace({
     setRenamingMap(false);
     setCodeDialog(null);
     setCalloutTarget(null);
+    setLinkDraft('');
+    setViewMode('canvas');
+    pendingCenterRef.current = null;
   }, [map.id]);
 
   // Compute native Rust layout whenever sheet or theme changes
@@ -189,6 +202,14 @@ export function MindMapWorkspace({
       });
     return () => { active = false; };
   }, [sheet, isDark]);
+
+  // Center a topic once the freshly computed layout includes it (e.g. after expanding collapsed ancestors).
+  useEffect(() => {
+    const pending = pendingCenterRef.current;
+    if (!pending || !layout?.nodes.some(node => node.id === pending)) return;
+    pendingCenterRef.current = null;
+    canvasRef.current?.centerOnTopic(pending);
+  }, [layout, viewMode]);
 
   const isMapActive = useWorkspaceStore(s => s.section === 'map');
 
@@ -257,8 +278,7 @@ export function MindMapWorkspace({
   }, [sheet.root, notes, state.notes, t]);
 
   const stats = useMemo(() => countSheetTopics(sheet), [sheet]);
-  const hasOpenPane = Boolean(paneNode);
-
+  
   const handleAddChild = useCallback((parentId: string) => {
     const newId = crypto.randomUUID().toUpperCase();
     const label = t('分支主题', 'Subtopic');
@@ -320,6 +340,94 @@ export function MindMapWorkspace({
     run(mutateSheet(prev => updateTopicInSheet(prev, topicId, topic => ({ ...topic, collapsed: !topic.collapsed }))));
   }, [mutateSheet, run]);
 
+  const handleAddParent = useCallback((targetId: string) => {
+    if (targetId === sheet.root.id) return;
+    const newId = crypto.randomUUID().toUpperCase();
+    const label = t('上级主题', 'Parent Topic');
+    run(mutateSheet(prev => {
+      const located = findTopicParent(prev.root, targetId);
+      if (!located) return prev;
+      const target = located.parent.children[located.index];
+      const parentTopic: MindTopic = { ...createTopic(label), id: newId, children: [target], collapsed: false };
+      return updateTopicInSheet(prev, located.parent.id, parent => {
+        const children = [...(parent.children ?? [])];
+        children[located.index] = parentTopic;
+        return { ...parent, children };
+      });
+    }));
+    setSelectedTopicId(newId);
+    setEditingInitialText(null);
+    setEditingTopicId(newId);
+  }, [mutateSheet, run, t, sheet.root.id]);
+
+  const handleExpandAll = useCallback(() => {
+    run(mutateSheet(prev => ({ ...prev, root: mapTopicTree(prev.root, item => ({ ...item, collapsed: false })) })));
+  }, [mutateSheet, run]);
+
+  const handleCollapseLevelOne = useCallback(() => {
+    run(mutateSheet(prev => ({
+      ...prev,
+      root: {
+        ...prev.root,
+        collapsed: false,
+        children: prev.root.children.map(child => ({ ...child, collapsed: child.children.length > 0 })),
+      },
+    })));
+  }, [mutateSheet, run]);
+
+  const handleUpdateTopicStyle = useCallback((topicId: string, patch: MindTopicStyle | null) => {
+    run(mutateSheet(prev => updateTopicInSheet(prev, topicId, item => {
+      if (item.isRedacted) return item;
+      if (patch === null) return { ...item, style: undefined };
+      const nextStyle: Record<string, unknown> = { ...(item.style ?? {}) };
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined) delete nextStyle[key];
+        else nextStyle[key] = value;
+      }
+      return { ...item, style: nextStyle as MindTopicStyle };
+    })));
+  }, [mutateSheet, run]);
+
+  const handleUpdateSheet = useCallback((patch: { numberingStyle?: string | null; options?: Partial<MindSheet['options']> }) => {
+    run(mutateSheet(prev => {
+      const next: MindSheet = { ...prev };
+      if (patch.numberingStyle !== undefined) next.numberingStyle = patch.numberingStyle;
+      if (patch.options) next.options = { ...resolveMindOptions(prev.options), ...patch.options };
+      return next;
+    }));
+  }, [mutateSheet, run]);
+
+  const handleRevealTopic = useCallback((topicId: string) => {
+    canvasRef.current?.commitEdit();
+    setPopover(null);
+    setViewMode('canvas');
+    setSelectedTopicId(topicId);
+    const root = sheet.root;
+    if (!findTopic(root, topicId)) return;
+    const path: string[] = [];
+    const collectPath = (node: MindTopic, trail: string[]): boolean => {
+      if (node.id === topicId) { path.push(...trail); return true; }
+      for (const child of node.children ?? []) if (collectPath(child, [...trail, node.id])) return true;
+      return false;
+    };
+    collectPath(root, []);
+    const ancestors = new Set(path);
+    const collapsedAncestor = path.some(id => findTopic(root, id)?.collapsed);
+    pendingCenterRef.current = topicId;
+    if (collapsedAncestor) {
+      run(mutateSheet(prev => ({
+        ...prev,
+        root: mapTopicTree(prev.root, item => (ancestors.has(item.id) && item.collapsed ? { ...item, collapsed: false } : item)),
+      })));
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      if (pendingCenterRef.current !== topicId) return;
+      pendingCenterRef.current = null;
+      canvasRef.current?.centerOnTopic(topicId);
+    });
+  }, [sheet.root, mutateSheet, run]);
+
   const handleReparent = useCallback((sourceId: string, targetId: string, placement: 'child' | 'before' | 'after') => {
     run(mutateSheet(prev => reparentTopicInSheet(prev, sourceId, targetId, placement) ?? prev));
   }, [mutateSheet, run]);
@@ -370,7 +478,7 @@ export function MindMapWorkspace({
           const next = withTopicBinding(item, noteBinding);
           if (shouldSanitize || item.isRedacted) {
             return {
-              ...next,
+              ...withoutTopicImage(next),
               title: fallbackUnboundTitle,
               callout: null,
               notes: '',
@@ -593,6 +701,65 @@ export function MindMapWorkspace({
     });
   }, []);
 
+  const handleRemoveTopicImage = useCallback((topicId: string) => {
+    run(mutateSheet(prev => updateTopicInSheet(prev, topicId, item => (item.isRedacted ? item : withoutTopicImage(item)))));
+  }, [mutateSheet, run]);
+
+  const handleSetTopicImagePlacement = useCallback((topicId: string, placement: MindTopicImagePlacement) => {
+    run(mutateSheet(prev => updateTopicInSheet(prev, topicId, item => (item.isRedacted ? item : withTopicImagePlacement(item, placement)))));
+  }, [mutateSheet, run]);
+
+  const handlePickTopicImage = useCallback((topicId: string) => {
+    const topic = findTopic(sheet.root, topicId);
+    if (!topic || topic.isRedacted) return;
+    pendingImageTopicRef.current = topicId;
+    const input = imageInputRef.current;
+    if (input) { input.value = ''; input.click(); }
+  }, [sheet.root]);
+
+  const handleTopicImageFile = useCallback(async (file: File | undefined) => {
+    const topicId = pendingImageTopicRef.current;
+    pendingImageTopicRef.current = null;
+    if (!file || !topicId) return;
+    try {
+      const payload = await readMindTopicImage(file);
+      if (visibility !== mapVisibility()) return;
+      run(mutateSheet(prev => updateTopicInSheet(prev, topicId, item => (item.isRedacted ? item : withTopicImage(item, payload)))));
+    } catch {
+      if (store.current()) setMessage(t('无法读取图片，请选择 PNG / JPG / WebP 图片。', 'Unable to read the image. Choose a PNG / JPG / WebP image.'));
+    }
+  }, [mutateSheet, run, store, t, visibility]);
+
+  const openTopicLinkEditor = useCallback((topicId: string, anchor: PopoverAnchor) => {
+    const topic = findTopic(sheet.root, topicId);
+    if (!topic || topic.isRedacted) return;
+    setLinkDraft(topic.link ?? '');
+    togglePopover({ kind: 'topicLink', anchor, topicId });
+  }, [sheet.root, togglePopover]);
+
+  const saveTopicLink = useCallback((topicId: string) => {
+    const link = normalizeTopicLink(linkDraft);
+    run(mutateSheet(prev => updateTopicInSheet(prev, topicId, item => (item.isRedacted ? item : withTopicLink(item, link)))));
+    setPopover(null);
+  }, [linkDraft, mutateSheet, run]);
+
+  const removeTopicLink = useCallback((topicId: string) => {
+    run(mutateSheet(prev => updateTopicInSheet(prev, topicId, item => (item.isRedacted ? item : withTopicLink(item, null)))));
+    setPopover(null);
+  }, [mutateSheet, run]);
+
+  const handleOpenTopicLink = useCallback((topicId: string) => {
+    const link = findTopic(sheet.root, topicId)?.link?.trim();
+    if (!link) return;
+    if (isOpenableTopicLink(link)) {
+      window.open(link, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    void writeClipboardText(link).then(() => {
+      if (store.current()) setMessage(t('该链接格式不支持直接打开，已复制到剪贴板。', 'This link type cannot be opened directly; copied to clipboard.'));
+    }).catch(() => undefined);
+  }, [sheet.root, store, t]);
+
   const mindActionsRef = useRef({
     undo: handleUndo,
     redo: handleRedo,
@@ -637,9 +804,26 @@ export function MindMapWorkspace({
     ? (selectedTopic.skeleton ?? sheet.skeleton)
     : sheet.skeleton;
 
+  const handleCopyCode = async (format: 'markdown' | 'mermaid') => {
+    if (masked || visibility !== mapVisibility()) return;
+    if (hasRedactedTopics(sheet)) {
+      setMessage(t('脑图包含已锁定主题，无法复制源码；请先解锁相关笔记。', 'This mind map contains locked topics; unlock their notes before copying source code.'));
+      return;
+    }
+    try {
+      const { text } = await mapApi.mindSerializeCode(sheet, format);
+      if (masked || visibility !== mapVisibility()) return;
+      await writeClipboardText(text);
+      window.dispatchEvent(new CustomEvent('note:toast', { detail: { message: t(`已复制 ${format === 'markdown' ? 'Markdown' : 'Mermaid'} 源码`, `Copied ${format === 'markdown' ? 'Markdown' : 'Mermaid'} source`) } }));
+    } catch (cause) {
+      setMessage(errorText(cause));
+    }
+  };
+
   return <section className="note-map-theme mind-workspace" aria-label={t('思维导图工作区', 'Mind Map Workspace')}>
-    {!masked && <header className="mind-header">
-      <div className="mind-header-title-wrap">
+    {!masked && <MindMapRibbon
+      sheet={sheet}
+      title={<>
         <MindMapSymbol size={19} className="mind-header-icon" strokeWidth={1.75} />
         {renamingMap
           ? <MapInlineField value={map.title} label={t('脑图名称', 'Mind Map Name')}
@@ -655,107 +839,60 @@ export function MindMapWorkspace({
             }}
             onCancel={() => setRenamingMap(false)} />
           : <span className="mind-header-title" onDoubleClick={() => setRenamingMap(true)} onClick={() => setRenamingMap(true)} title={t('点击重命名', 'Click to rename')}>{map.title}</span>}
-        <span className="mind-header-stats">
-          {t(`${stats.topics} 节点 · ${stats.bound} 笔记`, `${stats.topics} topics · ${stats.bound} notes`)}
-        </span>
-      </div>
-        {/* Header-docked toolbar: zoom, topic actions, undo/redo */}
-        <div className={'mind-bottom-hud' + (hasOpenPane ? ' is-compact' : '')}>
-          <div className="mind-hud-pill">
-            <button type="button" className="mind-hud-btn" title={t('缩小', 'Zoom Out')} onClick={() => canvasRef.current?.zoomBy(1 / 1.15)}><Minus size={18} /></button>
-            {!hasOpenPane && <button type="button" className="mind-zoom-label" title={t('重置缩放', 'Reset Zoom')} onClick={() => canvasRef.current?.resetZoom()}>{zoomPct}%</button>}
-            <button type="button" className="mind-hud-btn" title={t('放大', 'Zoom In')} onClick={() => canvasRef.current?.zoomBy(1.15)}><Plus size={17} /></button>
-            <div className="mind-hud-sep" />
-            <button type="button" className="mind-hud-btn" title={t('适应画布 (⌘0)', 'Fit to View')} onClick={() => canvasRef.current?.fit()}><MapFitSymbol size={18} /></button>
-          </div>
+      </>}
+      stats={<span className="mind-header-stats">{t(`${stats.topics} 节点 · ${stats.bound} 笔记`, `${stats.topics} topics · ${stats.bound} notes`)}</span>}
+      selectedTopic={selectedTopic}
+      canUndo={state.canUndo}
+      canRedo={state.canRedo}
+      busy={busy}
+      zoomPct={zoomPct}
+      viewMode={viewMode}
+      translate={t}
+      popoverKind={popover?.kind ?? null}
+      onUndo={handleUndo}
+      onRedo={handleRedo}
+      onAddChild={handleAddChild}
+      onAddSibling={handleAddSibling}
+      onAddParent={handleAddParent}
+      onDeleteTopic={handleDeleteTopic}
+      onToggleCollapse={handleToggleCollapse}
+      onExpandAll={handleExpandAll}
+      onCollapseLevelOne={handleCollapseLevelOne}
+      onStartLink={topicId => { setLinkingFromId(topicId); }}
+      onAddBoundary={toggleBoundary}
+      onAddSummary={addSummary}
+      onEditCallout={topicId => {
+        const target = findTopic(sheet.root, topicId);
+        setCalloutTarget({ topicId, draft: target?.callout ?? '' });
+        setPopover(null);
+      }}
+      onOpenOrBindNote={topicId => { void handleOpenOrBindTopicNote(topicId); }}
+      onManageBinding={(topicId, anchor) => togglePopover({ kind: 'binding', anchor, topicId })}
+      onPickImage={handlePickTopicImage}
+      onRemoveImage={handleRemoveTopicImage}
+      onSetImagePlacement={handleSetTopicImagePlacement}
+      onEditTopicLink={(topicId, anchor) => openTopicLinkEditor(topicId, anchor)}
+      onRemoveTopicLink={removeTopicLink}
+      onUpdateTopicStyle={handleUpdateTopicStyle}
+      onUpdateSheet={handleUpdateSheet}
+      onOpenStructure={(anchor, branchOnly) => togglePopover({ kind: 'structure', anchor, branchOnly })}
+      onOpenTheme={anchor => togglePopover({ kind: 'theme', anchor })}
+      onOpenOverflow={anchor => togglePopover({ kind: 'overflow', anchor })}
+      onExportSvg={() => { run(exportSvg()); }}
+      onExportXmind={() => { run(exportXmind()); }}
+      onCopyCode={format => { void handleCopyCode(format); }}
+      onOpenLiveCode={format => { run(openLiveCode(format)); }}
+      onRevealTopic={handleRevealTopic}
+      onSetViewMode={setViewMode}
+      onZoomIn={() => canvasRef.current?.zoomBy(1.15)}
+      onZoomOut={() => canvasRef.current?.zoomBy(1 / 1.15)}
+      onResetZoom={() => canvasRef.current?.resetZoom()}
+      onFit={() => canvasRef.current?.fit()}
+    />}
 
-          {selectedTopic && (
-            <div className="mind-hud-pill">
-              <button type="button" className="mind-hud-btn is-accent" disabled={busy}
-                onClick={() => handleOpenOrBindTopicNote(selectedTopic.id)}
-                title={t('打开或绑定笔记 (⌘O)', 'Open or Bind Note (⌘O)')}>
-                <FileText size={17} />
-                <span>{getTopicBinding(selectedTopic).kind !== 'none'
-                  ? (openTopicId === selectedTopic.id ? t('收起笔记', 'Close') : t('打开笔记', 'Open Note'))
-                  : t('绑定笔记', 'Bind Note')}</span>
-              </button>
-              <button type="button" className="mind-hud-btn"
-                aria-expanded={popover?.kind === 'binding' && popover.topicId === selectedTopic.id}
-                onClick={e => togglePopover({ kind: 'binding', anchor: e.currentTarget, topicId: selectedTopic.id })}
-                title={t('管理笔记绑定', 'Note Binding')}>
-                <Link size={17} />{!hasOpenPane && <span>{t('绑定', 'Link')}</span>}
-              </button>
-              <div className="mind-hud-sep" />
-              <button type="button" className="mind-hud-btn" onClick={() => handleAddChild(selectedTopic.id)} title={t('添加子主题 (Tab)', 'Add Subtopic (Tab)')}>
-                <GitBranch size={17} />{!hasOpenPane && <span>{t('子主题', 'Child')}</span>}
-              </button>
-              {selectedTopic.id !== sheet.root.id && (
-                <button type="button" className="mind-hud-btn" onClick={() => handleAddSibling(selectedTopic.id)} title={t('添加同级主题 (Enter)', 'Add Sibling (Enter)')}>
-                  <Plus size={17} />{!hasOpenPane && <span>{t('同级', 'Sibling')}</span>}
-                </button>
-              )}
-              <button type="button" className="mind-hud-btn"
-                aria-expanded={popover?.kind === 'structure' && Boolean(popover.branchOnly)}
-                onClick={e => togglePopover({ kind: 'structure', anchor: e.currentTarget, branchOnly: true })}
-                title={t('分支局部骨架', 'Branch Structure')}>
-                <LayoutGrid size={17} />
-              </button>
-              <button type="button" className="mind-hud-btn"
-                aria-expanded={popover?.kind === 'annotate' && popover.topicId === selectedTopic.id}
-                onClick={e => togglePopover({ kind: 'annotate', anchor: e.currentTarget, topicId: selectedTopic.id })}
-                title={t('标注：外框 / 概要 / 标注 / 联系线', 'Annotate: Boundary / Summary / Callout / Link')}>
-                <SquareDashed size={17} />
-              </button>
-              <button type="button" className="mind-hud-btn"
-                aria-expanded={popover?.kind === 'color' && popover.topicId === selectedTopic.id}
-                onClick={e => togglePopover({ kind: 'color', anchor: e.currentTarget, topicId: selectedTopic.id })}
-                title={t('节点颜色', 'Topic Color')}>
-                <span style={{ width: 15, height: 15, borderRadius: '50%', background: selectedTopic.style?.fill || '#E5A900', border: '1px solid rgba(0,0,0,0.2)' }} />
-              </button>
-              {(selectedTopic.children?.length ?? 0) > 0 && (
-                <button type="button" className="mind-hud-btn" onClick={() => handleToggleCollapse(selectedTopic.id)} title={t('折叠/展开分支 (⌘/)', 'Fold/Unfold Branch')}>
-                  {selectedTopic.collapsed ? <ChevronRight size={18} /> : <ChevronDown size={18} />}
-                </button>
-              )}
-              {selectedTopic.id !== sheet.root.id && (
-                <button type="button" className="mind-hud-btn is-danger" onClick={() => handleDeleteTopic(selectedTopic.id)} title={t('删除节点', 'Delete Topic')}>
-                  <Trash2 size={17} />
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="mind-hud-pill">
-            <button type="button" className="mind-hud-btn" disabled={!state.canUndo} onClick={handleUndo} title={t('撤销 (⌘Z)', 'Undo')}><Undo2 size={18} /></button>
-            <button type="button" className="mind-hud-btn" disabled={!state.canRedo} onClick={handleRedo} title={t('重做 (⇧⌘Z)', 'Redo')}><Redo2 size={18} /></button>
-          </div>
-        </div>
-      <div className="mind-header-actions">
-        <button type="button" className="mind-pill-btn is-primary"
-          onClick={() => handleAddChild(selectedTopicId ?? sheet.root.id)}
-          title={t('添加子主题 (Tab)', 'Add Subtopic (Tab)')}>
-          <Plus size={16} strokeWidth={2.3} /><span>{t('子主题', 'Subtopic')}</span>
-        </button>
-        <button type="button" className="mind-pill-btn"
-          aria-expanded={popover?.kind === 'structure' && !popover.branchOnly}
-          onClick={e => togglePopover({ kind: 'structure', anchor: e.currentTarget, branchOnly: false })}
-          title={t('切换骨架结构', 'Switch Structure')}>
-          <LayoutGrid size={16} /><span>{t('骨架', 'Structure')}</span>
-        </button>
-        <button type="button" className="mind-pill-btn"
-          aria-expanded={popover?.kind === 'theme'}
-          onClick={e => togglePopover({ kind: 'theme', anchor: e.currentTarget })}
-          title={t('主题与分支样式', 'Theme & Branch Style')}>
-          <Palette size={16} /><span>{t('风格', 'Style')}</span>
-        </button>
-        <button type="button" className="mind-pill-btn"
-          aria-expanded={popover?.kind === 'overflow'}
-          onClick={e => togglePopover({ kind: 'overflow', anchor: e.currentTarget })}
-          aria-label={t('更多操作', 'More actions')}>
-          <MoreHorizontal size={18} />
-        </button>
-      </div>
-    </header>}
+    {!masked && <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="mind-file-input"
+      aria-label={t('选择节点图片', 'Choose topic image')} tabIndex={-1}
+      onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void handleTopicImageFile(file); }} />}
 
     {masked && (
       <div className="map-workspace-empty" role="status">
@@ -783,6 +920,20 @@ export function MindMapWorkspace({
 
     <div className="mind-stage-wrap" inert={masked} style={masked ? { display: 'none' } : undefined}>
       <div className="mind-canvas-stage">
+        {viewMode === 'outline' ? (
+          <MindMapOutline
+            sheet={sheet}
+            selectedTopicId={selectedTopicId}
+            translate={t}
+            onSelect={setSelectedTopicId}
+            onToggleCollapse={handleToggleCollapse}
+            onAddChild={handleAddChild}
+            onRename={(topicId, title) => {
+              if (findTopic(sheet.root, topicId)?.isRedacted) return;
+              handleCommitEdit(topicId, title);
+            }}
+          />
+        ) : <>
         {linkingFromId && (
           <div className="mind-linking-banner">
             <span>{t('点击目标节点以建立联系线', 'Click a target topic to connect')}</span>
@@ -813,6 +964,7 @@ export function MindMapWorkspace({
           onToggleCollapse={handleToggleCollapse}
           onReparent={handleReparent}
           onOpenNoteForTopic={handleOpenOrBindTopicNote}
+          onOpenLinkForTopic={handleOpenTopicLink}
           onContextMenuTopic={(topicId, point) => setPopover({ kind: 'context', anchor: point, topicId })}
           onCompleteLink={completeRelationship}
           onCancelLink={() => setLinkingFromId(null)}
@@ -820,7 +972,7 @@ export function MindMapWorkspace({
           onRedo={handleRedo}
           onZoomChange={handleZoomChange}
         />
-
+        </>}
       </div>
 
       {isMapActive && paneNode && (
@@ -956,6 +1108,31 @@ export function MindMapWorkspace({
       </MapPopover>
     )}
 
+    {/* Topic Hyperlink Editor Popover */}
+    {!masked && popover?.kind === 'topicLink' && (() => {
+      const linkTopic = findTopic(sheet.root, popover.topicId);
+      if (!linkTopic || linkTopic.isRedacted) return null;
+      return <MapPopover anchor={popover.anchor} onClose={() => setPopover(null)} label={t('节点链接', 'Topic Link')} className="mind-link-popover">
+        <div className="mind-link-editor">
+          <label htmlFor="mind-link-input">{t('链接地址', 'Link URL')}</label>
+          <input id="mind-link-input" data-autofocus="true" autoFocus type="text" inputMode="url" value={linkDraft}
+            placeholder="https://example.com" onChange={event => setLinkDraft(event.target.value)}
+            onKeyDown={event => {
+              event.stopPropagation();
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === 'Enter') { event.preventDefault(); saveTopicLink(linkTopic.id); }
+              else if (event.key === 'Escape') { event.preventDefault(); setPopover(null); }
+            }} />
+          <small>{t('支持网页链接（https://…）、邮箱（mailto:…）和电话（tel:…）；留空可移除链接。', 'Supports web links (https://…), email (mailto:…) and phone (tel:…). Clear to remove.')}</small>
+          <div className="mind-link-actions">
+            {linkTopic.link && <button type="button" className="map-button is-destructive" disabled={busy} onClick={() => removeTopicLink(linkTopic.id)}>{t('移除链接', 'Remove Link')}</button>}
+            <button type="button" className="map-button" onClick={() => setPopover(null)}>{t('取消', 'Cancel')}</button>
+            <button type="button" className="map-button is-primary" disabled={busy} onClick={() => saveTopicLink(linkTopic.id)}>{t('保存', 'Save')}</button>
+          </div>
+        </div>
+      </MapPopover>;
+    })()}
+
     {/* Note Binding Popover (reuses MapBindingPopover identically!) */}
     {!masked && popover?.kind === 'binding' && bindingTopic && (
       <MapBindingPopover
@@ -975,6 +1152,13 @@ export function MindMapWorkspace({
         {!contextTopic.isRedacted && (
           <button className="map-menu-row" onClick={() => { setEditingTopicId(contextTopic.id); setPopover(null); }}><Pencil size={14} /><span>{t('编辑标题', 'Rename Topic')}</span></button>
         )}
+        {!contextTopic.isRedacted && <>
+          <button className="map-menu-row" onClick={() => { handlePickTopicImage(contextTopic.id); setPopover(null); }}><ImagePlus size={14} /><span>{t('插入 / 更换图片…', 'Insert / Replace Image…')}</span></button>
+          {Boolean(findTopic(sheet.root, contextTopic.id)?.image) && <button className="map-menu-row" onClick={() => { handleRemoveTopicImage(contextTopic.id); setPopover(null); }}><ImageOff size={14} /><span>{t('移除图片', 'Remove Image')}</span></button>}
+          <button className="map-menu-row" onClick={() => { openTopicLinkEditor(contextTopic.id, popover.anchor); }}><Link2 size={14} /><span>{contextTopic.link ? t('编辑链接…', 'Edit Link…') : t('插入链接…', 'Insert Link…')}</span></button>
+          {contextTopic.link && <button className="map-menu-row" onClick={() => { setPopover(null); handleOpenTopicLink(contextTopic.id); }}><ExternalLink size={14} /><span>{t('打开链接', 'Open Link')}</span></button>}
+          {contextTopic.link && <button className="map-menu-row" onClick={() => { removeTopicLink(contextTopic.id); }}><X size={14} /><span>{t('移除链接', 'Remove Link')}</span></button>}
+        </>}
         <button className="map-menu-row" onClick={() => { handleAddChild(contextTopic.id); setPopover(null); }}><Plus size={14} /><span>{t('添加子主题 (Tab)', 'Add Subtopic')}</span></button>
         {contextTopic.id !== sheet.root.id && (
           <button className="map-menu-row" onClick={() => { handleAddSibling(contextTopic.id); setPopover(null); }}><Plus size={14} /><span>{t('添加同级主题 (Enter)', 'Add Sibling')}</span></button>

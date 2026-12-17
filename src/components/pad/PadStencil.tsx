@@ -4,9 +4,9 @@ import { Circle, CircleUserRound, Cloud, Columns3, Database, Diamond, FileText, 
 import type { DrawioMethod, PadShape, Translate } from './types';
 import './pad-stencil.css';
 
-type ShapeKind = PadShape | 'smartEdge';
-type StencilItem = readonly [kind: ShapeKind, zh: string, en: string, tint: string];
-const groups: ReadonlyArray<{ title: [string, string]; items: StencilItem[] }> = [
+export type PadShapeKind = PadShape | 'smartEdge';
+export type StencilItem = readonly [kind: PadShapeKind, zh: string, en: string, tint: string];
+export const PAD_STENCIL_GROUPS: ReadonlyArray<{ title: [string, string]; items: StencilItem[] }> = [
   { title: ['基础节点与容器', 'Basic Shapes & Groups'], items: [
     ['roundedCard', '圆角卡片', 'Rounded Card', '#3B82F6'],
     ['rectangle', '标准矩形', 'Rectangle', '#64748B'],
@@ -31,7 +31,7 @@ const groups: ReadonlyArray<{ title: [string, string]; items: StencilItem[] }> =
   ] },
 ];
 
-function StencilGlyph({ kind }: { kind: ShapeKind }) {
+export function StencilGlyph({ kind }: { kind: PadShapeKind }) {
   if (kind === 'text') return <b>Aa</b>;
   if (kind === 'pill' || kind === 'parallelogram' || kind === 'smartEdge') {
     return <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor"
@@ -60,12 +60,12 @@ export function PadStencil({ t, run, onDismiss, advancedShapesOpen = false }: St
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const term = query.trim().toLowerCase();
-  const visible = groups.map(({ title, items }) => ({
+  const visible = PAD_STENCIL_GROUPS.map(({ title, items }) => ({
     label: t(...title),
     items: items.filter(([kind, zh, en]) => !term || [kind, t(zh, en), t(...title)].some(text => text.toLowerCase().includes(term))),
   })).filter(group => group.items.length);
   const clear = () => { setQuery(''); input.current?.focus({ preventScroll: true }); };
-  const insert = (kind: ShapeKind) => { run('insertQuickShape', [kind, {}]); onDismiss(); };
+  const insert = (kind: PadShapeKind) => { run('insertQuickShape', [kind, {}]); onDismiss(); };
   const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {

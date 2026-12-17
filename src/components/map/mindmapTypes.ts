@@ -30,6 +30,9 @@ export interface MindTopicStyle {
   textAlignment?: string;
   fixedWidth?: number | null;
   quickStyle?: string | null;
+  branchColor?: string | null;
+  fontWeight?: string | null;
+  textCase?: string | null;
 }
 
 export interface MindTopic {
@@ -88,14 +91,26 @@ export interface MindRelationship {
 }
 
 export interface MindMapOptions {
+  /** Serde-facing option names consumed by the Rust mind layout engine. */
+  rainbow?: boolean;
+  autoBalance?: boolean;
+  freePosition?: boolean;
+  compact?: boolean;
+  numbering?: boolean;
+  background?: string | null;
+  /** Legacy spellings kept for older files; normalized on write. */
   rainbowBranches?: boolean;
+  compactLayout?: boolean;
   branchLineWidth?: number;
   branchLineStyle?: string;
-  autoBalance?: boolean;
-  compactLayout?: boolean;
-  background?: string | null;
   taperedBranches?: boolean;
-  freePosition?: boolean;
+}
+
+export function resolveMindOptions(raw: MindMapOptions | undefined): MindMapOptions {
+  const options = { ...(raw ?? {}) };
+  if (options.rainbow === undefined && options.rainbowBranches !== undefined) options.rainbow = options.rainbowBranches;
+  if (options.compact === undefined && options.compactLayout !== undefined) options.compact = options.compactLayout;
+  return options;
 }
 
 export interface MindSheet {
@@ -110,6 +125,8 @@ export interface MindSheet {
   boundaries: MindBoundary[];
   summaries: MindSummary[];
   taperedDefault?: boolean;
+  numberingStyle?: string | null;
+  globalFont?: string | null;
   [key: string]: unknown;
 }
 
@@ -154,6 +171,7 @@ export interface MindLayoutNode {
   borderDash: string;
   fillOpacity: number;
   taskProgress?: number | null;
+  imageRect?: MindLayoutRect | null;
   textContentRect?: MindLayoutRect | null;
 }
 
@@ -303,11 +321,12 @@ export function createDefaultMindSheet(title: string, isChinese: boolean): MindS
     skeleton: 'mindmap',
     theme: 'warm',
     options: {
-      rainbowBranches: true,
+      rainbow: true,
       branchLineWidth: 2,
       branchLineStyle: 'bezier',
       autoBalance: true,
-      compactLayout: false,
+      compact: false,
+      numbering: false,
       taperedBranches: true,
     },
     root: createTopic(rootTitle, [
@@ -493,4 +512,99 @@ export function findTopicIdByNoteId(sheet: MindSheet | null | undefined, noteId:
     }
   });
   return matched;
+}
+
+export type MindTopicImagePlacement = 'top' | 'right' | 'bottom' | 'left';
+
+export interface MindTopicImageInfo {
+  src: string;
+  width?: number;
+  height?: number;
+}
+
+function positiveNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** Reads a topic image stored either as native top-level `image` or `extras.image`. */
+export function getTopicImage(topic: MindTopic | null | undefined): MindTopicImageInfo | null {
+  if (!topic) return null;
+  const raw = topic.image;
+  if (typeof raw === 'string' && raw.startsWith('data:image/')) {
+    const rawImage = topic.extras?.image;
+    const size = rawImage && typeof rawImage === 'object' ? rawImage as Record<string, unknown> : null;
+    return { src: raw, width: positiveNumber(size?.width), height: positiveNumber(size?.height) };
+  }
+  const extra = topic.extras?.image;
+  if (extra && typeof extra === 'object') {
+    const record = extra as Record<string, unknown>;
+    if (typeof record.src === 'string' && record.src.startsWith('data:image/')) {
+      return { src: record.src, width: positiveNumber(record.width), height: positiveNumber(record.height) };
+    }
+  }
+  return null;
+}
+
+export function getTopicImagePlacement(topic: MindTopic | null | undefined): MindTopicImagePlacement {
+  const value = topic?.imagePlacement;
+  return value === 'left' || value === 'right' || value === 'bottom' ? value : 'top';
+}
+
+/** Returns a new topic carrying an image (native `image` field + layout size metadata). */
+export function withTopicImage(
+  topic: MindTopic,
+  image: { src: string; width: number; height: number },
+  placement?: MindTopicImagePlacement,
+): MindTopic {
+  const maxWidth = 200;
+  const maxHeight = 150;
+  const scale = Math.min(1, maxWidth / Math.max(1, image.width), maxHeight / Math.max(1, image.height));
+  const width = Math.max(24, Math.round(image.width * scale));
+  const height = Math.max(18, Math.round(image.height * scale));
+  const extras = topic.extras ?? {};
+  const note = extras.note && typeof extras.note === 'object' ? extras.note as Record<string, unknown> : {};
+  return {
+    ...topic,
+    image: image.src,
+    imagePlacement: placement ?? getTopicImagePlacement(topic),
+    extras: {
+      ...extras,
+      image: { width, height },
+      note: { ...note, imageIntrinsicSize: { width: image.width, height: image.height } },
+    },
+  };
+}
+
+export function withoutTopicImage(topic: MindTopic): MindTopic {
+  const extras = { ...(topic.extras ?? {}) };
+  delete extras.image;
+  if (extras.note && typeof extras.note === 'object') {
+    const note = { ...(extras.note as Record<string, unknown>) };
+    delete note.imageIntrinsicSize;
+    if (Object.keys(note).length) extras.note = note;
+    else delete extras.note;
+  }
+  return { ...topic, image: null, imagePlacement: null, extras };
+}
+
+export function withTopicImagePlacement(topic: MindTopic, placement: MindTopicImagePlacement): MindTopic {
+  return { ...topic, imagePlacement: placement };
+}
+
+/** Normalizes a user-entered hyperlink; returns null for empty input. */
+export function normalizeTopicLink(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^(https?|mailto|tel|file):/i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
+  if (/^(www\.|[^\s/]+\.[^\s/]+)/i.test(trimmed)) return `https://${trimmed}`;
+  return trimmed;
+}
+
+export function withTopicLink(topic: MindTopic, link: string | null): MindTopic {
+  return { ...topic, link: link && link.trim() ? link.trim() : null };
+}
+
+export function isOpenableTopicLink(link: string | null | undefined): boolean {
+  return !!link && /^(https?:\/\/|mailto:|tel:)/i.test(link.trim());
 }

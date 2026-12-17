@@ -71,12 +71,24 @@ export interface PadSelection {
   isDashed: boolean;
   isRounded: boolean;
   edgeRouting: string;
+  fontColor?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  isBold?: boolean;
+  isItalic?: boolean;
+  isUnderline?: boolean;
+  textAlign?: string;
+  dashStyle?: string;
+  startArrow?: string;
+  endArrow?: string;
 }
 
 export const emptySelection: PadSelection = {
   arrange: [], selectionCount: 0, hasLiveBoundNote: false, plainTitle: '',
   isVertex: false, isEdge: false, fillColor: '#FFFFFF', strokeColor: '#CBD5E1',
   strokeWidth: 1.6, isDashed: false, isRounded: true, edgeRouting: 'orthogonal',
+  fontColor: '#1E293B', fontSize: 13, fontFamily: 'Microsoft YaHei', isBold: false, isItalic: false,
+  isUnderline: false, textAlign: 'center', dashStyle: 'solid', startArrow: 'none', endArrow: 'none',
 };
 
 export interface PadSnapshot {
@@ -121,6 +133,7 @@ export type DrawioMethod =
   | 'setGridPreferences' | 'setToolMode' | 'insertQuickShape' | 'performCommand'
   | 'selectPageById' | 'insertNewPage' | 'duplicateCurrentPage' | 'renamePageById'
   | 'removePageById' | 'setZoomScale' | 'updateSelectionStyle' | 'applyStylePreset'
+  | 'setSelectionLink' | 'insertImage'
   | 'alignOrDistributeSelection' | 'runAutoLayout' | 'editCellLabel'
   | 'bindCellToExistingNote' | 'unbindCell' | 'unbindNotesFromAllPages'
   | 'insertNotesOnCanvas' | 'autoBindAllUnboundPrimaryVertices'
