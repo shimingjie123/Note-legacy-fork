@@ -36,10 +36,8 @@ export async function more(page, label) {
   await page.getByRole('menuitem', { name: label, exact: typeof label === 'string' }).click();
 }
 export async function rail(t, page, label, section) {
-  await t.action('Open ' + label + ' through the actual More Views menu', async () => {
-    await button(page.locator('.ax-activity-rail'), '更多视图').click();
-    const menu = page.locator('.ax-sidebar-menu');
-    await menu.locator('button').filter({ has: page.getByText(label, { exact: true }) }).click();
+  await t.action('Open ' + label + ' from the activity rail', async () => {
+    await button(page.locator('.ax-activity-rail'), label).click();
   });
   if (section) await page.locator('.ax-app[data-section="' + section + '"]').waitFor();
 }

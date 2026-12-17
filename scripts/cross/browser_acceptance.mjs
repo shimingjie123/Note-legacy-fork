@@ -595,12 +595,10 @@ async function utilityScreen(page, capture, result, kind) {
   }
   const selectedNoteID = activeReferenceState?.navigation?.selectedNoteID ?? capture.selectedNoteID ?? null;
   let deletedNote = null;
-  await click(page.getByRole('button', { name: /^(更多视图|More Views)$/ }),
-    'Activity rail More Views', result);
-  const menu = page.locator('.ax-sidebar-menu');
-  await assertVisible(menu, 'Actual utility dropdown');
-  await click(menu.getByRole('menuitemcheckbox', { name: kind === 'attachments'
-    ? /附件中心|Attachments/ : /最近删除|Recently Deleted/ }), 'Navigate to ' + kind, result);
+  const railTool = page.locator('.ax-activity-rail').getByRole('button', { name: kind === 'attachments'
+    ? /^(附件中心|Attachments)$/ : /^(最近删除|Recently Deleted)$/ });
+  await assertVisible(railTool, 'Activity rail ' + kind);
+  await click(railTool, 'Navigate to ' + kind, result);
   await page.locator('.ax-app[data-section="' + kind + '"]').waitFor({ state: 'visible' });
   const root = page.locator(kind === 'attachments' ? '.ax-attachment-workspace' : '.ax-trash-workspace');
   await assertVisible(root, 'Actual ' + kind + ' workspace');
@@ -924,15 +922,14 @@ async function performScreen(page, capture, result, restoreTasks) {
       }
     }
     if (kind === 'menu') {
-      await click(page.getByRole('button', { name: /^(更多视图|More Views)$/ }), 'Activity rail More Views', result);
-      const menu = page.locator('.ax-sidebar-menu');
-      await assertVisible(menu, 'Actual utility dropdown');
-      const bounds = await menu.boundingBox();
+      const rail = page.locator('.ax-activity-rail');
+      await assertVisible(rail, 'Activity rail');
+      const bounds = await rail.boundingBox();
       ensure(bounds && bounds.x >= 0 && bounds.y >= 0 &&
         bounds.x + bounds.width <= result.viewport.width + 0.5 &&
-        bounds.y + bounds.height <= result.viewport.height + 0.5, 'Dropdown is clipped outside its viewport');
-      ensure(await menu.getByRole('menuitem').count() > 0, 'Dropdown has no real commands');
-      result.captureTarget = '.ax-sidebar-menu';
+        bounds.y + bounds.height <= result.viewport.height + 0.5, 'Activity rail is clipped outside its viewport');
+      ensure(await rail.getByRole('button').count() > 0, 'Activity rail has no real commands');
+      result.captureTarget = '.ax-activity-rail';
       result.captureKind = 'component';
     }
     if (kind === 'settings') {

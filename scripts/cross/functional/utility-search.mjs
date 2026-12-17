@@ -80,10 +80,10 @@ export const U08 = {
     const key = 'Find' + t.h.runId.slice(0, 8) + t.engine;
     const { result: all, excluded } = await corpus(t, key);
     const page = await t.newPage();
-    await button(page, '更多视图').press('ArrowDown');
-    await page.getByRole('menu', { name: '更多视图' }).waitFor();
+    // Every rail view is a direct button; opening search must keep the rail mounted.
+    await button(page.locator('.ax-activity-rail'), '标签与智能文件夹').waitFor();
     await query(t, page, key, true);
-    await page.getByRole('menu', { name: '更多视图' }).waitFor({ state: 'detached' });
+    await button(page.locator('.ax-activity-rail'), '标签与智能文件夹').waitFor();
     const response = await t.rpc('search', { query: key, limit: 160 });
     const returned = response.results.map(v => v.kind + ':' + v.id);
     const expected = Object.entries(all).map(([kind, v]) => kind + ':' + v.id);

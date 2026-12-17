@@ -15,6 +15,10 @@ use uuid::Uuid;
 
 const SELECTION_FILE_V1: &str = "workspace-selection-v1";
 const SELECTION_FILE: &str = "workspace-selection-v2";
+/// Plain-text folder chosen on the Windows installer's data-location page.
+/// Only consulted while no managed selection has been persisted yet.
+const INSTALL_HINT_FILE: &str = "installer-workspace.txt";
+const MAX_INSTALL_HINT_BYTES: usize = 32 * 1024;
 const IMPORTS: &str = "ImportedWorkspaces";
 const DATABASE: &str = "Notes.sqlite";
 const CUSTOM_DATABASE: &str = "notes.sqlite";
@@ -59,7 +63,7 @@ impl Selector {
         fs::create_dir_all(parent).map_err(|error| format!("Cannot prepare application data: {error}"))?;
         let data = canonical_directory(parent)?;
         let root = data.join(IMPORTS);
-        let selected = read_current_selection(&data)?;
+        let (selected, from_installer) = resolve_initial_selection(&data)?;
         // A malformed selector or missing imported/custom workspace is an error.
         // Never open or initialize the default database as a recovery side effect.
         let store = match &selected {
@@ -74,6 +78,14 @@ impl Selector {
             None => NoteStore::open_managed_default(),
         }.map_err(|error| format!("Cannot open the selected workspace: {error}"))?;
         let managed = Managed { data, root, selected: Mutex::new(selected) };
+        if from_installer {
+            // Promote an installer-chosen folder into the regular selection file
+            // so later in-app relocation starts from a consistent state. If this
+            // write fails the hint file keeps selecting the same folder.
+            if let Some(selection) = managed.selected.lock().ok().and_then(|guard| guard.clone()) {
+                let _ = managed.save_selection(&selection, &None, "Cannot persist the installer-selected workspace");
+            }
+        }
         Ok((Self(Some(Arc::new(managed))), store))
     }
 
@@ -212,6 +224,50 @@ fn read_current_selection(data: &Path) -> Result<Option<Selection>, String> {
         return Ok(Some(selection));
     }
     Ok(read_selection_v1(&data.join(SELECTION_FILE_V1))?.map(Selection::Imported))
+}
+
+/// Resolve which managed workspace to open and whether it came from the
+/// installer hint (and therefore still needs to be persisted).
+fn resolve_initial_selection(data: &Path) -> Result<(Option<Selection>, bool), String> {
+    match read_current_selection(data)? {
+        Some(selection) => Ok((Some(selection), false)),
+        None => Ok((admit_install_hint(data), true)),
+    }
+}
+
+/// Decode the installer hint file. NSIS writes UTF-16LE with a BOM; UTF-8
+/// (with or without BOM) is accepted as well so the file can be edited by hand.
+fn decode_install_hint(bytes: &[u8]) -> Option<String> {
+    if let Some(body) = bytes.strip_prefix(&[0xFF, 0xFE]) {
+        if body.len() % 2 != 0 {
+            return None;
+        }
+        let units: Vec<u16> = body.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
+        return String::from_utf16(&units).ok();
+    }
+    let body = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    std::str::from_utf8(body).ok().map(str::to_owned)
+}
+
+/// Read the folder recorded by the installer's data-location page. Anything
+/// malformed is ignored so a damaged hint can never block startup.
+fn admit_install_hint(data: &Path) -> Option<Selection> {
+    let bytes = fs::read(data.join(INSTALL_HINT_FILE)).ok()?;
+    if bytes.is_empty() || bytes.len() > MAX_INSTALL_HINT_BYTES {
+        return None;
+    }
+    let text = decode_install_hint(&bytes)?;
+    let text = text.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+    if text.is_empty() {
+        return None;
+    }
+    let path = PathBuf::from(text);
+    if !path.is_absolute() || path.components().any(|part| matches!(part, Component::ParentDir | Component::CurDir)) {
+        return None;
+    }
+    fs::create_dir_all(&path).ok()?;
+    let directory = canonical_directory(&path).ok()?;
+    Some(Selection::Custom(directory))
 }
 
 fn read_selection_v2(path: &Path) -> Result<Option<Selection>, String> {
@@ -386,5 +442,50 @@ mod tests {
         let empty = temp_root();
         assert!(selector.persist_custom(&empty).is_err());
         assert_eq!(read_current_selection(&data).unwrap(), None);
+    }
+
+    fn utf16le_bom(text: &str) -> Vec<u8> {
+        let mut bytes = vec![0xFF, 0xFE];
+        for unit in text.encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        bytes
+    }
+
+    #[test]
+    fn installer_hint_selects_and_creates_a_custom_workspace() {
+        let data = temp_root();
+        let parent = temp_root();
+        let folder = parent.join("NoteData");
+        fs::write(data.join(INSTALL_HINT_FILE), utf16le_bom(&folder.to_string_lossy())).unwrap();
+        assert_eq!(resolve_initial_selection(&data).unwrap(), (Some(Selection::Custom(folder.canonicalize().unwrap())), true));
+        assert!(folder.is_dir(), "the installer-selected folder should be created on first start");
+
+        // UTF-8 without BOM is accepted too, and an existing folder is kept as is.
+        fs::write(data.join(INSTALL_HINT_FILE), folder.to_string_lossy().as_bytes()).unwrap();
+        assert_eq!(admit_install_hint(&data), Some(Selection::Custom(folder.canonicalize().unwrap())));
+    }
+
+    #[test]
+    fn installer_hint_rejects_unsafe_or_malformed_values() {
+        let data = temp_root();
+        assert_eq!(admit_install_hint(&data), None, "missing hint file must be ignored");
+        for bad in ["", "relative\\folder", "..\\escape", "C:\\data\\..\\escape"] {
+            fs::write(data.join(INSTALL_HINT_FILE), utf16le_bom(bad)).unwrap();
+            assert_eq!(admit_install_hint(&data), None, "unsafe hint should be rejected: {bad:?}");
+        }
+        fs::write(data.join(INSTALL_HINT_FILE), [0xFF, 0xFE, 0x41]).unwrap();
+        assert_eq!(admit_install_hint(&data), None, "odd-length UTF-16 must be rejected");
+    }
+
+    #[test]
+    fn stored_selection_wins_over_installer_hint() {
+        let data = temp_root();
+        let hinted = temp_root().join("Hinted");
+        fs::write(data.join(INSTALL_HINT_FILE), utf16le_bom(&hinted.to_string_lossy())).unwrap();
+        let chosen = temp_root();
+        fs::write(data.join(SELECTION_FILE), serde_json::to_vec(&json!({"kind": "custom", "value": chosen.to_string_lossy()})).unwrap()).unwrap();
+        assert_eq!(resolve_initial_selection(&data).unwrap(), (Some(Selection::Custom(chosen)), false));
+        assert!(!hinted.exists(), "an ignored hint must not create folders");
     }
 }

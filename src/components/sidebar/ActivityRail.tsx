@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
-import { CircleEllipsis, Paperclip, Settings, Tag, Trash2 } from 'lucide-react';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { Paperclip, Settings, Tag, Trash2 } from 'lucide-react';
 import { request } from '../../api';
 import type { WorkspaceSection } from '../../types';
-import { anchorAt, isMacPlatform, primaryKey, SidebarMenu, useSidebarLabels } from './ui';
-import type { MenuAnchor, SidebarMenuItem } from './ui';
+import { isMacPlatform, primaryKey, useSidebarLabels } from './ui';
 import './sidebar.css';
 
 // ActivityRailView uses a 20 pt frame, with the filled paper symbol reserved
@@ -45,19 +44,13 @@ function RailSymbol({ entry, active }: { entry: 'notes' | 'pad' | 'map'; active:
   </svg>;
 }
 
-type RailLanguage = 'system' | 'zhHans' | 'en';
-
-function GlobeIcon() {
-  return <svg viewBox="0 0 16 16" stroke="currentColor" fill="none" strokeWidth="1.1" aria-hidden="true">
-    <circle cx="8" cy="8" r="7.3" /><ellipse cx="8" cy="8" rx="3.65" ry="7.3" />
-    <path d="M8 .7v14.6M.7 8h14.6M2 3.8q6 1.8 12 0M2 12.2q6-1.8 12 0" />
-  </svg>;
-}
-
-function TemplateIcon() {
-  return <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-    <path d="M3.3 7.6V2.1q0-1.4 1.4-1.4h4.7l5 5v7q0 1.4-1.4 1.4H8M9.4.7v4q0 1 1 1h4" />
-    <circle cx="3.8" cy="12.1" r="3.1" /><path d="M2.15 12.1h3.3M3.8 10.45v3.3" />
+/** Template artwork shares the rail's 20 pt contour frame and 1.5 stroke. */
+function TemplateSymbol() {
+  return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" focusable="false">
+    <path d="M4.6 9.4V3.3q0-1.5 1.5-1.5h5.2l5.1 5.1v8.4q0 1.5-1.5 1.5H9.6" />
+    <path d="M11.3 1.8v4.2q0 1 1 1h4.1" />
+    <circle cx="5.1" cy="14.3" r="3.7" />
+    <path d="M3.3 14.3h3.6M5.1 12.5v3.6" />
   </svg>;
 }
 
@@ -66,81 +59,77 @@ export interface ActivityRailProps {
   onSectionChange: (section: WorkspaceSection) => void;
   onSettings?: () => void;
   sidebarExpanded?: boolean;
-  language?: string;
-  onLanguageChange?: (language: RailLanguage) => Promise<void>;
-  onError?: (message: string) => void;
   updateVersion?: string | null;
 }
-export function ActivityRail({ section, onSectionChange, onSettings, sidebarExpanded = true, language, onLanguageChange, onError, updateVersion }: ActivityRailProps) {
+
+interface RailTool {
+  key: string;
+  /** Always-visible Chinese label under the glyph. */
+  label: string;
+  /** Clean accessible name; shortcuts live in the tooltip only. */
+  name: string;
+  /** Tooltip text, including the keyboard shortcut. */
+  help: string;
+  icon: ReactNode;
+  active: boolean;
+  dot?: boolean;
+  onSelect: () => void;
+}
+
+export function ActivityRail({ section, onSectionChange, onSettings, sidebarExpanded = true, updateVersion }: ActivityRailProps) {
   const l = useSidebarLabels();
   const utilityKey = isMacPlatform() ? '⌃' : 'Ctrl+Alt+';
-  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const [trashCount, setTrashCount] = useState(0);
-  const [languageBusy, setLanguageBusy] = useState(false);
-  const [languageError, setLanguageError] = useState<string | null>(null);
-  const closeMenu = useCallback(() => setMenuAnchor(null), []);
-  const generation = useRef(0);
+  const [dataEpoch, setDataEpoch] = useState(0);
   useLayoutEffect(() => {
-    const replace = () => {
-      generation.current += 1;
-      setMenuAnchor(null); setLanguageBusy(false); setLanguageError(null); setTrashCount(0);
-    };
+    const replace = () => { setTrashCount(0); setDataEpoch(value => value + 1); };
     window.addEventListener('note:store-replaced', replace);
-    return () => {
-      generation.current += 1;
-      window.removeEventListener('note:store-replaced', replace);
-    };
+    return () => window.removeEventListener('note:store-replaced', replace);
   }, []);
   useEffect(() => {
-    if (!menuAnchor) return;
-    const owner = generation.current;
     let active = true;
-    // The badge replaces the shortcut only when a positive count is available.
     void request<unknown[]>('trash.list').then(rows => {
-      if (active && generation.current === owner) setTrashCount(rows.length);
-    }).catch(() => { /* Keep the keyboard shortcut if this optional read fails. */ });
+      if (active) setTrashCount(Array.isArray(rows) ? rows.length : 0);
+    }).catch(() => { if (active) setTrashCount(0); });
     return () => { active = false; };
-  }, [menuAnchor]);
+  }, [section, dataEpoch]);
   const active = section === 'pages' ? 'notes' : section === 'smart-folders' ? 'tags' : section;
-  const secondary = sidebarExpanded && ['tags', 'attachments', 'trash'].includes(active);
-  const choose = (next: WorkspaceSection) => {
-    onSectionChange(next);
-  };
+  const choose = (next: WorkspaceSection) => { onSectionChange(next); };
   const showUtility = (next: WorkspaceSection) => {
     if (active !== next || !sidebarExpanded) onSectionChange(next);
   };
-  const selectedLanguage = language === 'en' ? 'en' : language === 'zhHans' || language === 'zh' ? 'zhHans' : 'system';
-  const setLanguage = async (next: RailLanguage) => {
-    if (!onLanguageChange || languageBusy || (next === selectedLanguage && !languageError)) return;
-    const owner = generation.current;
-    setLanguageBusy(true); setLanguageError(null);
-    try {
-      await onLanguageChange(next);
-    } catch (error) {
-      if (generation.current !== owner) return;
-      const message = error instanceof Error ? error.message : String(error);
-      setLanguageError(message); onError?.(message);
-    } finally { if (generation.current === owner) setLanguageBusy(false); }
-  };
-  const languageRow = (value: RailLanguage, label: string): SidebarMenuItem => ({
-    label, icon: <GlobeIcon />, selected: selectedLanguage === value, disabled: languageBusy || !onLanguageChange,
-    onSelect: () => { void setLanguage(value); },
-  });
-  const items: SidebarMenuItem[] = [
-    { label: l('标签与智能文件夹', 'Tags & Smart Folders'), icon: <Tag />, shortcut: utilityKey + '3', selected: sidebarExpanded && active === 'tags', onSelect: () => showUtility('tags') },
-    { label: l('附件中心', 'Attachments'), icon: <Paperclip />, shortcut: utilityKey + '4', selected: sidebarExpanded && active === 'attachments', onSelect: () => showUtility('attachments') },
-    { label: l('最近删除', 'Recently Deleted'), icon: <Trash2 />, shortcut: trashCount > 0 ? String(trashCount) : utilityKey + '6', selected: sidebarExpanded && active === 'trash', onSelect: () => showUtility('trash') },
-    { type: 'separator' },
-    { label: l('从模板新建笔记…', 'New Note from Template…'), icon: <TemplateIcon />, onSelect: () => onSectionChange('templates') },
-    { type: 'separator' }, { type: 'label', label: l('语言 / Language', 'Language / 语言') },
-    languageRow('system', l('跟随系统', 'System')), languageRow('zhHans', '简体中文'), languageRow('en', 'English'),
-  ];
   const primaryEntries = [
-    { section: 'notes', label: 'Notes', help: l('Notes · 笔记与页面', 'Notes & Pages') + ' (' + utilityKey + '1)' },
-    { section: 'pad', label: 'Pad', help: 'Pad · ' + l('节点流图', 'Node Flow') + ' (' + primaryKey() + '5)' },
-    { section: 'map', label: 'Map', help: 'Map · ' + l('笔记拓扑', 'Note Topology') + ' (' + primaryKey() + '4)' },
+    { section: 'notes', label: l('笔记', 'Notes'), help: l('笔记与页面', 'Notes & Pages') + ' (' + utilityKey + '1)' },
+    { section: 'pad', label: l('节点流图', 'Pad'), help: l('节点流图', 'Node Flow') + ' (' + primaryKey() + '5)' },
+    { section: 'map', label: l('图谱', 'Map'), help: l('图谱与思维导图', 'Maps & Mind Maps') + ' (' + primaryKey() + '4)' },
   ] as const;
   const activeEntry = primaryEntries.findIndex(entry => entry.section === active);
+  // Common destinations sit directly on the rail instead of behind a "more"
+  // menu, so tags, attachments, trash and templates are one click away.
+  const tools: RailTool[] = [
+    {
+      key: 'templates', label: l('模板', 'Templates'), name: l('从模板新建笔记', 'New Note from Template'),
+      help: l('从模板新建笔记', 'New Note from Template'), icon: <TemplateSymbol />, active: false,
+      onSelect: () => onSectionChange('templates'),
+    },
+    {
+      key: 'tags', label: l('标签', 'Tags'), name: l('标签与智能文件夹', 'Tags & Smart Folders'),
+      help: l('标签与智能文件夹', 'Tags & Smart Folders') + ' (' + utilityKey + '3)',
+      icon: <Tag aria-hidden="true" />, active: active === 'tags', onSelect: () => showUtility('tags'),
+    },
+    {
+      key: 'attachments', label: l('附件', 'Files'), name: l('附件中心', 'Attachments'),
+      help: l('附件中心', 'Attachments') + ' (' + utilityKey + '4)',
+      icon: <Paperclip aria-hidden="true" />, active: active === 'attachments', onSelect: () => showUtility('attachments'),
+    },
+    {
+      key: 'trash', label: l('最近删除', 'Trash'), name: l('最近删除', 'Recently Deleted'),
+      help: l('最近删除', 'Recently Deleted') + ' (' + utilityKey + '6)',
+      icon: <Trash2 aria-hidden="true" />, active: active === 'trash', dot: trashCount > 0, onSelect: () => showUtility('trash'),
+    },
+  ];
+  const settingsName = (updateVersion ? l(`有新版本 v${updateVersion} 可用 · `, `Update v${updateVersion} available · `) : '')
+    + l('偏好设置', 'Settings') + ' (' + primaryKey() + ',)';
   return <nav className="ax-activity-rail" aria-label={l('工作区', 'Workspace')}>
     <div className="ax-rail-primary" data-selected={activeEntry >= 0} data-expanded={sidebarExpanded}
       style={{ '--ax-rail-active-index': Math.max(0, activeEntry) } as CSSProperties}>
@@ -154,27 +143,21 @@ export function ActivityRail({ section, onSectionChange, onSettings, sidebarExpa
         </button>;
       })}
     </div>
-    <div className="ax-rail-utilities">
-      <button type="button" className={'ax-rail-utility' + (secondary || menuAnchor ? ' is-active' : '')} title={l('更多视图、模板与语言切换', 'More Views, Templates & Language')}
-        aria-label={l('更多视图', 'More Views')} aria-haspopup="menu" aria-expanded={menuAnchor !== null}
-        onKeyDown={event => {
-          if (event.nativeEvent.isComposing || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
-          event.preventDefault(); event.stopPropagation();
-          setTrashCount(0);
-          setMenuAnchor({ ...anchorAt(event.currentTarget, true), trigger: event.currentTarget, initialFocus: event.key === 'ArrowUp' ? 'last' : 'first' });
-        }}
-        onClick={event => {
-          const anchor: MenuAnchor = { ...anchorAt(event.currentTarget, true), trigger: event.currentTarget, initialFocus: event.detail === 0 ? 'first' : 'pointer' };
-          setTrashCount(0);
-          setMenuAnchor(current => current ? null : anchor);
-        }}><span><CircleEllipsis strokeWidth={secondary || menuAnchor ? 2.1 : 1.7} aria-hidden="true" /></span></button>
-      <button type="button" className={'ax-rail-utility' + (updateVersion ? ' has-update-badge' : '')}
-        title={(updateVersion ? l(`有新版本 v${updateVersion} 可用 · `, `Update v${updateVersion} available · `) : '') + l('偏好设置', 'Settings') + ' (' + primaryKey() + ',)'}
-        aria-label={updateVersion ? l(`偏好设置（有新版本 v${updateVersion}）`, `Settings (Update v${updateVersion} available)`) : l('偏好设置', 'Settings')}
-        onClick={() => onSettings ? onSettings() : onSectionChange('settings')}><span><Settings strokeWidth={1.7} aria-hidden="true" /></span></button>
+    <span className="ax-rail-divider" aria-hidden="true" />
+    <div className="ax-rail-tools">
+      {tools.map(tool => <button type="button" key={tool.key} data-tool={tool.key} data-dot={tool.dot ? 'true' : undefined}
+        className={'ax-rail-tool' + (tool.active ? ' is-active' : '')} title={tool.help} aria-label={tool.name}
+        aria-current={tool.active ? 'page' : undefined} onClick={tool.onSelect}>
+        <span className="ax-rail-entry-pill">{tool.icon}<span>{tool.label}</span></span>
+      </button>)}
     </div>
-    {languageError && <div className="ax-sidebar-rail-error" role="alert" title={languageError}>{l('语言切换失败', 'Language change failed')}</div>}
-    {menuAnchor && <SidebarMenu anchor={menuAnchor} items={items} onClose={closeMenu} width={280} railLabel={l('更多视图', 'More Views')} />}
+    <div className="ax-rail-utilities">
+      <button type="button" className={'ax-rail-utility' + (updateVersion ? ' has-update-badge' : '')}
+        title={settingsName} aria-label={l('偏好设置', 'Settings')}
+        onClick={() => onSettings ? onSettings() : onSectionChange('settings')}>
+        <span className="ax-rail-entry-pill"><Settings strokeWidth={1.5} aria-hidden="true" /><span>{l('设置', 'Settings')}</span></span>
+      </button>
+    </div>
   </nav>;
 }
 export default ActivityRail;
