@@ -25,6 +25,8 @@ export interface NoteRecord extends RecordValue {
   isLocked: boolean; isUnlocked: boolean; isDeleted: boolean; isPinned: boolean;
   tags: string[]; createdAt: number | string; updatedAt: number | string;
   wordCount: number; characterCount: number; folderId: string;
+  /** Imported source format (`html`, `markdown`, `text`, …) or `note` for native notes. */
+  origin?: string;
 }
 export type NoteActionTarget = Pick<NoteRecord, 'id' | 'title'>
   & Partial<Pick<NoteRecord, 'isLocked' | 'isUnlocked' | 'isDeleted'>>
@@ -43,6 +45,7 @@ export function noteRecord(value: unknown): NoteRecord {
     updatedAt: typeof note.updatedAt === 'string' ? note.updatedAt : numeric(note.updatedAt, Number.NaN),
     wordCount: numeric(note.wordCount), characterCount: numeric(note.characterCount),
     folderId: text(note.folderId),
+    origin: typeof note.origin === 'string' && note.origin ? note.origin : undefined,
   };
 }
 export interface AppPreferences extends RecordValue {

@@ -447,3 +447,71 @@ pub(crate) async fn migrate_legacy_page_cover(
     .await
     .map_err(|error| format!("Cover migration worker failed: {error}"))?
 }
+
+/// Hand the original file of an imported HTML note to the system default
+/// handler (normally the browser). The source path comes from workspace
+/// metadata recorded at import time, never from the renderer.
+#[tauri::command]
+pub(crate) async fn open_note_source(state: State<'_, routing::Store>, id: String) -> Result<(), String> {
+    if id.trim().is_empty() {
+        return Err("A note identifier is required.".into());
+    }
+    let store = state.snapshot();
+    let resolved = tauri::async_runtime::spawn_blocking(move || {
+        store.execute("note.sourcePath", serde_json::json!({ "id": id })).result
+    })
+    .await
+    .map_err(|error| format!("Opening the source worker failed: {error}"))??;
+    if resolved.get("origin").and_then(Value::as_str) != Some("html") {
+        return Err("This note was not imported from an HTML file.".into());
+    }
+    let Some(raw_path) = resolved.get("path").and_then(Value::as_str) else {
+        return Err("The original HTML file is not linked to this note. Import the HTML file again to link it.".into());
+    };
+    let path = PathBuf::from(raw_path);
+    if !path.is_file() {
+        return Err(format!("The original HTML file no longer exists: {}", path.display()));
+    }
+    open_with_default_handler(&path)
+}
+
+#[cfg(target_os = "windows")]
+fn open_with_default_handler(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let verb: Vec<u16> = "open\0".encode_utf16().collect();
+    let target: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let result = unsafe {
+        ShellExecuteW(None, PCWSTR(verb.as_ptr()), PCWSTR(target.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL)
+    };
+    if result.0 as isize <= 32 {
+        return Err("Windows could not open the HTML file with its default browser.".into());
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn open_with_default_handler(path: &Path) -> Result<(), String> {
+    std::process::Command::new("/usr/bin/open")
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not open the HTML file: {error}"))
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn open_with_default_handler(path: &Path) -> Result<(), String> {
+    std::process::Command::new("xdg-open")
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not open the HTML file: {error}"))
+}

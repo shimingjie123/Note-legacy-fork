@@ -103,12 +103,13 @@ export function DocTextSymbol({ className = 'ax-sidebar-row-icon is-doc', size }
     <path d="M4.85 8.9H10.8M4.85 11.25H10.8M4.85 13.6H8.3" strokeWidth="1.18" strokeLinecap="round" />
   </svg>;
 }
-/** Imported HTML document: page with a `</>` code mark. */
+/** Imported HTML document: a softly filled page with a crisp `</>` mark. */
 function HtmlFileSymbol({ className = 'ax-sidebar-row-icon is-doc is-origin-html' }: { className?: string }) {
-  return <svg className={className} viewBox="0 0 16 18" fill="none" stroke="currentColor" aria-hidden="true">
-    <path d="M4.15 1.65H9.55L13.5 5.6V14.35C13.5 15.45 12.6 16.35 11.5 16.35H4.15C3.05 16.35 2.15 15.45 2.15 14.35V3.65C2.15 2.55 3.05 1.65 4.15 1.65Z" strokeWidth="1.4" strokeLinejoin="round" />
-    <path d="M9.4 1.75V4.65C9.4 5.26 9.89 5.75 10.5 5.75H13.4" strokeWidth="1.28" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M6.35 9.05L4.45 11L6.35 12.95M9.65 9.05L11.55 11L9.65 12.95M8.75 8.15L7.25 13.85" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+  return <svg className={className} viewBox="0 0 16 18" fill="none" aria-hidden="true">
+    <path d="M3.55 1.5H9.65L13.9 5.75V15.55C13.9 16.57 13.07 17.4 12.05 17.4H3.55C2.53 17.4 1.7 16.57 1.7 15.55V3.35C1.7 2.33 2.53 1.5 3.55 1.5Z" fill="currentColor" fillOpacity="0.17" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+    <path d="M9.45 1.62V4.72C9.45 5.32 9.93 5.8 10.53 5.8H13.7" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M6.05 9.45L4.3 11.2L6.05 12.95M9.95 9.45L11.7 11.2L9.95 12.95" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M8.85 8.7L7.15 13.7" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
   </svg>;
 }
 /** Imported Markdown document: page with an M↓ mark. */

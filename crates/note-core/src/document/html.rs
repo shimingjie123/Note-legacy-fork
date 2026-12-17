@@ -94,9 +94,9 @@ fn has_attr(node: &Handle, wanted: &str) -> bool {
 }
 
 const SKIP_TAGS: &[&str] = &[
-    "script", "style", "head", "title", "meta", "link", "noscript", "template", "svg", "canvas",
+    "script", "style", "head", "title", "meta", "link", "noscript", "template", "canvas",
     "iframe", "object", "embed", "dialog", "button", "select", "option", "optgroup", "textarea",
-    "input", "colgroup", "col",
+    "input", "colgroup", "col", "nav",
 ];
 
 const INLINE_TAGS: &[&str] = &[
@@ -242,11 +242,12 @@ struct Builder {
     title_assigned: bool,
     emitted_any: bool,
     image_counter: usize,
+    figure_label: Option<String>,
 }
 
 impl Builder {
     fn new() -> Self {
-        Self { segments: Vec::new(), paragraphs: Vec::new(), images: Vec::new(), title_assigned: false, emitted_any: false, image_counter: 0 }
+        Self { segments: Vec::new(), paragraphs: Vec::new(), images: Vec::new(), title_assigned: false, emitted_any: false, image_counter: 0, figure_label: None }
     }
 
     fn finish(mut self) -> HtmlImport {
@@ -389,6 +390,14 @@ impl Builder {
                 "pre" => { self.flush_runs(&mut runs, &para); self.code_block(child, ctx); }
                 "table" => { self.flush_runs(&mut runs, &para); self.table(child, ctx, depth + 1); }
                 "hr" => { self.flush_runs(&mut runs, &para); self.push_segment(json!({"divider": {"id": new_id()}})); }
+                "figure" => {
+                    self.flush_runs(&mut runs, &para);
+                    let previous = self.figure_label.take();
+                    self.figure_label = figure_caption(child);
+                    self.walk_blocks(child, ctx, depth + 1);
+                    self.figure_label = previous;
+                }
+                "svg" => { self.flush_runs(&mut runs, &para); self.svg_image(child); }
                 "img" => { self.flush_runs(&mut runs, &para); self.image(child); }
                 "br" => { self.flush_runs(&mut runs, &para); }
                 "summary" | "dt" => {
@@ -538,6 +547,7 @@ impl Builder {
                     self.walk_blocks(child, quote_ctx, depth + 1);
                 }
                 "hr" => { self.flush_runs(&mut runs, &para); self.push_segment(json!({"divider": {"id": new_id()}})); }
+                "svg" => { self.flush_runs(&mut runs, &para); self.svg_image(child); }
                 "img" => { self.flush_runs(&mut runs, &para); self.image(child); }
                 "br" => { self.flush_runs(&mut runs, &para); }
                 _ if INLINE_TAGS.contains(&tag.as_str()) => {
@@ -599,10 +609,41 @@ impl Builder {
         }
         let extension = extension_for_mime(&mime);
         self.image_counter += 1;
-        let filename = format!("image-{}.{}", self.image_counter, extension);
+        let label = self.attachment_label(el);
+        let filename = if label.is_empty() { format!("image-{}.{}", self.image_counter, extension) } else { format!("{}.{}", label, extension) };
         let attachment_id = new_id();
         self.images.push(PendingImage { id: attachment_id.clone(), filename, mime_type: mime, bytes });
         self.push_segment(json!({"attachment": {"id": new_id(), "attachmentId": attachment_id, "displaySize": "large"}}));
+    }
+
+    /// Inline `<svg>` figures are self-contained diagrams in study documents;
+    /// keep them as real image attachments instead of dropping them.
+    fn svg_image(&mut self, el: &Handle) {
+        let Some(markup) = serialize_standalone_svg(el) else { return };
+        let bytes = markup.into_bytes();
+        if bytes.len() < 64 {
+            return;
+        }
+        self.image_counter += 1;
+        let label = self.attachment_label(el);
+        let stem = if label.is_empty() { format!("diagram-{}", self.image_counter) } else { label };
+        let attachment_id = new_id();
+        self.images.push(PendingImage { id: attachment_id.clone(), filename: format!("{stem}.svg"), mime_type: "image/svg+xml".to_owned(), bytes });
+        self.push_segment(json!({"attachment": {"id": new_id(), "attachmentId": attachment_id, "displaySize": "large"}}));
+    }
+
+    /// A short, filename-safe caption for an imported graphic.
+    fn attachment_label(&self, el: &Handle) -> String {
+        let from_attr = ["alt", "aria-label", "title"]
+            .iter()
+            .find_map(|name| attr(el, name))
+            .map(|value| collapse_ws(&value).trim().to_owned())
+            .filter(|value| !value.is_empty());
+        let raw = from_attr
+            .or_else(|| self.figure_label.clone())
+            .or_else(|| svg_title(el))
+            .unwrap_or_default();
+        sanitize_stem(&raw)
     }
 
     // ---------------------------------------------------------------- inline
@@ -634,6 +675,10 @@ impl Builder {
             "img" => {
                 self.flush_runs(runs, para);
                 self.image(node);
+            }
+            "svg" => {
+                self.flush_runs(runs, para);
+                self.svg_image(node);
             }
             "hr" => {
                 self.flush_runs(runs, para);
@@ -901,6 +946,152 @@ fn cell_has_complex_content(node: &Handle) -> bool {
         }
     }
     false
+}
+
+// -------------------------------------------------------------- figure / svg helpers
+
+fn figure_caption(figure: &Handle) -> Option<String> {
+    for child in figure.children.borrow().iter() {
+        if tag_of(child).is_some_and(|tag| tag == "figcaption") {
+            let text = cell_text(child);
+            if !text.is_empty() {
+                return Some(text);
+            }
+        }
+    }
+    None
+}
+
+fn svg_title(node: &Handle) -> Option<String> {
+    for child in node.children.borrow().iter() {
+        if tag_of(child).is_some_and(|tag| tag == "title") {
+            let mut raw = String::new();
+            collect_pre_text(child, &mut raw);
+            let text = collapse_ws(&raw).trim().to_owned();
+            if !text.is_empty() {
+                return Some(text);
+            }
+        }
+    }
+    None
+}
+
+/// Keep attachment names short and valid on Windows/macOS filesystems.
+fn sanitize_stem(raw: &str) -> String {
+    let mut cleaned = String::new();
+    let mut pending_space = false;
+    for character in raw.chars() {
+        let invalid = character.is_control() || matches!(character, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|');
+        if invalid || character.is_whitespace() {
+            if !cleaned.is_empty() {
+                pending_space = true;
+            }
+            continue;
+        }
+        if pending_space {
+            cleaned.push(' ');
+            pending_space = false;
+        }
+        cleaned.push(character);
+        if cleaned.chars().count() >= 42 {
+            break;
+        }
+    }
+    cleaned.trim_matches(['.', ' ']).to_owned()
+}
+
+/// Serialize an inline `<svg>` subtree as a standalone SVG document so it can
+/// be stored as an ordinary image attachment. Scripts and event handlers are
+/// dropped; the attachment is only ever rendered inside an `<img>` element.
+fn serialize_standalone_svg(root: &Handle) -> Option<String> {
+    if tag_of(root)? != "svg" {
+        return None;
+    }
+    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    if !write_svg_node(root, &mut out, true) {
+        return None;
+    }
+    Some(out)
+}
+
+fn write_svg_node(node: &Handle, out: &mut String, root: bool) -> bool {
+    match &node.data {
+        NodeData::Element { name, attrs, .. } => {
+            let tag = name.local.to_string();
+            if tag.eq_ignore_ascii_case("script") {
+                return true;
+            }
+            out.push('<');
+            out.push_str(&tag);
+            let attrs = attrs.borrow();
+            for attribute in attrs.iter() {
+                let local: &str = &attribute.name.local;
+                if root && local == "xmlns" {
+                    continue;
+                }
+                if local.len() > 2 && local[..2].eq_ignore_ascii_case("on") {
+                    continue;
+                }
+                let value = attribute.value.to_string();
+                if (local == "href" || local.ends_with(":href")) && value.trim().to_ascii_lowercase().starts_with("javascript:") {
+                    continue;
+                }
+                out.push(' ');
+                if let Some(prefix) = &attribute.name.prefix {
+                    out.push_str(prefix);
+                    out.push(':');
+                }
+                out.push_str(local);
+                out.push_str("=\"");
+                push_escaped_attr(out, &value);
+                out.push('"');
+            }
+            if root {
+                out.push_str(" xmlns=\"http://www.w3.org/2000/svg\"");
+            }
+            out.push('>');
+            for child in node.children.borrow().iter() {
+                if !write_svg_node(child, out, false) {
+                    return false;
+                }
+            }
+            out.push_str("</");
+            out.push_str(&tag);
+            out.push('>');
+            true
+        }
+        NodeData::Text { contents } => {
+            push_escaped_text(out, &contents.borrow());
+            true
+        }
+        _ => true,
+    }
+}
+
+fn push_escaped_text(out: &mut String, raw: &str) {
+    for character in raw.chars() {
+        match character {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            _ => out.push(character),
+        }
+    }
+}
+
+fn push_escaped_attr(out: &mut String, raw: &str) {
+    for character in raw.chars() {
+        match character {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\n' => out.push_str("&#10;"),
+            '\r' => out.push_str("&#13;"),
+            '\t' => out.push_str("&#9;"),
+            _ => out.push(character),
+        }
+    }
 }
 
 // -------------------------------------------------------------- image helpers

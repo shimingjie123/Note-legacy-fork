@@ -79,7 +79,7 @@
 .ax-sidebar-row-icon-box .ax-sidebar-row-icon.is-symbol { display: inline-flex; align-items: center; justify-content: center; width: calc(15px * min(1.3, var(--ui-scale, 1))); height: calc(15px * min(1.3, var(--ui-scale, 1))); }
 .ax-sidebar-row-icon.is-note { color: var(--sb-accent-ink); }
 /* Imported note source formats (see tree.list `origin.*` icons). */
-.ax-sidebar-row-icon.is-origin-html { color: color-mix(in srgb, #e0532f 76%, var(--sb-text)); }
+.ax-sidebar-row-icon.is-origin-html { color: color-mix(in srgb, #f05a28 88%, var(--sb-text)); }
 .ax-sidebar-row-icon.is-origin-markdown { color: color-mix(in srgb, #2f6fe0 78%, var(--sb-text)); }
 .ax-sidebar-row-icon.is-origin-text { color: color-mix(in srgb, #77756f 84%, var(--sb-text)); }
 .ax-sidebar-row-icon.is-origin-json { color: color-mix(in srgb, #8a4fd8 78%, var(--sb-text)); }

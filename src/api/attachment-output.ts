@@ -35,3 +35,14 @@ export function getAttachmentFileIcon(id: string): Promise<AttachmentArtwork> {
 export function getAttachmentPdfPreview(id: string): Promise<AttachmentPdfPreview> {
   return request('get_attachment_pdf_preview', id);
 }
+
+/** Open the original HTML file behind an imported HTML note in the system browser. */
+export async function openNoteSource(id: string): Promise<void> {
+  if (!isTauri()) throw new Error('Opening the original HTML file requires the desktop application.');
+  if (!id.trim()) throw new Error('A note identifier is required.');
+  try {
+    await invoke('open_note_source', { id });
+  } catch (error) {
+    throw toWorkspaceRequestError('open_note_source', error);
+  }
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, KeyboardEvent } from 'react';
-import { ArrowLeft, ArrowUpToLine, ChevronDown, Copy, FilePlus2, FileText, Home, LoaderCircle, LockKeyhole, MoreHorizontal, Pencil, Pin, Plus, Search, SquarePen, Table2, Trash2, X, Zap } from 'lucide-react';
-import { request } from '../../api';
+import { ArrowLeft, ArrowUpToLine, ChevronDown, Copy, ExternalLink, FilePlus2, FileText, Home, LoaderCircle, LockKeyhole, MoreHorizontal, Pencil, Pin, Plus, Search, SquarePen, Table2, Trash2, X, Zap } from 'lucide-react';
+import { openNoteSource, request } from '../../api';
 import { formatForDisplay } from '../common/formulaDisplay';
 import { makeRichText } from '../editor/model';
 import { createStudioPageInit } from '../workspace/studioPageCatalog';
@@ -501,6 +501,9 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
         : additions;
     }
     const items: SidebarMenuItem[] = [{ label: l('重命名', 'Rename'), icon: <Pencil size={15} />, disabled: row.isLocked, onSelect: () => afterRename(() => setRenaming({ row, value: row.title })) }];
+    if (row.kind !== 'folder' && row.icon === 'origin.html') {
+      items.push({ label: l('用默认浏览器打开', 'Open in Browser'), icon: <ExternalLink size={15} />, onSelect: () => { void run(async () => { await openNoteSource(row.id); }); } });
+    }
     if (row.kind === 'folder') {
       items.push({ label: l('打开文件夹主页', 'Open Folder Home'), icon: <FolderSymbol className="ax-sidebar-menu-folder" />, onSelect: () => { expandBranch(row.key); onSelect(row.id, 'folder'); } });
       if (row.parentKey !== null) {

@@ -87,7 +87,8 @@ pub(super) fn import_with_options(conn: &Connection, p: &Value, defer_incoming: 
         persist_images(conn, &note_id, &pending_images)?;
         super::refresh_indexes(conn, &note_id)?;
     }
-    record_origin(conn, &note_id, origin_for(format))?;
+    let origin = origin_for(format);
+    record_origin(conn, &note_id, origin, path.as_deref())?;
     Ok(created)
 }
 
@@ -103,13 +104,23 @@ fn origin_for(format: &str) -> &'static str {
 
 /// Remember which file format a note was imported from so the sidebar can show
 /// a matching file-type icon (`note.origin.<note id>` metadata row).
-fn record_origin(conn: &Connection, note_id: &str, origin: &str) -> Result<()> {
+fn record_origin(conn: &Connection, note_id: &str, origin: &str, source: Option<&Path>) -> Result<()> {
     let key = format!("note.origin.{note_id}");
     let icon = format!("origin.{origin}");
     conn.execute(
         "INSERT INTO metadata(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         rusqlite::params![key, icon.as_bytes()],
     )?;
+    if origin == "html" {
+        if let Some(source) = source.filter(|path| path.is_absolute()) {
+            let key = format!("note.sourcePath.{note_id}");
+            let value = source.to_string_lossy();
+            conn.execute(
+                "INSERT INTO metadata(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                rusqlite::params![key, value.as_bytes()],
+            )?;
+        }
+    }
     Ok(())
 }
 

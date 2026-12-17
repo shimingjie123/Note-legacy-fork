@@ -251,3 +251,58 @@ fn html_without_heading_falls_back_to_first_paragraph_title() -> Result<()> {
     assert_eq!(note["title"], "只有正文");
     Ok(())
 }
+#[test]
+fn inline_svg_figures_become_image_attachments_and_nav_is_skipped() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("note-html-svg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root)?;
+    let mut store = NoteStore::open(root.join("notes.sqlite"))?;
+    let html = r##"<html><body><h1>图解</h1>
+<nav><a href="#a">第一项</a><a href="#b">第二项</a></nav>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="320" height="120" viewBox="0 0 320 120"><rect x="1" y="1" width="318" height="118" fill="#eef"/><text x="20" y="60" fill="#123">任务切换</text><script>alert(1)</script></svg><figcaption>图 1 任务切换示意</figcaption></figure>
+</body></html>"##;
+    let note = store.execute("note.import", json!({"content": html, "format": "html"}))?;
+    let id = note["id"].as_str().unwrap().to_owned();
+    let document = store.execute("note.get", json!({"id": id}))?["document"].clone();
+    let segments = document["segments"].as_array().unwrap();
+    assert!(segments.iter().any(|segment| segment.get("attachment").is_some()), "inline SVG becomes an attachment segment");
+    let paragraph_texts: Vec<String> = segments.iter()
+        .filter_map(|segment| segment["richText"]["paragraphs"].as_array())
+        .flatten()
+        .map(|paragraph| paragraph["runs"].as_array().unwrap().iter().map(|run| run["text"].as_str().unwrap()).collect())
+        .collect();
+    assert!(!paragraph_texts.iter().any(|text| text.contains("第一项")), "navigation links are skipped: {paragraph_texts:?}");
+    assert!(paragraph_texts.iter().any(|text| text.contains("图 1 任务切换示意")), "figcaption is kept as a paragraph");
+
+    let attachments_json = store.execute("attachment.list", json!({"noteId": id}))?;
+    let records = attachments_json.as_array().cloned().unwrap_or_default();
+    assert_eq!(records.len(), 1, "SVG attachment persisted: {attachments_json}");
+    assert_eq!(records[0]["kind"], "image");
+    assert_eq!(records[0]["mimeType"], "image/svg+xml");
+    assert_eq!(records[0]["filename"], "图 1 任务切换示意.svg");
+    let data = store.execute("attachment.get", json!({"id": records[0]["id"], "includeData": true}))?;
+    let encoded = data["dataBase64"].as_str().expect("attachment bytes returned");
+    let decoded = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap();
+    let text = String::from_utf8(decoded).unwrap();
+    assert!(text.contains("xmlns=\"http://www.w3.org/2000/svg\""), "standalone SVG declares its namespace: {text}");
+    assert!(text.contains("任务切换"), "SVG text content preserved: {text}");
+    assert!(!text.contains("script") && !text.contains("alert"), "scripts are stripped: {text}");
+    Ok(())
+}
+
+#[test]
+fn html_import_records_source_path_for_browser_open() -> Result<()> {
+    let root = std::env::temp_dir().join(format!("note-html-source-{}", std::process::id()));
+    std::fs::create_dir_all(&root)?;
+    let source = root.join("sample.html");
+    std::fs::write(&source, "<html><body><h1>来源</h1><p>正文</p></body></html>")?;
+    let mut store = NoteStore::open(root.join("notes.sqlite"))?;
+    let note = store.execute("note.import", json!({"path": source.to_string_lossy()}))?;
+    let id = note["id"].as_str().unwrap().to_owned();
+    let info = store.execute("note.sourcePath", json!({"id": id}))?;
+    assert_eq!(info["origin"], "html");
+    assert_eq!(info["path"], source.to_string_lossy().as_ref());
+    let full = store.execute("note.get", json!({"id": id}))?;
+    assert_eq!(full["origin"], "html");
+    Ok(())
+}

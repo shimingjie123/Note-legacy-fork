@@ -1,5 +1,5 @@
 export { WorkspaceRequestError } from './errors';
-export { revealAttachment, getAttachmentFileIcon, getAttachmentPdfPreview } from './attachment-output';
+export { revealAttachment, getAttachmentFileIcon, getAttachmentPdfPreview, openNoteSource } from './attachment-output';
 export type { AttachmentArtwork, AttachmentPdfPreview } from './attachment-output';
 export { api, configureRequestTransport, request } from './request';
 export type { RequestPayload, RequestTransport } from './request';

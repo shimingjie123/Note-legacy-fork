@@ -16,6 +16,13 @@
 @media (prefers-reduced-motion: reduce) { .ax-note-date > button:active { transform: none; } }
 .ax-note-date button:hover, .ax-note-zoom button:hover { background: var(--ax-hover); }
 .ax-note-folder, .ax-note-unlocked { display: flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; }
+.ax-note-date > button.ax-note-source-open {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; overflow: visible;
+  padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  color: color-mix(in srgb, #e0532f 82%, var(--ax-text));
+  background: color-mix(in srgb, #e0532f 11%, transparent);
+}
+.ax-note-date > button.ax-note-source-open:hover { background: color-mix(in srgb, #e0532f 19%, transparent); }
 .ax-note-folder { min-width: 0; overflow: hidden; color: var(--ax-text-secondary); }
 .ax-note-unlocked {
   margin-inline-start: auto; flex: none; padding: 3px 9px; border-radius: 999px;

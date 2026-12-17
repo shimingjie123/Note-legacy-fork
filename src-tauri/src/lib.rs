@@ -182,6 +182,7 @@ pub fn run() {
         ($($extra:path),* $(,)?) => {
             tauri::generate_handler![
                 commands::request,
+   commands::open_note_source,
                 commands::pick_page_cover,
                 commands::migrate_legacy_page_cover,
                 attachment_output::reveal_attachment,

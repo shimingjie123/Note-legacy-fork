@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, Folder, Maximize2, Minimize2, Minus, Plus, Undo2, UnlockKeyhole, Workflow, X } from 'lucide-react';
+import { ChevronLeft, ExternalLink, Folder, Maximize2, Minimize2, Minus, Plus, Undo2, UnlockKeyhole, Workflow, X } from 'lucide-react';
 import { ArrowTriangleBranchSymbol } from '../sidebar/ui';
-import { shortcutLabel } from '../../api';
+import { openNoteSource, shortcutLabel } from '../../api';
 import { dispatchWorkspaceCommand, nodeFlowDisplayLabel, useWorkspaceStore, withWorkspaceWriteBarrier } from '../../store';
 import type { NodeFlowOrigin } from '../../store';
 import { documentCounts, readingMinutes } from '../common/documentMetrics';
@@ -55,6 +55,11 @@ export function NoteTimestamp({ note, zoomScale, onError, folder }: ChromeProps 
       onClick={() => setTimestamp(created ? 'edited' : 'created')}>
       <span key={timestamp} data-changed={timestamp !== 'initial' || undefined}>{created ? t('创建于 ', 'Created ') : t('编辑于 ', 'Edited ')}{formatted}</span>
     </button>
+    {note.origin === 'html' && <button type="button" className="ax-note-source-open"
+      title={t('用系统默认浏览器打开原始 HTML 文件', 'Open the original HTML file in the default browser')}
+      onClick={() => { void openNoteSource(note.id).catch((failure: unknown) => onError(message(failure))); }}>
+      <ExternalLink size={11} aria-hidden="true" /><span>{t('浏览器打开', 'Open in Browser')}</span>
+    </button>}
     {focus && folder && <span className="ax-note-folder"><Folder size={12} />{folder}</span>}
     {note.isLocked && note.isUnlocked && <span className="ax-note-unlocked"><UnlockKeyhole size={12} />{t('已解锁', 'Unlocked')}
       <button type="button" onClick={() => invokeCommand('file.closeLocked', onError)}>{t('立即锁定', 'Lock Now')}</button>

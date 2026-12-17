@@ -23,6 +23,7 @@ pub fn execute(conn: &Connection, op: &str, p: &Value) -> Result<Value> {
     match op {
         "note.list" => list(conn, p),
         "note.get" => get(conn, required_str(p, "id")?),
+        "note.sourcePath" => source_path(conn, required_str(p, "id")?),
         "note.create" => create(conn, p),
         "note.update" => update(conn, p),
         "note.pin" => pin(conn, p),
@@ -133,9 +134,30 @@ fn with_content(row: &Row<'_>, mut note: Value) -> Result<Value> {
 
 pub fn get(conn: &Connection, id: &str) -> Result<Value> {
     let mut note = load(conn, id)?;
+    note["origin"] = json!(origin_of(conn, id).unwrap_or_else(|| "note".to_owned()));
     note["outgoingLinks"] = links(conn, id, false)?;
     note["backlinks"] = links(conn, id, true)?;
     Ok(note)
+}
+
+fn metadata_text(conn: &Connection, key: &str) -> Option<String> {
+    let value = conn.query_row("SELECT value FROM metadata WHERE key=?1", [key], |row| match row.get_ref(0)? {
+        ValueRef::Blob(bytes) | ValueRef::Text(bytes) => Ok(Some(bytes.to_vec())),
+        _ => Ok(None),
+    }).optional().ok().flatten().flatten()?;
+    String::from_utf8(value).ok()
+}
+
+pub(crate) fn origin_of(conn: &Connection, id: &str) -> Option<String> {
+    metadata_text(conn, &format!("note.origin.{id}")).map(|value| value.strip_prefix("origin.").unwrap_or(&value).to_owned())
+}
+
+/// Resolve the original file behind an imported HTML note so the shell can
+/// hand it to the system default browser.
+fn source_path(conn: &Connection, id: &str) -> Result<Value> {
+    let _ = summary(conn, id)?;
+    let path = metadata_text(conn, &format!("note.sourcePath.{id}")).filter(|value| !value.trim().is_empty());
+    Ok(json!({"id": id, "origin": origin_of(conn, id).unwrap_or_else(|| "note".to_owned()), "path": path}))
 }
 
 const SIDEBAR_COLUMNS: &str = "n.id,n.folder_id,n.title,n.snippet,n.is_pinned,n.is_locked,n.is_quick_note,n.is_deleted,n.tags_json";
