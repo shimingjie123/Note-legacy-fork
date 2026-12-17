@@ -4,6 +4,7 @@ use rusqlite::{params, Connection, TransactionBehavior};
 use super::SCHEMA_VERSION;
 use crate::{Error, Result};
 
+mod origin_backfill;
 mod reminder_categories;
 mod reminder_documents;
 mod reminders;
@@ -145,6 +146,9 @@ pub(super) fn apply(connection: &mut Connection) -> Result<()> {
     // All final columns exist before repository helpers participate in the old data migration.
     if existing.version < 5 && !existing.is_new {
         reminders::migrate(&transaction)?;
+    }
+    if !existing.is_new {
+        origin_backfill::backfill(&transaction)?;
     }
     if existing.version < SCHEMA_VERSION {
         transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;

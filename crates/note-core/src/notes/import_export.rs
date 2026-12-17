@@ -47,6 +47,7 @@ pub(super) fn import_with_options(conn: &Connection, p: &Value, defer_incoming: 
     let inferred = path.as_ref().and_then(|path| path.extension()).and_then(|extension| extension.to_str()).unwrap_or("text");
     let raw_format = optional_str(p,"format").unwrap_or(inferred).to_ascii_lowercase();
     let format = match raw_format.as_str() { "rtf" => "rtf", "rtfd" => "rtfd", other => format_name(other)? };
+    let mut pending_images: Vec<document::html::PendingImage> = Vec::new();
     let mut doc = if let Some(converted) = p.get("convertedDocument") {
         let doc = converted.get("document").unwrap_or(converted).clone();
         document::validate(&doc)?;
@@ -60,10 +61,12 @@ pub(super) fn import_with_options(conn: &Connection, p: &Value, defer_incoming: 
                 fs::read(&input).map_err(|error| Error::Message(format!("Cannot read {}: {error}", input.display())))?
             }
         };
-        decode_import(&bytes, format).map_err(|error| {
+        let decoded = decode_import(&bytes, format).map_err(|error| {
             let source = path.as_ref().map(|path| path.display().to_string()).unwrap_or_else(|| "inline content".into());
             Error::Message(format!("Cannot import {source}: {error}"))
-        })?
+        })?;
+        pending_images = decoded.images;
+        decoded.document
     };
     if let Some(title) = optional_str(p,"title").filter(|title| !title.trim().is_empty()) {
         document::set_title(&mut doc,title)?;
@@ -76,34 +79,96 @@ pub(super) fn import_with_options(conn: &Connection, p: &Value, defer_incoming: 
     for key in ["folderId","isQuickNote","parentNoteId","parentPageId"] {
         if let Some(value) = p.get(key) { payload[key] = value.clone(); }
     }
-    super::create_with_options(conn, &payload, defer_incoming)
+    // Pre-allocate the note id so inline HTML images can be attached to it.
+    let note_id = crate::util::new_id();
+    payload["id"] = json!(note_id);
+    let created = super::create_with_options(conn, &payload, defer_incoming)?;
+    if !pending_images.is_empty() {
+        persist_images(conn, &note_id, &pending_images)?;
+        super::refresh_indexes(conn, &note_id)?;
+    }
+    record_origin(conn, &note_id, origin_for(format))?;
+    Ok(created)
+}
+
+fn origin_for(format: &str) -> &'static str {
+    match format {
+        "markdown" => "markdown",
+        "html" => "html",
+        "json" => "json",
+        "rtf" | "rtfd" => "rtf",
+        _ => "text",
+    }
+}
+
+/// Remember which file format a note was imported from so the sidebar can show
+/// a matching file-type icon (`note.origin.<note id>` metadata row).
+fn record_origin(conn: &Connection, note_id: &str, origin: &str) -> Result<()> {
+    let key = format!("note.origin.{note_id}");
+    let icon = format!("origin.{origin}");
+    conn.execute(
+        "INSERT INTO metadata(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        rusqlite::params![key, icon.as_bytes()],
+    )?;
+    Ok(())
+}
+
+/// Store images decoded from inline HTML `data:` URIs as ordinary image
+/// attachments owned by the freshly imported note.
+fn persist_images(conn: &Connection, note_id: &str, images: &[document::html::PendingImage]) -> Result<()> {
+    for image in images {
+        let filename = crate::asset_files::sanitize_filename(&image.filename);
+        let relative = format!("Attachments/{note_id}/{}-{}", image.id, filename);
+        crate::asset_files::write_new(conn, &relative, &image.bytes)?;
+        let record = json!({
+            "id": image.id,
+            "noteId": note_id,
+            "kind": "image",
+            "filename": filename,
+            "mimeType": image.mime_type,
+            "utTypeIdentifier": Value::Null,
+            "byteSize": i64::try_from(image.bytes.len()).unwrap_or(i64::MAX),
+            "relativePath": relative,
+            "ocrText": Value::Null,
+            "createdAt": crate::util::now()
+        });
+        crate::assets::insert_record(conn, &record)?;
+    }
+    Ok(())
 }
 
 fn import(conn: &Connection, p: &Value) -> Result<Value> {
     import_with_options(conn, p, false)
 }
 
-fn decode_import(bytes: &[u8], format: &str) -> Result<Value> {
+struct DecodedImport {
+    document: Value,
+    images: Vec<document::html::PendingImage>,
+}
+
+fn decode_import(bytes: &[u8], format: &str) -> Result<DecodedImport> {
     if format == "rtf" || format == "rtfd" {
-        return Ok(imported_text(&document::rtf::decode(bytes)?));
+        return Ok(DecodedImport { document: imported_text(&document::rtf::decode(bytes)?), images: Vec::new() });
+    }
+    if format == "html" {
+        let html = document::html::decode_bytes(bytes);
+        let imported = document::html::from_html(&html);
+        return Ok(DecodedImport { document: imported.document, images: imported.images });
     }
     let content = std::str::from_utf8(bytes)
         .map_err(|_| Error::Message(format!("{format} import requires valid UTF-8.")))?;
-    match format {
-        "markdown" => Ok(document::from_markdown(content)),
-        "html" => {
-            let html = document::html::from_html(content);
-            Ok(imported_text(document::analyze(&html)?["plainText"].as_str().unwrap_or("")))
-        }
+    let document = match format {
+        "markdown" => document::from_markdown(content),
         "json" => {
             let value: Value = serde_json::from_str(content)?;
             let doc = value.get("document").unwrap_or(&value).clone();
             document::validate(&doc)?;
-            Ok(doc)
+            doc
         }
-        "text" => Ok(imported_text(content)),
-        _ => Err(Error::Message(format!("Unsupported note import format: {format}"))),
-    }
+        "text" => imported_text(content),
+        _ => return Err(Error::Message(format!("Unsupported note import format: {format}"))),
+    };
+    Ok(DecodedImport { document, images: Vec::new() })
 }
 
 fn rtfd_text_file(path: &Path) -> Result<PathBuf> {

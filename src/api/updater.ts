@@ -82,7 +82,7 @@ export async function cancelAppUpdate(): Promise<void> {
 }
 
 export async function openUpdateReleasePage(url?: string | null): Promise<void> {
-  const target = url || 'https://github.com/Daijunfan/Note/releases/latest';
+  const target = url || 'https://github.com/shimingjie123/Note/releases/latest';
   if (isTauri()) {
     await invoke('updater_open_release_page', { url: target });
     return;

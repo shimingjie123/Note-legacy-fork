@@ -28,6 +28,8 @@ flate2.workspace = true
 symphonia.workspace = true
 same-file.workspace = true
 encoding_rs.workspace = true
+html5ever.workspace = true
+markup5ever_rcdom.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

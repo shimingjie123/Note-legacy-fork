@@ -97,7 +97,9 @@ fn records(conn:&Connection)->Result<Vec<Record>>{
 
 fn query_records(conn: &Connection, predicate: &'static str, id: Option<&str>) -> Result<Vec<Record>> {
     // Both halves use the same indexed parent/ID predicate and binding.
-    let sql=format!("SELECT 'notes',id,parent_note_id,parent_page_id,folder_id,title,'note.text',is_deleted,1,is_locked,is_pinned,sort_order,created_at,updated_at,page_trash_root_id,snippet
+    // Imported notes keep their source format as an `origin.<format>` icon marker
+    // so the sidebar can show a matching file-type icon; native notes stay `note.text`.
+    let sql=format!("SELECT 'notes',id,parent_note_id,parent_page_id,folder_id,title,COALESCE((SELECT CAST(meta.value AS TEXT) FROM metadata meta WHERE meta.key='note.origin.'||notes.id),'note.text'),is_deleted,1,is_locked,is_pinned,sort_order,created_at,updated_at,page_trash_root_id,snippet
         FROM notes {predicate} UNION ALL
         SELECT 'notion',id,parent_note_id,parent_page_id,folder_id,title,icon,is_deleted,
         (is_template=0 AND IFNULL(CASE WHEN json_valid(properties_json) THEN json_extract(properties_json,'$._syncedSource') END,'')!='true'),

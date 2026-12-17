@@ -327,6 +327,8 @@ button.pad-danger-button { color: white; background: #e63d34; }
 }
 .pad-workspace-header .pad-header-dock .pad-floating-tools { gap: 4px; overflow: hidden; }
 .pad-workspace-header .pad-header-dock .pad-floating-tools .pad-dock-modes { padding: 0; background: transparent; }
+/* Without the 2px dock padding the sliding indicator must sit on the button slot itself, not 2px down-right of it. */
+.pad-workspace-header .pad-header-dock .pad-floating-tools .pad-dock-modes::before { left: 0; top: 0; }
 .pad-workspace-header .pad-header-dock .pad-tool-divider { height: 22px; margin: 0 2px; }
 .pad-workspace-header .pad-header-dock .pad-primary-shapes button:not(.pad-shapes-menu) { width: 36px; height: 36px; }
 :root:is([data-theme='dark'], [data-resolved-theme='dark']) .pad-workspace-header .pad-header-dock :is(.pad-floating-tools, .pad-view-controls) {

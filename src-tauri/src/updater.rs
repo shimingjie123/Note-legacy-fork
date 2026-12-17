@@ -12,11 +12,12 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 pub(crate) const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+// Update source: the owner's own GitHub repository (shimingjie123/Note).
 const DEFAULT_MANIFEST_URL: &str =
-    "https://github.com/Daijunfan/Note/releases/latest/download/latest.json";
+    "https://github.com/shimingjie123/Note/releases/latest/download/latest.json";
 const GITHUB_LATEST_API_URL: &str =
-    "https://api.github.com/repos/Daijunfan/Note/releases/latest";
-const DEFAULT_RELEASE_PAGE: &str = "https://github.com/Daijunfan/Note/releases/latest";
+    "https://api.github.com/repos/shimingjie123/Note/releases/latest";
+const DEFAULT_RELEASE_PAGE: &str = "https://github.com/shimingjie123/Note/releases/latest";
 const EXPECTED_MACOS_BUNDLE_ID: &str = "com.note.notes";
 const UPDATE_PROGRESS_EVENT: &str = "note://update-progress";
 
@@ -537,10 +538,13 @@ async fn fetch_from_github_api(
         .await
         .map_err(|error| format!("Unable to reach GitHub Releases: {error}"))?;
     if !response.status().is_success() {
-        return Err(format!(
-            "GitHub Releases returned HTTP {}.",
-            response.status().as_u16()
-        ));
+        let status = response.status().as_u16();
+        return Err(if status == 404 {
+            "No public GitHub Release was found in shimingjie123/Note. If the repository is private, switch it to public so the desktop app can read its Releases anonymously."
+                .to_owned()
+        } else {
+            format!("GitHub Releases returned HTTP {status}.")
+        });
     }
     let release: GithubReleaseResponse = response
         .json()
@@ -1381,14 +1385,14 @@ mod tests {
     #[test]
     fn url_validation_restricts_to_trusted_https_hosts() {
         assert!(validate_url(
-            "https://github.com/Daijunfan/Note/releases/download/v2.0.5/Note-2.0.5-macos-arm64.dmg",
+            "https://github.com/shimingjie123/Note/releases/download/v2.0.5/Note-2.0.5-macos-arm64.dmg",
             false
         ).is_ok());
         assert!(validate_url(
             "https://objects.githubusercontent.com/github-production-release-asset/foo",
             false
         ).is_ok());
-        assert!(validate_url("http://github.com/Daijunfan/Note", false).is_err());
+        assert!(validate_url("http://github.com/shimingjie123/Note", false).is_err());
         assert!(validate_url("https://evil.example.com/payload.dmg", false).is_err());
         assert!(validate_url("http://127.0.0.1:8080/latest.json", false).is_err());
         assert!(validate_url("http://127.0.0.1:8080/latest.json", true).is_ok());
@@ -1399,12 +1403,12 @@ mod tests {
         let raw = r#"{
             "version": "9.9.9",
             "publishedAt": "2026-12-13T00:00:00Z",
-            "releaseUrl": "https://github.com/Daijunfan/Note/releases/tag/v9.9.9",
+            "releaseUrl": "https://github.com/shimingjie123/Note/releases/tag/v9.9.9",
             "notes": "Test release",
             "platforms": {
                 "macos-arm64": {
                     "assetName": "Note-9.9.9-macos-arm64.dmg",
-                    "url": "https://github.com/Daijunfan/Note/releases/download/v9.9.9/Note-9.9.9-macos-arm64.dmg",
+                    "url": "https://github.com/shimingjie123/Note/releases/download/v9.9.9/Note-9.9.9-macos-arm64.dmg",
                     "sha256": "8614c3542e6398f2c0005085c4c85bc6dc0ec60c79a5cf3fb02e17e7bcc5f004",
                     "size": 49348017
                 }
@@ -1499,7 +1503,7 @@ mod tests {
         let manifest_json = serde_json::json!({
             "version": "9.9.9",
             "publishedAt": "2026-12-13T13:00:00Z",
-            "releaseUrl": "https://github.com/Daijunfan/Note/releases/tag/v9.9.9",
+            "releaseUrl": "https://github.com/shimingjie123/Note/releases/tag/v9.9.9",
             "notes": "E2E real DMG test",
             "platforms": {
                 "macos-arm64": {

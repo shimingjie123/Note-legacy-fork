@@ -103,6 +103,23 @@ export function DocTextSymbol({ className = 'ax-sidebar-row-icon is-doc', size }
     <path d="M4.85 8.9H10.8M4.85 11.25H10.8M4.85 13.6H8.3" strokeWidth="1.18" strokeLinecap="round" />
   </svg>;
 }
+/** Imported HTML document: page with a `</>` code mark. */
+function HtmlFileSymbol({ className = 'ax-sidebar-row-icon is-doc is-origin-html' }: { className?: string }) {
+  return <svg className={className} viewBox="0 0 16 18" fill="none" stroke="currentColor" aria-hidden="true">
+    <path d="M4.15 1.65H9.55L13.5 5.6V14.35C13.5 15.45 12.6 16.35 11.5 16.35H4.15C3.05 16.35 2.15 15.45 2.15 14.35V3.65C2.15 2.55 3.05 1.65 4.15 1.65Z" strokeWidth="1.4" strokeLinejoin="round" />
+    <path d="M9.4 1.75V4.65C9.4 5.26 9.89 5.75 10.5 5.75H13.4" strokeWidth="1.28" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M6.35 9.05L4.45 11L6.35 12.95M9.65 9.05L11.55 11L9.65 12.95M8.75 8.15L7.25 13.85" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
+/** Imported Markdown document: page with an M↓ mark. */
+function MarkdownFileSymbol({ className = 'ax-sidebar-row-icon is-doc is-origin-markdown' }: { className?: string }) {
+  return <svg className={className} viewBox="0 0 16 18" fill="none" stroke="currentColor" aria-hidden="true">
+    <path d="M4.15 1.65H9.55L13.5 5.6V14.35C13.5 15.45 12.6 16.35 11.5 16.35H4.15C3.05 16.35 2.15 15.45 2.15 14.35V3.65C2.15 2.55 3.05 1.65 4.15 1.65Z" strokeWidth="1.4" strokeLinejoin="round" />
+    <path d="M9.4 1.75V4.65C9.4 5.26 9.89 5.75 10.5 5.75H13.4" strokeWidth="1.28" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4.25 13.1V9.05L6.25 11.35L8.25 9.05V13.1" strokeWidth="1.18" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M10.75 9.05V13.2M9.45 11.95L10.75 13.3L12.05 11.95" strokeWidth="1.18" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
 function LockDocSymbol({ className = 'ax-sidebar-row-icon is-doc is-note' }: { className?: string }) {
   return <svg className={className} viewBox="0 0 16 18" fill="none" stroke="currentColor" aria-hidden="true">
     <path d="M4.15 1.65H9.55L13.5 5.6V14.35C13.5 15.45 12.6 16.35 11.5 16.35H4.15C3.05 16.35 2.15 15.45 2.15 14.35V3.65C2.15 2.55 3.05 1.65 4.15 1.65Z" strokeWidth="1.4" strokeLinejoin="round" />
@@ -165,6 +182,18 @@ export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocke
     glyph = <span className="ax-sidebar-page-icon" aria-hidden="true">{trimmed}</span>;
   } else if (row.kind === 'folder') {
     glyph = <FolderSymbol />;
+  } else if (trimmed === 'origin.html') {
+    glyph = <HtmlFileSymbol />;
+  } else if (trimmed === 'origin.markdown') {
+    glyph = <MarkdownFileSymbol />;
+  } else if (trimmed === 'origin.text') {
+    glyph = <DocTextSymbol className="ax-sidebar-row-icon is-doc is-origin-text" />;
+  } else if (trimmed === 'origin.rtf') {
+    glyph = <DocTextSymbol className="ax-sidebar-row-icon is-doc is-origin-rtf" />;
+  } else if (trimmed === 'origin.json') {
+    glyph = <Braces className="ax-sidebar-row-icon is-symbol is-origin-json" strokeWidth={1.7} aria-hidden="true" />;
+  } else if (trimmed.startsWith('origin.')) {
+    glyph = <DocTextSymbol className="ax-sidebar-row-icon is-doc is-origin-text" />;
   } else if (isNote) {
     glyph = <NoteTextSymbol />;
   } else if (trimmed === 'square.stack.3d.up') {

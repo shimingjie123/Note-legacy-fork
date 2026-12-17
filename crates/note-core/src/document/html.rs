@@ -1,73 +1,969 @@
-//! Portable HTML-to-text import, matching the reference's plain-text import path.
-use serde_json::Value;
+//! HTML import: converts semantic HTML (single-file study documents, exported
+//! web pages, generated reports) into native NoteDocument blocks instead of
+//! flattening everything to plain text. Embedded `data:` images become real
+//! image attachments that the editor renders inline.
+use super::validate;
+use crate::util::new_id;
+use base64::Engine;
+use html5ever::tendril::TendrilSink;
+use markup5ever_rcdom::{Handle, NodeData, RcDom};
+use serde_json::{json, Value};
 
-pub(crate) fn from_html(html: &str) -> Value {
-    super::from_text(&plain_text(html))
+/// An image decoded from an inline `data:` URI. Persisted as an attachment
+/// record once the owning note has been inserted.
+pub(crate) struct PendingImage {
+    pub id: String,
+    pub filename: String,
+    pub mime_type: String,
+    pub bytes: Vec<u8>,
 }
 
-pub(crate) fn plain_text(html: &str) -> String {
-    let mut text = String::new();
-    let mut position = 0;
-    let mut hidden: Option<String> = None;
-    let mut pre = false;
-    while position < html.len() {
-        let rest = &html[position..];
-        if rest.starts_with("<!--") {
-            position += rest.find("-->").map(|end| end + 3).unwrap_or(rest.len());
-            continue;
-        }
-        if rest.starts_with('<') {
-            if let Some(length) = tag_end(rest) {
-                let tag = rest[1..length].trim();
-                let closing = tag.starts_with('/');
-                let name = tag.trim_start_matches('/').split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or("").to_ascii_lowercase();
-                if let Some(current) = hidden.as_deref() {
-                    if closing && current == name { hidden = None; }
-                } else if ["script","style","head"].contains(&name.as_str()) && !closing {
-                    hidden = Some(name);
-                } else {
-                    if name == "pre" { pre = !closing; }
-                    if name == "br" || name == "hr" || ["p","div","section","article","header","footer","h1","h2","h3","h4","h5","h6","blockquote","pre","li","tr","table"].contains(&name.as_str()) {
-                        if !text.ends_with('\n') && !text.is_empty() { text.push('\n'); }
-                    } else if (name == "td" || name == "th") && closing {
-                        text.push('\t');
-                    }
-                }
-                position += length + 1;
-                continue;
-            }
-        }
-        let first_length = rest.chars().next().map(char::len_utf8).unwrap_or(0);
-        let end = rest[first_length..].find('<').map(|index| index + first_length).unwrap_or(rest.len());
-        let raw = &rest[..end];
-        if hidden.is_none() {
-            let decoded = decode_entities(raw);
-            for character in decoded.chars() {
-                if pre || !character.is_whitespace() {
-                    text.push(character);
-                } else if !text.is_empty() && !text.ends_with([' ','\n','\t']) {
-                    text.push(' ');
-                }
-            }
-        }
-        position += end;
+pub(crate) struct HtmlImport {
+    pub document: Value,
+    pub images: Vec<PendingImage>,
+}
+
+/// Decode HTML bytes: UTF-8 first, then the common mainland-Chinese legacy
+/// encoding so GBK pages do not fail to import.
+pub(crate) fn decode_bytes(bytes: &[u8]) -> String {
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    match std::str::from_utf8(bytes) {
+        Ok(text) => text.to_owned(),
+        Err(_) => encoding_rs::GB18030.decode(bytes).0.into_owned(),
     }
-    text.lines().map(str::trim_end).collect::<Vec<_>>().join("\n").trim().to_owned()
 }
 
-fn tag_end(raw: &str) -> Option<usize> {
-    let mut quote = None;
-    for (index,character) in raw.char_indices().skip(1) {
-        if let Some(open) = quote {
-            if character == open { quote = None; }
-        } else if character == '"' || character == '\'' {
-            quote = Some(character);
-        } else if character == '>' {
-            return Some(index);
+pub(crate) fn from_html(html: &str) -> HtmlImport {
+    let cleaned = html.strip_prefix('\u{feff}').unwrap_or(html);
+    let dom = html5ever::parse_document(RcDom::default(), Default::default())
+        .from_utf8()
+        .read_from(&mut cleaned.as_bytes())
+        .unwrap_or_else(|_| RcDom::default());
+    let mut builder = Builder::new();
+    let root = find_body(&dom.document).unwrap_or_else(|| dom.document.clone());
+    builder.walk_blocks(&root, Ctx::default(), 0);
+    builder.finish()
+}
+
+fn find_body(node: &Handle) -> Option<Handle> {
+    if tag_of(node).is_some_and(|tag| tag == "body") {
+        return Some(node.clone());
+    }
+    for child in node.children.borrow().iter() {
+        if let Some(found) = find_body(child) {
+            return Some(found);
         }
     }
     None
 }
+
+fn tag_of(node: &Handle) -> Option<String> {
+    if let NodeData::Element { name, .. } = &node.data {
+        Some(name.local.to_string())
+    } else {
+        None
+    }
+}
+
+fn text_of(node: &Handle) -> Option<String> {
+    if let NodeData::Text { contents } = &node.data {
+        Some(contents.borrow().to_string())
+    } else {
+        None
+    }
+}
+
+fn attr(node: &Handle, wanted: &str) -> Option<String> {
+    if let NodeData::Element { attrs, .. } = &node.data {
+        attrs
+            .borrow()
+            .iter()
+            .find(|item| &*item.name.local == wanted)
+            .map(|item| item.value.to_string())
+    } else {
+        None
+    }
+}
+
+fn has_attr(node: &Handle, wanted: &str) -> bool {
+    if let NodeData::Element { attrs, .. } = &node.data {
+        attrs.borrow().iter().any(|item| &*item.name.local == wanted)
+    } else {
+        false
+    }
+}
+
+const SKIP_TAGS: &[&str] = &[
+    "script", "style", "head", "title", "meta", "link", "noscript", "template", "svg", "canvas",
+    "iframe", "object", "embed", "dialog", "button", "select", "option", "optgroup", "textarea",
+    "input", "colgroup", "col",
+];
+
+const INLINE_TAGS: &[&str] = &[
+    "a", "abbr", "b", "bdi", "bdo", "big", "cite", "code", "data", "del", "dfn", "em", "font", "i",
+    "ins", "kbd", "label", "mark", "q", "s", "samp", "small", "span", "strike", "strong", "sub",
+    "sup", "time", "tt", "u", "var", "wbr",
+];
+
+fn is_block_tag(tag: &str) -> bool {
+    matches!(
+        tag,
+        "p" | "div" | "section" | "article" | "header" | "footer" | "nav" | "aside" | "main"
+            | "figure" | "figcaption" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "ul" | "ol"
+            | "menu" | "table" | "pre" | "blockquote" | "hr" | "dl" | "dt" | "dd" | "details"
+            | "summary" | "form" | "fieldset" | "legend" | "address" | "center" | "hgroup" | "tr"
+            | "td" | "th" | "thead" | "tbody" | "tfoot" | "caption" | "li"
+    )
+}
+
+fn is_hidden(node: &Handle) -> bool {
+    if has_attr(node, "hidden") || attr(node, "aria-hidden").is_some_and(|value| value.trim().eq_ignore_ascii_case("true")) {
+        return true;
+    }
+    if let Some(style) = attr(node, "style") {
+        let compact: String = style.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase();
+        if compact.contains("display:none") || compact.contains("visibility:hidden") {
+            return true;
+        }
+    }
+    false
+}
+
+fn has_block_children(node: &Handle) -> bool {
+    for child in node.children.borrow().iter() {
+        if let Some(tag) = tag_of(child) {
+            if is_hidden(child) || SKIP_TAGS.contains(&tag.as_str()) {
+                continue;
+            }
+            if is_block_tag(&tag) || has_block_children(child) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[derive(Clone, Copy, Default)]
+struct Ctx {
+    quote: bool,
+    list: Option<&'static str>,
+    indent: u32,
+    checked: bool,
+}
+
+fn block_style(ctx: Ctx) -> &'static str {
+    match ctx.list {
+        Some(style) => style,
+        None if ctx.quote => "blockQuote",
+        None => "body",
+    }
+}
+
+#[derive(Clone)]
+struct ParaCtx {
+    style: &'static str,
+    indent: u32,
+    checked: bool,
+    code_language: Option<String>,
+}
+
+#[derive(Clone, Default, PartialEq)]
+struct InlineStyle {
+    bold: bool,
+    italic: bool,
+    underline: bool,
+    strike: bool,
+    code: bool,
+    highlight: bool,
+    link: Option<String>,
+}
+
+fn make_run(text: &str, style: &InlineStyle) -> Value {
+    let mut value = json!({
+        "id": new_id(), "text": text, "isBold": style.bold, "isItalic": style.italic,
+        "isUnderline": style.underline, "isStrikethrough": style.strike,
+        "isInlineCode": style.code, "fontSizeDelta": 0
+    });
+    if style.highlight {
+        value["highlight"] = json!("orange");
+    }
+    if let Some(link) = &style.link {
+        value["link"] = json!({"url": {"_0": link}});
+    }
+    value
+}
+
+fn run_matches(run: &Value, style: &InlineStyle) -> bool {
+    run["isBold"].as_bool().unwrap_or(false) == style.bold
+        && run["isItalic"].as_bool().unwrap_or(false) == style.italic
+        && run["isUnderline"].as_bool().unwrap_or(false) == style.underline
+        && run["isStrikethrough"].as_bool().unwrap_or(false) == style.strike
+        && run["isInlineCode"].as_bool().unwrap_or(false) == style.code
+        && (run["highlight"].is_string()) == style.highlight
+        && run["link"]["url"]["_0"].as_str().map(str::to_owned) == style.link
+}
+
+fn link_target(raw: &str) -> Option<String> {
+    let href = raw.trim();
+    if href.is_empty() || href.starts_with('#') {
+        return None;
+    }
+    let lower = href.to_ascii_lowercase();
+    if lower.starts_with("javascript:") || lower.starts_with("data:") || lower.starts_with("vbscript:") {
+        return None;
+    }
+    Some(href.to_owned())
+}
+
+fn collapse_ws(raw: &str) -> String {
+    let mut result = String::with_capacity(raw.len());
+    let mut pending_space = false;
+    for character in raw.chars() {
+        if character == '\u{feff}' || character == '\u{200b}' {
+            continue;
+        }
+        if character.is_whitespace() {
+            pending_space = !result.is_empty();
+        } else {
+            if pending_space {
+                result.push(' ');
+                pending_space = false;
+            }
+            result.push(character);
+        }
+    }
+    result
+}
+
+struct Builder {
+    segments: Vec<Value>,
+    paragraphs: Vec<Value>,
+    images: Vec<PendingImage>,
+    title_assigned: bool,
+    emitted_any: bool,
+    image_counter: usize,
+}
+
+impl Builder {
+    fn new() -> Self {
+        Self { segments: Vec::new(), paragraphs: Vec::new(), images: Vec::new(), title_assigned: false, emitted_any: false, image_counter: 0 }
+    }
+
+    fn finish(mut self) -> HtmlImport {
+        self.flush_paragraphs();
+        let mut document = json!({"schemaVersion": 1, "segments": self.segments});
+        promote_first_paragraph(&mut document);
+        let _ = validate(&document);
+        HtmlImport { document, images: self.images }
+    }
+
+    fn flush_paragraphs(&mut self) {
+        if self.paragraphs.is_empty() {
+            return;
+        }
+        let paragraphs = std::mem::take(&mut self.paragraphs);
+        self.segments.push(json!({"richText": {"id": new_id(), "paragraphs": paragraphs}}));
+    }
+
+    fn push_segment(&mut self, segment: Value) {
+        self.flush_paragraphs();
+        self.emitted_any = true;
+        self.segments.push(segment);
+    }
+
+    fn push_paragraph(&mut self, style: &str, indent: u32, checked: bool, runs: Vec<Value>, code_language: Option<String>) {
+        if runs.is_empty() {
+            return;
+        }
+        let mut item = json!({
+            "id": new_id(), "style": style, "runs": runs, "isChecked": checked,
+            "indentLevel": indent, "isCollapsed": false, "alignment": "leading"
+        });
+        if let Some(language) = code_language.filter(|value| !value.is_empty()) {
+            item["codeLanguage"] = json!(language);
+        }
+        if style == "title" {
+            self.title_assigned = true;
+        }
+        self.emitted_any = true;
+        self.paragraphs.push(item);
+    }
+
+    fn flush_runs(&mut self, runs: &mut Vec<Value>, para: &ParaCtx) {
+        while let Some(last) = runs.last_mut() {
+            let text = last["text"].as_str().unwrap_or("").to_owned();
+            let trimmed = text.trim_end().to_owned();
+            if trimmed.is_empty() {
+                runs.pop();
+                continue;
+            }
+            if trimmed != text {
+                last["text"] = json!(trimmed);
+            }
+            break;
+        }
+        if runs.is_empty() {
+            return;
+        }
+        let taken = std::mem::take(runs);
+        self.push_paragraph(para.style, para.indent, para.checked, taken, para.code_language.clone());
+    }
+
+    fn push_text(runs: &mut Vec<Value>, raw: &str, style: &InlineStyle) {
+        let mut collapsed = String::new();
+        let mut last_space = true;
+        for character in raw.chars() {
+            if character == '\u{feff}' || character == '\u{200b}' {
+                continue;
+            }
+            if character.is_whitespace() {
+                if !last_space && !collapsed.is_empty() {
+                    collapsed.push(' ');
+                }
+                last_space = true;
+            } else {
+                collapsed.push(character);
+                last_space = false;
+            }
+        }
+        let mut text = collapsed.as_str();
+        if runs.is_empty() {
+            text = text.trim_start_matches(' ');
+        }
+        if text.is_empty() {
+            return;
+        }
+        if let Some(last) = runs.last_mut() {
+            if run_matches(last, style) {
+                let mut text = text;
+                if text.starts_with(' ') && last["text"].as_str().is_some_and(|existing| existing.ends_with(' ')) {
+                    text = text.trim_start_matches(' ');
+                }
+                if !text.is_empty() {
+                    let mut combined = last["text"].as_str().unwrap_or("").to_owned();
+                    combined.push_str(text);
+                    last["text"] = json!(combined);
+                }
+                return;
+            }
+        }
+        runs.push(make_run(text, style));
+    }
+
+    // ----------------------------------------------------------------- blocks
+
+    fn walk_blocks(&mut self, node: &Handle, ctx: Ctx, depth: usize) {
+        if depth > 180 {
+            return;
+        }
+        let para = ParaCtx { style: block_style(ctx), indent: ctx.indent, checked: ctx.checked, code_language: None };
+        let mut runs: Vec<Value> = Vec::new();
+        let children = node.children.borrow().clone();
+        for child in &children {
+            if let Some(raw) = text_of(child) {
+                Self::push_text(&mut runs, &raw, &InlineStyle::default());
+                continue;
+            }
+            let Some(tag) = tag_of(child) else { continue };
+            if is_hidden(child) || SKIP_TAGS.contains(&tag.as_str()) {
+                continue;
+            }
+            match tag.as_str() {
+                "h1" => { self.flush_runs(&mut runs, &para); self.heading(child, 1, ctx, depth + 1); }
+                "h2" => { self.flush_runs(&mut runs, &para); self.heading(child, 2, ctx, depth + 1); }
+                "h3" => { self.flush_runs(&mut runs, &para); self.heading(child, 3, ctx, depth + 1); }
+                "h4" => { self.flush_runs(&mut runs, &para); self.heading(child, 4, ctx, depth + 1); }
+                "h5" => { self.flush_runs(&mut runs, &para); self.heading(child, 5, ctx, depth + 1); }
+                "h6" => { self.flush_runs(&mut runs, &para); self.heading(child, 6, ctx, depth + 1); }
+                "p" => { self.flush_runs(&mut runs, &para); self.element_paragraph(child, ctx, depth + 1, None, false); }
+                "ul" | "menu" | "ol" => {
+                    self.flush_runs(&mut runs, &para);
+                    let list_ctx = Ctx { quote: ctx.quote, list: None, indent: ctx.indent, checked: false };
+                    self.walk_list(child, list_ctx, depth + 1);
+                }
+                "blockquote" => {
+                    self.flush_runs(&mut runs, &para);
+                    let quote_ctx = Ctx { quote: true, list: None, indent: 0, checked: false };
+                    self.walk_blocks(child, quote_ctx, depth + 1);
+                }
+                "pre" => { self.flush_runs(&mut runs, &para); self.code_block(child, ctx); }
+                "table" => { self.flush_runs(&mut runs, &para); self.table(child, ctx, depth + 1); }
+                "hr" => { self.flush_runs(&mut runs, &para); self.push_segment(json!({"divider": {"id": new_id()}})); }
+                "img" => { self.flush_runs(&mut runs, &para); self.image(child); }
+                "br" => { self.flush_runs(&mut runs, &para); }
+                "summary" | "dt" => {
+                    self.flush_runs(&mut runs, &para);
+                    self.element_paragraph(child, ctx, depth + 1, None, true);
+                }
+                "dd" => { self.flush_runs(&mut runs, &para); self.element_paragraph(child, ctx, depth + 1, None, false); }
+                "li" => {
+                    self.flush_runs(&mut runs, &para);
+                    let inherited = block_style(ctx);
+                    let style: &'static str = if matches!(inherited, "bulletList" | "numberedList" | "checklist") { inherited } else { "bulletList" };
+                    self.list_item(child, style, ctx, depth + 1);
+                }
+                _ if INLINE_TAGS.contains(&tag.as_str()) => {
+                    self.collect_inline_node(child, &InlineStyle::default(), &mut runs, &para, ctx, depth + 1);
+                }
+                _ => {
+                    self.flush_runs(&mut runs, &para);
+                    if has_block_children(child) {
+                        self.walk_blocks(child, ctx, depth + 1);
+                    } else {
+                        self.element_paragraph(child, ctx, depth + 1, None, false);
+                    }
+                }
+            }
+        }
+        self.flush_runs(&mut runs, &para);
+    }
+
+    fn element_paragraph(&mut self, el: &Handle, ctx: Ctx, depth: usize, style_override: Option<&'static str>, bold: bool) {
+        let para = ParaCtx {
+            style: style_override.unwrap_or_else(|| block_style(ctx)),
+            indent: ctx.indent,
+            checked: ctx.checked,
+            code_language: None,
+        };
+        let style = InlineStyle { bold, ..InlineStyle::default() };
+        let mut runs = Vec::new();
+        self.collect_inline_children(el, &style, &mut runs, &para, ctx, depth);
+        self.flush_runs(&mut runs, &para);
+    }
+
+    fn heading(&mut self, el: &Handle, level: u8, ctx: Ctx, depth: usize) {
+        let style = if level == 1 {
+            if !self.emitted_any && !self.title_assigned { "title" } else { "heading" }
+        } else {
+            match level {
+                2 => "heading",
+                3 => "subheading",
+                4 => "heading4",
+                5 => "heading5",
+                _ => "heading6",
+            }
+        };
+        let para = ParaCtx { style, indent: ctx.indent, checked: false, code_language: None };
+        let mut runs = Vec::new();
+        self.collect_inline_children(el, &InlineStyle::default(), &mut runs, &para, ctx, depth);
+        self.flush_runs(&mut runs, &para);
+    }
+
+    fn code_block(&mut self, pre: &Handle, ctx: Ctx) {
+        let mut raw = String::new();
+        collect_pre_text(pre, &mut raw);
+        let raw = raw.replace("\r\n", "\n").replace('\r', "\n");
+        let text = raw.trim_end_matches(['\n', ' ', '\t']).trim_start_matches('\n').to_owned();
+        if text.trim().is_empty() {
+            return;
+        }
+        let run = make_run(&text, &InlineStyle::default());
+        let mut item = json!({
+            "id": new_id(), "style": "monostyled", "runs": [run], "isChecked": false,
+            "indentLevel": ctx.indent, "isCollapsed": false, "alignment": "leading"
+        });
+        if let Some(language) = code_language(pre) {
+            item["codeLanguage"] = json!(language);
+        }
+        self.emitted_any = true;
+        self.paragraphs.push(item);
+    }
+
+    // ------------------------------------------------------------------ lists
+
+    fn walk_list(&mut self, list: &Handle, ctx: Ctx, depth: usize) {
+        let numbered = tag_of(list).is_some_and(|tag| tag == "ol");
+        let kind: &'static str = if numbered { "numberedList" } else { "bulletList" };
+        let children = list.children.borrow().clone();
+        for child in &children {
+            if let Some(tag) = tag_of(child) {
+                if is_hidden(child) {
+                    continue;
+                }
+                if tag == "li" {
+                    self.list_item(child, kind, ctx, depth + 1);
+                } else if matches!(tag.as_str(), "ul" | "ol" | "menu") {
+                    self.walk_list(child, ctx, depth + 1);
+                } else if !SKIP_TAGS.contains(&tag.as_str()) {
+                    self.walk_blocks(child, Ctx { list: Some(kind), indent: ctx.indent, quote: ctx.quote, checked: false }, depth + 1);
+                }
+            } else if let Some(raw) = text_of(child) {
+                if raw.trim().is_empty() {
+                    continue;
+                }
+                let para = ParaCtx { style: kind, indent: ctx.indent, checked: false, code_language: None };
+                let mut runs = Vec::new();
+                Self::push_text(&mut runs, &raw, &InlineStyle::default());
+                self.flush_runs(&mut runs, &para);
+            }
+        }
+    }
+
+    fn list_item(&mut self, li: &Handle, kind: &'static str, ctx: Ctx, depth: usize) {
+        // Task list items: a checkbox input marks a checklist paragraph.
+        let checkbox = checkbox_state(li);
+        let style: &'static str = if checkbox.is_some() { "checklist" } else { kind };
+        let checked = checkbox.unwrap_or(false);
+        let para = ParaCtx { style, indent: ctx.indent, checked, code_language: None };
+        let mut runs: Vec<Value> = Vec::new();
+        let blocks_ctx = Ctx { list: Some(style), indent: ctx.indent, quote: ctx.quote, checked };
+        let children = li.children.borrow().clone();
+        for child in &children {
+            if let Some(raw) = text_of(child) {
+                Self::push_text(&mut runs, &raw, &InlineStyle::default());
+                continue;
+            }
+            let Some(tag) = tag_of(child) else { continue };
+            if is_hidden(child) || SKIP_TAGS.contains(&tag.as_str()) {
+                continue;
+            }
+            match tag.as_str() {
+                "ul" | "ol" | "menu" => {
+                    self.flush_runs(&mut runs, &para);
+                    let nested = Ctx { quote: ctx.quote, list: None, indent: ctx.indent + 1, checked: false };
+                    self.walk_list(child, nested, depth + 1);
+                }
+                "p" => {
+                    self.flush_runs(&mut runs, &para);
+                    let inner = ParaCtx { style, indent: ctx.indent, checked, code_language: None };
+                    let mut inner_runs = Vec::new();
+                    self.collect_inline_children(child, &InlineStyle::default(), &mut inner_runs, &inner, blocks_ctx, depth + 1);
+                    self.flush_runs(&mut inner_runs, &inner);
+                }
+                "pre" => { self.flush_runs(&mut runs, &para); self.code_block(child, blocks_ctx); }
+                "table" => { self.flush_runs(&mut runs, &para); self.table(child, blocks_ctx, depth + 1); }
+                "blockquote" => {
+                    self.flush_runs(&mut runs, &para);
+                    let quote_ctx = Ctx { quote: true, list: None, indent: 0, checked: false };
+                    self.walk_blocks(child, quote_ctx, depth + 1);
+                }
+                "hr" => { self.flush_runs(&mut runs, &para); self.push_segment(json!({"divider": {"id": new_id()}})); }
+                "img" => { self.flush_runs(&mut runs, &para); self.image(child); }
+                "br" => { self.flush_runs(&mut runs, &para); }
+                _ if INLINE_TAGS.contains(&tag.as_str()) => {
+                    self.collect_inline_node(child, &InlineStyle::default(), &mut runs, &para, blocks_ctx, depth + 1);
+                }
+                _ if has_block_children(child) => {
+                    self.flush_runs(&mut runs, &para);
+                    self.walk_blocks(child, blocks_ctx, depth + 1);
+                }
+                _ => {
+                    let inner = ParaCtx { style, indent: ctx.indent, checked, code_language: None };
+                    let mut inner_runs = Vec::new();
+                    self.collect_inline_children(child, &InlineStyle::default(), &mut inner_runs, &inner, blocks_ctx, depth + 1);
+                    self.flush_runs(&mut inner_runs, &inner);
+                }
+            }
+        }
+        self.flush_runs(&mut runs, &para);
+    }
+
+    // ------------------------------------------------------------------ table
+
+    fn table(&mut self, el: &Handle, ctx: Ctx, depth: usize) {
+        if table_is_layout(el) {
+            self.walk_blocks(el, Ctx { list: None, quote: ctx.quote, indent: 0, checked: false }, depth);
+            return;
+        }
+        let mut rows: Vec<HtmlRow> = Vec::new();
+        collect_rows(el, false, &mut rows);
+        rows.retain(|row| row.cells.iter().any(|cell| !cell.trim().is_empty()));
+        if rows.is_empty() {
+            return;
+        }
+        let header_flag = rows[0].from_thead || rows[0].all_th;
+        let width = rows.iter().map(|row| row.cells.len()).max().unwrap_or(0);
+        if width == 0 {
+            return;
+        }
+        let rows_json: Vec<Value> = rows
+            .iter()
+            .map(|row| {
+                let mut cells = row.cells.clone();
+                cells.resize(width, String::new());
+                json!(cells)
+            })
+            .collect();
+        let has_header = header_flag && rows.len() > 1;
+        self.push_segment(json!({"table": {"id": new_id(), "data": {"rows": rows_json, "hasHeaderRow": has_header}}}));
+    }
+
+    // ----------------------------------------------------------------- images
+
+    fn image(&mut self, el: &Handle) {
+        let Some(source) = image_source(el) else { return };
+        let Some((mime, bytes)) = decode_data_uri(&source) else { return };
+        if bytes.len() < 128 {
+            // Tracking pixels and spacer GIFs carry no content.
+            return;
+        }
+        let extension = extension_for_mime(&mime);
+        self.image_counter += 1;
+        let filename = format!("image-{}.{}", self.image_counter, extension);
+        let attachment_id = new_id();
+        self.images.push(PendingImage { id: attachment_id.clone(), filename, mime_type: mime, bytes });
+        self.push_segment(json!({"attachment": {"id": new_id(), "attachmentId": attachment_id, "displaySize": "large"}}));
+    }
+
+    // ---------------------------------------------------------------- inline
+
+    fn collect_inline_children(&mut self, el: &Handle, style: &InlineStyle, runs: &mut Vec<Value>, para: &ParaCtx, block_ctx: Ctx, depth: usize) {
+        if depth > 180 {
+            return;
+        }
+        let children = el.children.borrow().clone();
+        for child in &children {
+            self.collect_inline_node(child, style, runs, para, block_ctx, depth + 1);
+        }
+    }
+
+    fn collect_inline_node(&mut self, node: &Handle, style: &InlineStyle, runs: &mut Vec<Value>, para: &ParaCtx, block_ctx: Ctx, depth: usize) {
+        if depth > 180 {
+            return;
+        }
+        if let Some(raw) = text_of(node) {
+            Self::push_text(runs, &raw, style);
+            return;
+        }
+        let Some(tag) = tag_of(node) else { return };
+        if is_hidden(node) || SKIP_TAGS.contains(&tag.as_str()) {
+            return;
+        }
+        match tag.as_str() {
+            "br" => self.flush_runs(runs, para),
+            "img" => {
+                self.flush_runs(runs, para);
+                self.image(node);
+            }
+            "hr" => {
+                self.flush_runs(runs, para);
+                self.push_segment(json!({"divider": {"id": new_id()}}));
+            }
+            "ul" | "ol" | "menu" => {
+                self.flush_runs(runs, para);
+                let nested = Ctx { quote: block_ctx.quote, list: None, indent: block_ctx.indent + 1, checked: false };
+                self.walk_list(node, nested, depth + 1);
+            }
+            "table" => {
+                self.flush_runs(runs, para);
+                self.table(node, block_ctx, depth + 1);
+            }
+            "pre" => {
+                self.flush_runs(runs, para);
+                self.code_block(node, block_ctx);
+            }
+            "blockquote" => {
+                self.flush_runs(runs, para);
+                let quote_ctx = Ctx { quote: true, list: None, indent: 0, checked: false };
+                self.walk_blocks(node, quote_ctx, depth + 1);
+            }
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                self.flush_runs(runs, para);
+                let level = tag.as_bytes()[1].saturating_sub(b'0');
+                self.heading(node, level, block_ctx, depth + 1);
+            }
+            "p" => {
+                self.flush_runs(runs, para);
+                self.element_paragraph(node, block_ctx, depth + 1, None, false);
+            }
+            _ if INLINE_TAGS.contains(&tag.as_str()) => {
+                let mut next = style.clone();
+                match tag.as_str() {
+                    "b" | "strong" => next.bold = true,
+                    "i" | "em" | "cite" | "dfn" | "var" => next.italic = true,
+                    "u" | "ins" => next.underline = true,
+                    "s" | "strike" | "del" => next.strike = true,
+                    "code" | "kbd" | "samp" | "tt" => next.code = true,
+                    "mark" => next.highlight = true,
+                    "a" => {
+                        if let Some(href) = attr(node, "href").and_then(|value| link_target(&value)) {
+                            next.link = Some(href);
+                        }
+                    }
+                    _ => {}
+                }
+                self.collect_inline_children(node, &next, runs, para, block_ctx, depth + 1);
+            }
+            _ => {
+                self.flush_runs(runs, para);
+                if has_block_children(node) {
+                    self.walk_blocks(node, block_ctx, depth + 1);
+                } else {
+                    self.element_paragraph(node, block_ctx, depth + 1, None, false);
+                }
+            }
+        }
+    }
+}
+
+/// `Some(checked)` when the list item carries a task-list checkbox input.
+fn checkbox_state(li: &Handle) -> Option<bool> {
+    fn visit(node: &Handle, depth: usize, found: &mut Option<bool>) {
+        if found.is_some() || depth > 3 {
+            return;
+        }
+        for child in node.children.borrow().iter() {
+            let Some(tag) = tag_of(child) else { continue };
+            if tag == "input" && attr(child, "type").is_some_and(|value| value.trim().eq_ignore_ascii_case("checkbox")) {
+                *found = Some(has_attr(child, "checked"));
+                return;
+            }
+            if depth < 2 && matches!(tag.as_str(), "p" | "div" | "span" | "label") {
+                visit(child, depth + 1, found);
+            }
+        }
+    }
+    let mut found = None;
+    visit(li, 0, &mut found);
+    found
+}
+
+fn promote_first_paragraph(document: &mut Value) {
+    let Some(segments) = document["segments"].as_array() else { return };
+    let mut has_title = false;
+    let mut first: Option<(usize, usize)> = None;
+    for (segment_index, segment) in segments.iter().enumerate() {
+        if let Some(paragraphs) = segment["richText"]["paragraphs"].as_array() {
+            for (paragraph_index, item) in paragraphs.iter().enumerate() {
+                if item["style"].as_str() == Some("title") {
+                    has_title = true;
+                }
+                if first.is_none() {
+                    first = Some((segment_index, paragraph_index));
+                }
+            }
+        }
+    }
+    if has_title {
+        return;
+    }
+    if let Some((segment_index, paragraph_index)) = first {
+        let style = document["segments"][segment_index]["richText"]["paragraphs"][paragraph_index]["style"].as_str().map(str::to_owned);
+        if style.as_deref() == Some("body") {
+            document["segments"][segment_index]["richText"]["paragraphs"][paragraph_index]["style"] = json!("title");
+        }
+    }
+}
+
+// ------------------------------------------------------------- code helpers
+
+fn collect_pre_text(node: &Handle, out: &mut String) {
+    for child in node.children.borrow().iter() {
+        if let Some(raw) = text_of(child) {
+            out.push_str(&raw);
+            continue;
+        }
+        if let Some(tag) = tag_of(child) {
+            match tag.as_str() {
+                "br" => out.push('\n'),
+                "script" | "style" => {}
+                _ => collect_pre_text(child, out),
+            }
+        }
+    }
+}
+
+fn code_language(pre: &Handle) -> Option<String> {
+    fn visit(node: &Handle) -> Option<String> {
+        if let Some(tag) = tag_of(node) {
+            if tag == "code" || tag == "pre" {
+                if let Some(class) = attr(node, "class") {
+                    for token in class.split_whitespace() {
+                        let lower = token.to_ascii_lowercase();
+                        if let Some(raw) = lower.strip_prefix("language-").or_else(|| lower.strip_prefix("lang-")) {
+                            let language: String = raw.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '#' | '-' | '_' | '.')).collect();
+                            if !language.is_empty() {
+                                return Some(language);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for child in node.children.borrow().iter() {
+            if let Some(found) = visit(child) {
+                return Some(found);
+            }
+        }
+        None
+    }
+    visit(pre)
+}
+
+// -------------------------------------------------------------- table helpers
+
+struct HtmlRow {
+    cells: Vec<String>,
+    from_thead: bool,
+    all_th: bool,
+}
+
+fn collect_rows(node: &Handle, in_thead: bool, rows: &mut Vec<HtmlRow>) {
+    for child in node.children.borrow().iter() {
+        let Some(tag) = tag_of(child) else { continue };
+        if is_hidden(child) {
+            continue;
+        }
+        match tag.as_str() {
+            "thead" => collect_rows(child, true, rows),
+            "tbody" | "tfoot" => collect_rows(child, false, rows),
+            "tr" => {
+                let mut cells = Vec::new();
+                let mut all_th = true;
+                let mut has_cell = false;
+                for cell in child.children.borrow().iter() {
+                    let Some(cell_tag) = tag_of(cell) else { continue };
+                    if cell_tag == "td" || cell_tag == "th" {
+                        has_cell = true;
+                        if cell_tag != "th" {
+                            all_th = false;
+                        }
+                        cells.push(cell_text(cell));
+                    }
+                }
+                if has_cell {
+                    rows.push(HtmlRow { cells, from_thead: in_thead, all_th });
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn cell_text(cell: &Handle) -> String {
+    fn flat(node: &Handle, out: &mut String) {
+        for child in node.children.borrow().iter() {
+            if let Some(raw) = text_of(child) {
+                out.push_str(&raw);
+                continue;
+            }
+            let Some(tag) = tag_of(child) else { continue };
+            if is_hidden(child) || matches!(tag.as_str(), "script" | "style" | "noscript" | "template" | "svg") {
+                continue;
+            }
+            if tag == "br" || is_block_tag(&tag) {
+                out.push(' ');
+            }
+            flat(child, out);
+            if is_block_tag(&tag) {
+                out.push(' ');
+            }
+        }
+    }
+    let mut raw = String::new();
+    flat(cell, &mut raw);
+    collapse_ws(&raw).trim().to_owned()
+}
+
+fn table_is_layout(table: &Handle) -> bool {
+    for child in table.children.borrow().iter() {
+        let Some(tag) = tag_of(child) else { continue };
+        if tag == "tr" {
+            if row_is_complex(child) {
+                return true;
+            }
+        } else if matches!(tag.as_str(), "thead" | "tbody" | "tfoot") {
+            for row in child.children.borrow().iter() {
+                if tag_of(row).is_some_and(|name| name == "tr") && row_is_complex(row) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn row_is_complex(row: &Handle) -> bool {
+    for cell in row.children.borrow().iter() {
+        let Some(tag) = tag_of(cell) else { continue };
+        if (tag == "td" || tag == "th") && cell_has_complex_content(cell) {
+            return true;
+        }
+    }
+    false
+}
+
+fn cell_has_complex_content(node: &Handle) -> bool {
+    for child in node.children.borrow().iter() {
+        let Some(tag) = tag_of(child) else { continue };
+        if is_hidden(child) {
+            continue;
+        }
+        if matches!(
+            tag.as_str(),
+            "table" | "div" | "ul" | "ol" | "pre" | "blockquote" | "section" | "article"
+                | "header" | "footer" | "figure" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "hr" | "dl" | "form"
+        ) {
+            return true;
+        }
+        if cell_has_complex_content(child) {
+            return true;
+        }
+    }
+    false
+}
+
+// -------------------------------------------------------------- image helpers
+
+fn image_source(el: &Handle) -> Option<String> {
+    if let Some(src) = attr(el, "src") {
+        let trimmed = src.trim();
+        if trimmed.starts_with("data:") {
+            return Some(trimmed.to_owned());
+        }
+    }
+    if let Some(srcset) = attr(el, "srcset") {
+        for candidate in srcset.split(',') {
+            let url = candidate.trim().split_whitespace().next().unwrap_or("");
+            if url.starts_with("data:") {
+                return Some(url.to_owned());
+            }
+        }
+    }
+    None
+}
+
+fn decode_data_uri(uri: &str) -> Option<(String, Vec<u8>)> {
+    let rest = uri.strip_prefix("data:")?;
+    let (meta, payload) = rest.split_once(',')?;
+    let meta_lower = meta.to_ascii_lowercase();
+    if !meta_lower.contains(";base64") {
+        return None;
+    }
+    let raw_mime = meta_lower.split(';').next().unwrap_or("").trim().to_owned();
+    let mime = match raw_mime.as_str() {
+        "" if !raw_mime.contains('/') => "image/png".to_owned(),
+        "image/jpg" => "image/jpeg".to_owned(),
+        other if other.starts_with("image/") => other.to_owned(),
+        _ => return None,
+    };
+    let cleaned: String = payload.chars().filter(|c| !c.is_whitespace()).collect();
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(cleaned.as_bytes())
+        .or_else(|_| base64::engine::general_purpose::STANDARD_NO_PAD.decode(cleaned.trim_end_matches('=').as_bytes()))
+        .ok()?;
+    if bytes.is_empty() {
+        return None;
+    }
+    Some((mime, bytes))
+}
+
+fn extension_for_mime(mime: &str) -> &'static str {
+    match mime {
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/gif" => "gif",
+        "image/webp" => "webp",
+        "image/svg+xml" => "svg",
+        "image/bmp" => "bmp",
+        "image/avif" => "avif",
+        "image/x-icon" | "image/vnd.microsoft.icon" => "ico",
+        "image/tiff" => "tif",
+        _ => "img",
+    }
+}
+
+// ------------------------------------------------------------ legacy helpers
 
 pub(crate) fn decode_entities(raw: &str) -> String {
     let mut result = String::new();
@@ -94,7 +990,7 @@ pub(crate) fn decode_entities(raw: &str) -> String {
                 "euro"=>Some('€'),"pound"=>Some('£'),"yen"=>Some('¥'),"cent"=>Some('¢'),
                 "times"=>Some('×'),"divide"=>Some('÷'),"minus"=>Some('−'),"plusmn"=>Some('±'),
                 "laquo"=>Some('«'),"raquo"=>Some('»'),"middot"=>Some('·'),
-                _=>None,
+                _=>None
             }
         };
         if let Some(character) = decoded {
