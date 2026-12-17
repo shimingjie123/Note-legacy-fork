@@ -90,3 +90,35 @@ button:disabled { cursor: default; opacity: .45; }
 .ax-search-field input { width: 100%; min-width: 0; border: 0; outline: none; color: var(--ax-text, #1d1d1f); background: transparent; font-size: 12.5px; }
 .ax-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .ax-spin { animation-duration: 2s; } .ax-button,.ax-icon-button,.ax-menu-trigger { transition: none; } }
+
+/* Resizable side docks (left/right docked panels inside editors) */
+.ax-resizable-dock { flex: 0 0 auto; min-width: 0; min-height: 0; }
+.ax-dock-resizer {
+  flex: 0 0 8px; width: 8px; margin-inline: -4px; position: relative; z-index: 14;
+  background: transparent; cursor: col-resize; touch-action: none; outline: none;
+}
+.ax-dock-resizer::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%);
+  background: transparent; transition: background-color .12s ease, width .12s ease;
+}
+.ax-dock-resizer:is(:hover, :focus-visible, [data-dragging])::after {
+  width: 3px; border-radius: 2px;
+  background: color-mix(in srgb, var(--pad-accent, var(--accent, #e5a900)) 60%, transparent);
+}
+.ax-dock-resizer:focus-visible { outline: none; }
+.ax-dock-resizer:active::after { width: 3px; background: var(--pad-accent, var(--accent, #e5a900)); }
+html.ax-dock-resizing, html.ax-dock-resizing * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+html.ax-dock-resizing iframe { pointer-events: none !important; }
+
+/* Manual collapse / expand controls shared by the top toolbars */
+.ax-toolbar-collapse {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex: none;
+  height: 26px; min-width: 26px; padding: 0 6px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--ax-text-secondary, var(--pad-secondary, #717174));
+  font-size: 11.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
+}
+.ax-toolbar-collapse:hover { background: var(--ax-hover, var(--pad-hover, rgba(0,0,0,.05))); color: var(--ax-text, var(--pad-ink, #1d1d1f)); }
+.ax-toolbar-collapse:focus-visible { outline: 2px solid var(--ax-workspace-accent, var(--pad-accent, #e5a900)); outline-offset: 1px; }
+.ax-toolbar-collapse[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.ax-toolbar-collapse > svg { transition: transform .16s ease; }

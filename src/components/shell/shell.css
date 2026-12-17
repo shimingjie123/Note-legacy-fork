@@ -6,6 +6,23 @@
 }
 .ax-toolbar-navigation, .ax-toolbar-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; min-width: 0; }
 .ax-toolbar-actions { margin-left: auto; }
+/* Manual collapse: shrink the top bar to a slim, always-visible expand handle. */
+.ax-toolbar.is-collapsed,
+[data-platform="macos"] .ax-toolbar.is-collapsed {
+  height: 18px; flex-basis: 18px; padding: 0; justify-content: center; gap: 0;
+  background: var(--ax-sidebar-bg, var(--sidebar-bg, #f9f8f5));
+}
+.ax-toolbar-expand {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 16px; padding: 0 14px; border: 0; border-radius: 0 0 8px 8px;
+  background: transparent; color: var(--ax-text-secondary, #777);
+  font-size: 10.5px; font-weight: 500; line-height: 1; cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
+}
+.ax-toolbar-expand:hover { background: var(--ax-hover, rgba(0,0,0,.05)); color: var(--ax-text, #1d1d1f); }
+.ax-toolbar-expand:focus-visible { outline: 2px solid var(--ax-workspace-accent, #007aff); outline-offset: 1px; }
+.ax-toolbar-collapse-end { height: 26px; padding: 0 6px; color: var(--ax-text-secondary, #777); }
+@media (max-width: 760px) { .ax-toolbar-collapse-end span { display: none; } }
 .ax-toolbar-window-title { display: none; }
 [data-platform="macos"] .ax-toolbar-actions {
   min-height: 36px; border-radius: 18px;

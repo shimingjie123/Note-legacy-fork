@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, MutableRefObject, PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AlertCircle, Check, Code2, Columns2, Copy, Download, Eye, FileCode2, Image as ImageIcon,
+  AlertCircle, Check, ChevronDown, Code2, Columns2, Copy, Download, Eye, FileCode2, Image as ImageIcon,
   LayoutTemplate, Maximize, Minimize2, Minus, Palette, PanelLeft, Plus, RefreshCw, RotateCcw, WrapText, X,
 } from 'lucide-react';
 import { registerWorkspaceFlush } from '../../store/transitions';
 import { writeClipboardText } from '../common/clipboard';
+import { ResizableDock } from '../common/ResizableDock';
+import { usePersistedFlag } from '../common/usePersistedFlag';
 import {
   downloadTextFile, exportSvgMarkupToPng, handleCodeTextareaKeyDown, useWheelZoom,
 } from '../common/studioUtils';
@@ -85,6 +87,7 @@ export function PadCodeDiagramWorkspace({
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [wordWrap, setWordWrap] = useState(true);
   const [ribbonTab, setRibbonTab] = useState<RibbonTab>('home');
+  const [ribbonCollapsed, setRibbonCollapsed] = usePersistedFlag('note.ui.codeRibbonCollapsed', false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const storedThemeRef = useRef<DiagramTheme | null>(readStoredTheme());
@@ -676,14 +679,25 @@ export function PadCodeDiagramWorkspace({
             role="tab"
             aria-selected={ribbonTab === id}
             className={'pad-code-ribbon-tab' + (ribbonTab === id ? ' is-active' : '')}
-            onClick={() => setRibbonTab(id)}
+            onClick={() => { setRibbonTab(id); if (ribbonCollapsed) setRibbonCollapsed(false); }}
           >
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          className="ax-toolbar-collapse pad-code-ribbon-collapse"
+          aria-expanded={!ribbonCollapsed}
+          title={ribbonCollapsed ? t('展开功能区工具栏', 'Expand Ribbon') : t('收起功能区工具栏', 'Collapse Ribbon')}
+          aria-label={ribbonCollapsed ? t('展开功能区工具栏', 'Expand Ribbon') : t('收起功能区工具栏', 'Collapse Ribbon')}
+          onClick={() => setRibbonCollapsed(!ribbonCollapsed)}
+        >
+          <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
+          <span>{ribbonCollapsed ? t('展开', 'Expand') : t('收起', 'Collapse')}</span>
+        </button>
       </div>
 
-      <div className="pad-code-ribbon-body" role="tabpanel">
+      {!ribbonCollapsed && <div className="pad-code-ribbon-body" role="tabpanel">
         {ribbonTab === 'home' && (
           <>
             <div className="pad-code-rb-group">
@@ -780,7 +794,7 @@ export function PadCodeDiagramWorkspace({
             </div>
           </>
         )}
-      </div>
+      </div>}
 
       {saveError && (
         <div className="pad-code-error-bar" role="alert">
@@ -824,7 +838,8 @@ export function PadCodeDiagramWorkspace({
       {/* ── Body ──────────────────────────────────────────────────── */}
       <div className="pad-code-body">
         {libraryOpen && (
-          <aside className="pad-code-library" aria-label={t('图表模板库', 'Diagram Template Library')}>
+          <ResizableDock className="pad-code-library" storageKey="pad.codeLibraryWidth" defaultWidth={236} minWidth={190} maxWidth={380}
+            label={t('调整模板库宽度', 'Resize template library')} hint={t('拖动调整模板库宽度，双击恢复默认', 'Drag to resize the template library, double-click to reset')}>
             <div className="pad-code-library-head">
               <strong><LayoutTemplate size={14} />{t('图表模板库', 'Template Library')}</strong>
               <button type="button" className="pad-code-icon-btn is-ghost" onClick={() => setLibraryOpen(false)} aria-label={t('收起模板库', 'Collapse library')}>
@@ -862,7 +877,7 @@ export function PadCodeDiagramWorkspace({
                 </section>
               ))}
             </div>
-          </aside>
+          </ResizableDock>
         )}
 
         {viewMode !== 'preview' && (

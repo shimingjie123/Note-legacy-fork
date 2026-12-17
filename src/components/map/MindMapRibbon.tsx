@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { MapFitSymbol } from './MapSymbols';
 import { MapPopover } from './MapPopover';
+import { usePersistedFlag } from '../common/usePersistedFlag';
 import { getTopicBinding, getTopicImage, getTopicImagePlacement, resolveMindOptions } from './mindmapTypes';
 import type { MindSheet, MindTopic, MindTopicImagePlacement, MindTopicStyle } from './mindmapTypes';
 import { NODE_COLORS } from './types';
@@ -153,6 +154,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
     onZoomIn, onZoomOut, onResetZoom, onFit,
   } = props;
   const [tab, setTab] = useState<TabKey>('home');
+  const [ribbonCollapsed, setRibbonCollapsed] = usePersistedFlag('note.ui.mindRibbonCollapsed', false);
   const [menu, setMenu] = useState<LocalMenu | null>(null);
   const [query, setQuery] = useState('');
   const options = resolveMindOptions(sheet.options);
@@ -357,12 +359,20 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
         {tabs.map(item => (
           <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} aria-controls="mind-ribbon-panel"
             className={'mind-ribbon-tab' + (tab === item.key ? ' is-active' : '')}
-            onClick={() => { setMenu(null); setTab(item.key); }}>{t(item.zh, item.en)}</button>
+            onClick={() => { setMenu(null); setTab(item.key); if (ribbonCollapsed) setRibbonCollapsed(false); }}>{t(item.zh, item.en)}</button>
         ))}
       </div>
-      <div className="mind-header-side">{stats}</div>
+      <div className="mind-header-side">{stats}
+        <button type="button" className="ax-toolbar-collapse mind-ribbon-collapse" aria-expanded={!ribbonCollapsed}
+          title={ribbonCollapsed ? t('展开功能区工具栏', 'Expand Ribbon') : t('收起功能区工具栏', 'Collapse Ribbon')}
+          aria-label={ribbonCollapsed ? t('展开功能区工具栏', 'Expand Ribbon') : t('收起功能区工具栏', 'Collapse Ribbon')}
+          onClick={() => { setMenu(null); setRibbonCollapsed(!ribbonCollapsed); }}>
+          <ChevronDown size={15} strokeWidth={2} aria-hidden="true" />
+          <span>{ribbonCollapsed ? t('展开', 'Expand') : t('收起', 'Collapse')}</span>
+        </button>
+      </div>
     </div>
-    <div className="mind-ribbon-row">
+    {!ribbonCollapsed && <div className="mind-ribbon-row">
       {tab === 'home' && <RibbonGroup>
         <RibbonButton icon={<Undo2 size={17} />} label={t('撤销', 'Undo')} title={t('撤销 (Ctrl+Z)', 'Undo (Ctrl+Z)')} disabled={!canUndo} onClick={onUndo} />
         <RibbonButton icon={<Redo2 size={17} />} label={t('重做', 'Redo')} title={t('重做 (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')} disabled={!canRedo} onClick={onRedo} />
@@ -515,7 +525,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
         <MoreHorizontal size={18} />
         <span className="mind-rb-label">{t('更多', 'More')}</span>
       </button>
-    </div>
+    </div>}
     {renderPopover()}
   </header>;
 }

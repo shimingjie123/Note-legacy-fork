@@ -132,7 +132,7 @@ export function PadStencil({ t, run, onDismiss, advancedShapesOpen = false }: St
       {!visible.length && <div className="pad-stencil-empty" role="status">
         <Search size={22} strokeWidth={1.4} aria-hidden="true" />
         <strong>{t('未找到匹配的常用图形', 'No matching quick shapes')}</strong>
-        <span>{t('可开启下方专业元件库搜索全部 2,700+ 图标', 'Enable the full stencil drawer below for 2,700+ shapes')}</span>
+        <span>{t('可开启专业完整元件库，搜索全部 2,700+ 图标', 'Enable the full stencil library to search 2,700+ shapes')}</span>
       </div>}
     </div>
     <div className="pad-stencil-divider" />

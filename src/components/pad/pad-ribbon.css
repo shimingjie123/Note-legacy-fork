@@ -22,12 +22,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
-  max-width: 280px;
-  flex: 0 1 auto;
+  min-width: 96px;
+  max-width: 300px;
+  flex: 1 1 auto;
 }
 .pad-wps-title-group h2 {
   margin: 0;
+  min-width: 0;
   max-width: 100%;
   font-size: 14.5px;
   font-weight: 600;
@@ -81,6 +82,17 @@
   gap: 4px;
   flex: none;
   min-width: 0;
+}
+.pad-wps-side .pad-wps-collapse {
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--pad-secondary);
+}
+.pad-wps-side .pad-wps-collapse:hover { background: var(--pad-hover); color: var(--pad-ink); }
+@media (max-width: 1100px) {
+  .pad-wps-collapse span { display: none; }
 }
 .pad-wps-side .pad-view-controls {
   position: static;
@@ -158,9 +170,9 @@
 .pad-rb-group + .pad-rb-group { border-left: .5px solid var(--pad-line); }
 .pad-rb-group-items { display: inline-flex; align-items: center; gap: 1px; }
 .pad-rb-group-caption {
-  font-size: 9.5px;
+  font-size: 10px;
   line-height: 1.2;
-  color: var(--pad-tertiary);
+  color: color-mix(in srgb, var(--pad-secondary) 78%, transparent);
   white-space: nowrap;
 }
 .pad-wps-ribbon .pad-rb-btn,
@@ -285,8 +297,7 @@
 
 /* WPS-style left shape dock (图形库 / 我的组件) */
 .pad-shape-dock {
-  flex: 0 0 236px;
-  width: 236px;
+  flex: 0 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;

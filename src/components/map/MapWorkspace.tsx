@@ -1,6 +1,7 @@
 import { freeNodePosition } from './geometry';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CodeXml, FilePlus2, FileText, Link, Link2Off, Pencil, Plus, Redo2, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { CodeXml, ChevronDown, FilePlus2, FileText, Link, Link2Off, Pencil, Plus, Redo2, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { usePersistedFlag } from '../common/usePersistedFlag';
 import { MapFitSymbol, MapLayoutSymbol, MindMapSymbol, TopologySymbol } from './MapSymbols';
 import { MindMapWorkspace } from './MindMapWorkspace';
 import { createDefaultMindSheet } from './mindmapTypes';
@@ -59,6 +60,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   const [codeTarget, setCodeTarget] = useState<MapDocument | null>(null);
   const [codeVisibility, setCodeVisibility] = useState(visibility);
   const [renamingMap, setRenamingMap] = useState(false);
+  const [headerCollapsed, setHeaderCollapsed] = usePersistedFlag('note.ui.mapHeaderCollapsed', false);
   const [confirmUnbind, setConfirmUnbind] = useState<{ node: MapNode; choice: BindingChoice } | null>(null);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [catalogVisibility, setCatalogVisibility] = useState(-1);
@@ -447,12 +449,16 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
         : t('正在重新核对笔记访问权限。', 'Rechecking note access.')}</span>
       <button className="map-button" type="button" onClick={() => useWorkspaceStore.getState().refresh()}>{t('重试', 'Retry')}</button>
     </div>}
-    <header hidden={masked} inert={masked} style={masked ? { display: 'none' } : undefined} className="map-header"
+    <header hidden={masked} inert={masked} style={masked ? { display: 'none' } : undefined} className={'map-header' + (headerCollapsed ? ' is-collapsed' : '')}
       onContextMenu={event => {
         if (!map || isTextInput(event.target)) return;
         event.preventDefault();
         setMenu({ kind: 'overflow', anchor: { x: event.clientX, y: event.clientY } });
       }}>
+      {headerCollapsed ? <button type="button" className="ax-toolbar-expand map-header-expand" onClick={() => setHeaderCollapsed(false)}
+        title={t('展开顶部工具栏', 'Expand Toolbar')} aria-label={t('展开顶部工具栏', 'Expand Toolbar')} aria-expanded={false}>
+        <ChevronDown size={13} strokeWidth={2.2} aria-hidden="true" /><span>{t('展开工具栏', 'Show Toolbar')}</span>
+      </button> : <>
       <TopologySymbol size={19} strokeWidth={1.9} className="map-accent" />
       {renamingMap && map ? <MapInlineField value={map.title} label={t('图谱名称', 'Map title')} onCancel={() => setRenamingMap(false)}
         onCommit={title => { setRenamingMap(false); if (title && title !== map.title) run(state.mutate(current => ({ ...current, title })).then(() => useWorkspaceStore.getState().refresh())); }} />
@@ -466,6 +472,12 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
         <button className="map-icon-button" onClick={() => run(autoLayout())} title={t('自动整理布局', 'Auto Layout')} aria-label={t('自动整理布局', 'Auto Layout')}><MapLayoutSymbol size={19} strokeWidth={1.65} /></button>
         <button className="map-icon-button" onClick={() => canvas.current?.fit()} title={t('适应画布', 'Fit to View')} aria-label={t('适应画布', 'Fit to View')}><MapFitSymbol size={18} strokeWidth={1.65} /></button>
         <button className="map-button" onClick={() => run(openCode())} title={t('导出拓扑代码或根据代码渲染图谱', 'Export topology code or render map from code')}><CodeXml size={17} strokeWidth={2} /><span>{t('代码', 'Code')}</span></button>
+      </>}
+      <button type="button" className="ax-toolbar-collapse map-header-collapse" aria-expanded={true}
+        title={t('收起顶部工具栏，释放更多空间', 'Collapse toolbar to free up space')}
+        aria-label={t('收起顶部工具栏', 'Collapse Toolbar')} onClick={() => setHeaderCollapsed(true)}>
+        <ChevronDown size={15} strokeWidth={2} aria-hidden="true" /><span>{t('收起', 'Collapse')}</span>
+      </button>
       </>}
     </header>
     {!masked && (message || state.error || state.recovery) && <div className="map-error" role="alert" data-conflict-entity={state.conflict?.entity}><span>{state.conflict ? t('图谱已有较新版本；本地草稿已保留。 ', 'A newer map version exists; your local draft is retained. ') : ''}{message || state.error || t('本地草稿已保留，可另存为新图谱。', 'Your local draft is retained and can be saved as a new map.')}</span>

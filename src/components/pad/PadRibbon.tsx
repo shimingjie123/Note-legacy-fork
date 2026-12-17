@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { registerWorkspaceFlush } from '../../store';
 import {
-  AlignCenter, AlignLeft, AlignRight, Baseline, Bold, BringToFront, Code2, Copy, CornerDownRight,
+  AlignCenter, AlignLeft, AlignRight, Baseline, Bold, BringToFront, ChevronDown, Code2, Copy, CornerDownRight,
   Download, FilePlus2, FileText, Flame, Grid2X2, Hand, ImagePlus, Italic, Layers, Link2, Minus, MousePointer2, PaintBucket, PanelLeft,
   PanelRight, Pencil, Play, Plus, Redo2, Scissors, SendToBack, Spline, SquarePlus, Trash2, Underline, Undo2,
   Upload, WandSparkles, Clipboard, MoveUpRight,
 } from 'lucide-react';
 import { EllipsisSymbol } from '../sidebar/ui';
+import { usePersistedFlag } from '../common/usePersistedFlag';
 import { PadMenu, PadMenuDivider, PadMenuItem } from './PadMenu';
 import { PAD_STENCIL_GROUPS, StencilGlyph } from './PadStencil';
 import { recordRecentPadShape } from './padRecentShapes';
@@ -187,6 +188,7 @@ export function PadRibbon(props: PadRibbonProps) {
   const selection = state.selection;
   const hasSelection = selection.selectionCount > 0 && !disabled;
   const [tab, setTab] = useState<RibbonTab>('home');
+  const [ribbonCollapsed, setRibbonCollapsed] = usePersistedFlag('note.ui.padRibbonCollapsed', false);
   const [renaming, setRenaming] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -304,9 +306,18 @@ export function PadRibbon(props: PadRibbonProps) {
       </div>
       <div className="pad-wps-tabs" role="tablist" aria-label={t('节点流图功能区', 'Node Flow Ribbon')}>
         {tabs.map(item => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key}
-          className={'pad-wps-tab' + (tab === item.key ? ' is-active' : '')} onClick={() => setTab(item.key)}>{t(item.zh, item.en)}</button>)}
+          className={'pad-wps-tab' + (tab === item.key ? ' is-active' : '')}
+          onClick={() => { setTab(item.key); if (ribbonCollapsed) setRibbonCollapsed(false); }}
+          onDoubleClick={() => setRibbonCollapsed(!ribbonCollapsed)}>{t(item.zh, item.en)}</button>)}
       </div>
       <div className="pad-wps-side">
+        <button type="button" className="ax-toolbar-collapse pad-wps-collapse" aria-expanded={!ribbonCollapsed}
+          title={ribbonCollapsed ? t('展开功能区工具栏', 'Expand Ribbon') : t('收起功能区工具栏', 'Collapse Ribbon')}
+          aria-label={ribbonCollapsed ? t('展开功能区工具栏', 'Expand Ribbon') : t('收起功能区工具栏', 'Collapse Ribbon')}
+          onClick={() => setRibbonCollapsed(!ribbonCollapsed)}>
+          <ChevronDown size={15} strokeWidth={2} aria-hidden="true" />
+          <span>{ribbonCollapsed ? t('展开', 'Expand') : t('收起', 'Collapse')}</span>
+        </button>
         <PadViewControls zoom={state.zoom} pages={state.pages} pageId={state.pageId} disabled={disabled} t={t} run={run}
           onRenamePage={onRenamePage} onDeletePage={onDeletePage} />
         <button type="button" className={`pad-wps-side-btn ${noteVisible ? 'is-active' : ''}`} disabled={!diagram || unavailable}
@@ -340,7 +351,7 @@ export function PadRibbon(props: PadRibbonProps) {
       </div>
     </div>
 
-    <div className="pad-wps-ribbon" role="tabpanel" aria-label={t(`${tabs.find(item => item.key === tab)?.zh ?? '开始'}选项卡`, 'Ribbon tools')}>
+    {!ribbonCollapsed && <div className="pad-wps-ribbon" role="tabpanel" aria-label={t(`${tabs.find(item => item.key === tab)?.zh ?? '开始'}选项卡`, 'Ribbon tools')}>
       {tab === 'home' && <>
         <RibbonGroup caption={t('工具', 'Tools')}>
           <RibbonButton icon={<MousePointer2 size={17} />} label={t('选择', 'Select')} title={t('选择与移动工具 (V)', 'Select & Move Tool (V)')} active={state.tool === 'select'} disabled={disabled} onClick={() => run('setToolMode', ['select'])} />
@@ -485,7 +496,7 @@ export function PadRibbon(props: PadRibbonProps) {
         <RibbonButton icon={<span className="pad-rb-zoom">{state.zoom}%</span>} label={t('重置缩放', 'Reset Zoom')} title={t('重置缩放为 100%', 'Reset Zoom to 100%')} disabled={disabled} onClick={() => run('setZoomScale', [1])} />
         <RibbonButton icon={<Plus size={17} />} label={t('放大', 'Zoom In')} title={t('放大画布', 'Zoom In')} disabled={disabled} onClick={() => command('zoomIn')} />
       </div>
-    </div>
+    </div>}
     <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="pad-file-input"
       aria-label={t('选择要插入的图片', 'Choose an image to insert')} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void insertChosenImage(file); }} />
   </header>;

@@ -30,7 +30,7 @@
   margin: 0; padding: 0 2px; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--pad-secondary);
 }
 .pad-stencil-grid {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 8px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 7px 8px;
 }
 .pad-stencil .pad-stencil-tile {
   display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px;
@@ -57,25 +57,37 @@
 }
 .pad-stencil-empty strong { color: var(--pad-secondary); font-size: 12px; font-weight: 500; }
 .pad-stencil-divider { flex: 0 0 1px; background: var(--pad-line); opacity: .5; }
-.pad-stencil .pad-stencil-drawer {
-  display: flex; align-items: center; flex: none; gap: 10px; padding: 0 4px; text-align: start;
-  color: var(--pad-secondary); border-radius: 5px;
+/* Self-contained switch row: works both inside .pad-stencil and the dock's 我的组件 tab. */
+.pad-stencil-drawer {
+  display: flex; align-items: center; flex: none; gap: 10px;
+  box-sizing: border-box; width: 100%; padding: 9px 10px; line-height: 1.25; text-align: start;
+  color: var(--pad-secondary); border-radius: 10px;
+  background: color-mix(in srgb, var(--stencil-fill, var(--note-control, color-mix(in srgb, var(--pad-ink) 5%, transparent))) 45%, transparent);
+  box-shadow: inset 0 0 0 .75px var(--pad-line);
+  transition: background-color .13s ease, box-shadow .13s ease;
 }
-.pad-stencil-drawer > span { display: flex; flex-direction: column; gap: 1.5px; flex: 1; min-width: 0; }
+.pad-stencil-drawer:is(:hover, :focus-visible) {
+  background: var(--pad-hover);
+  box-shadow: inset 0 0 0 .75px color-mix(in srgb, var(--pad-accent) 42%, transparent);
+}
+.pad-stencil-drawer:focus-visible { outline-offset: 1px; }
+.pad-stencil-drawer > svg { flex: none; color: var(--pad-secondary); }
+.pad-stencil-drawer > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .pad-stencil-drawer strong { font-size: 12px; font-weight: 600; color: var(--pad-ink); }
-.pad-stencil-drawer small { font-size: 10.5px; }
+.pad-stencil-drawer small { font-size: 10.5px; line-height: 1.35; color: var(--pad-tertiary); }
 .pad-stencil-drawer > i {
-  display: flex; align-items: center; flex: 0 0 28px; height: 17px; padding: 1.5px;
-  border-radius: 20px; background: color-mix(in srgb, var(--pad-ink) 20%, transparent);
+  display: flex; align-items: center; flex: 0 0 32px; box-sizing: border-box; width: 32px; height: 18px; padding: 2px;
+  border-radius: 999px; background: color-mix(in srgb, var(--pad-ink) 22%, transparent);
   box-shadow: inset 0 0 0 .65px var(--pad-line);
+  transition: background-color .14s ease;
 }
 .pad-stencil-drawer > i::after {
-  content: ""; width: 14px; height: 14px; border-radius: 50%; background: white;
+  content: ""; width: 14px; height: 14px; border-radius: 50%; background: #fff;
   box-shadow: 0 1px 2px #0003, 0 0 0 .5px #0001; transition: transform .14s ease;
 }
 .pad-stencil-drawer[aria-checked="true"] > i { background: var(--pad-accent); }
-.pad-stencil-drawer[aria-checked="true"] > i::after { transform: translateX(11px); }
+.pad-stencil-drawer[aria-checked="true"] > i::after { transform: translateX(14px); }
 .pad-stencil-drawer[aria-checked="true"] > svg { color: var(--pad-accent-ink); }
 @media (prefers-reduced-motion: reduce) {
-  .pad-stencil .pad-stencil-tile, .pad-stencil-drawer > i::after { transition: none; }
+  .pad-stencil .pad-stencil-tile, .pad-stencil-drawer, .pad-stencil-drawer > i, .pad-stencil-drawer > i::after { transition: none; }
 }

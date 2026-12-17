@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Layers, PanelLeftClose, PanelLeftOpen, Search, Shapes } from 'lucide-react';
+import { Layers, PanelLeftClose, PanelLeftOpen, Shapes } from 'lucide-react';
 import { PadStencil, PAD_STENCIL_GROUPS, StencilGlyph } from './PadStencil';
 import type { PadShapeKind, StencilItem } from './PadStencil';
 import { PAD_RECENT_SHAPES_EVENT, readRecentPadShapes, recordRecentPadShape } from './padRecentShapes';
+import { ResizableDock } from '../common/ResizableDock';
 import type { DrawioMethod, Translate } from './types';
 import './pad-ribbon.css';
 
@@ -38,7 +39,8 @@ export function PadShapeDock({ t, run, advancedShapesOpen, onClose, disabled = f
   };
   const recentItems = recent.map(kind => SHAPE_INDEX.get(kind)).filter((item): item is StencilItem => !!item);
   const drawerLabel = t('专业完整元件库', 'Full Stencil Library');
-  return <aside className="pad-shape-dock" aria-label={t('图形库与我的组件', 'Shape Library & My Components')}>
+  return <ResizableDock className="pad-shape-dock" storageKey="pad.shapeDockWidth" defaultWidth={236} minWidth={200} maxWidth={420}
+    label={t('调整图形库宽度', 'Resize shape library')} hint={t('拖动调整图形库宽度，双击恢复默认', 'Drag to resize the shape library, double-click to reset')}>
     <header className="pad-shape-dock-head">
       <div className="pad-shape-dock-tabs" role="tablist" aria-label={t('图形面板', 'Shape Panel')}>
         <button type="button" role="tab" aria-selected={tab === 'library'} className={tab === 'library' ? 'is-active' : ''} onClick={() => setTab('library')}>
@@ -69,7 +71,7 @@ export function PadShapeDock({ t, run, advancedShapesOpen, onClose, disabled = f
             </div>
           </> : (
             <div className="pad-shape-mine-empty" role="status">
-              <Search size={22} strokeWidth={1.4} aria-hidden="true" />
+              <Layers size={22} strokeWidth={1.4} aria-hidden="true" />
               <strong>{t('还没有常用组件', 'No components yet')}</strong>
               <span>{t('从「图形库」插入图形后，会在这里自动出现，方便下次一键复用。', 'Shapes you insert from the library appear here for quick reuse.')}</span>
             </div>
@@ -83,5 +85,5 @@ export function PadShapeDock({ t, run, advancedShapesOpen, onClose, disabled = f
         </div>
       )}
     </div>
-  </aside>;
+  </ResizableDock>;
 }

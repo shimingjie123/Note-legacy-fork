@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { ChevronLeft, CircleEllipsis, CircleX, ListChecks, Plus, Search, SquarePen, Table2, Paperclip, Link, PenTool, Mic, Sigma, Minus, List, Columns3, Workflow, Grid2X2, Undo2, Lock, LockOpen } from 'lucide-react';
+import { ChevronDown, ChevronLeft, CircleEllipsis, CircleX, ListChecks, Plus, Search, SquarePen, Table2, Paperclip, Link, PenTool, Mic, Sigma, Minus, List, Columns3, Workflow, Grid2X2, Undo2, Lock, LockOpen } from 'lucide-react';
+import { usePersistedFlag } from '../common/usePersistedFlag';
 import { SidebarLeftSymbol } from '../sidebar/ui';
 import { IconButton } from '../common/IconButton';
 import { Dropdown } from '../common/Dropdown';
@@ -31,6 +32,7 @@ export function Toolbar({
   const t = useLanguage(), modifier = modifierLabel(), mac = isMac();
   const toolbar = useRef<HTMLElement>(null), navigation = useRef<HTMLDivElement>(null), actions = useRef<HTMLDivElement>(null);
   const scale = Math.min(1.12, Math.max(.95, Number.isFinite(zoomScale) ? zoomScale : 1));
+  const [collapsed, setCollapsed] = usePersistedFlag('note.ui.mainToolbarCollapsed', false);
   const [searchLayout, setSearchLayout] = useState({ size: 'full' as SearchSize, minWidth: 218, maxWidth: 268 });
   useLayoutEffect(() => {
     const root = toolbar.current, left = navigation.current, right = actions.current;
@@ -55,7 +57,7 @@ export function Toolbar({
     const observer = new ResizeObserver(measure);
     observer.observe(root); observer.observe(left); observer.observe(right);
     return () => observer.disconnect();
-  }, [canGoBack, showEditorTools, showInspectorToggle, showNewNote, scale]);
+  }, [canGoBack, showEditorTools, showInspectorToggle, showNewNote, scale, collapsed]);
   const insert: MenuItem[] = [
     { id: 'media', section: t('内容与媒体', 'Content & Media') },
     { id: 'table', label: t('表格', 'Table'), icon: <Table2 size={12.5} />, shortcut: shortcutLabel('T', { alt: true }), onSelect: () => onEditorCommand('table') },
@@ -80,6 +82,16 @@ export function Toolbar({
   const searchHint = t('搜索笔记、画板与图谱', 'Search notes, Pad & Map')
     + ' (' + shortcutLabel('K') + ' / ' + shortcutLabel('O') + ' / ' + shortcutLabel('F', { shift: true }) + ')';
   const clearSearchLabel = t('清除当前搜索与筛选', 'Clear search and filters');
+  // Collapsed: keep a thin, always-visible handle so the toolbar can be restored manually.
+  if (collapsed) {
+    return <header className="ax-toolbar is-collapsed" data-tauri-drag-region>
+      <button type="button" className="ax-toolbar-expand" onClick={() => setCollapsed(false)}
+        title={t('展开顶部工具栏', 'Expand Toolbar')} aria-label={t('展开顶部工具栏', 'Expand Toolbar')} aria-expanded={false}>
+        <ChevronDown size={13} strokeWidth={2.2} aria-hidden="true" />
+        <span>{t('展开工具栏', 'Show Toolbar')}</span>
+      </button>
+    </header>;
+  }
   // The search backdrop starts below this toolbar. Dismiss it before other toolbar actions run.
   return <header ref={toolbar} className="ax-toolbar" data-tauri-drag-region onPointerDownCapture={event => {
     if (searchOpen && event.target instanceof Element && !event.target.closest('.ax-toolbar-search-trigger')) onSearch();
@@ -120,6 +132,12 @@ export function Toolbar({
         active={inspectorVisible} onClick={onInspector}><SidebarLeftSymbol size={17} strokeWidth={inspectorVisible ? 1.85 : 1.5} /></IconButton>}
       <Dropdown className="ax-toolbar-more" label={t('更多操作', 'More Actions')} trigger={<CircleEllipsis size={17.5} strokeWidth={1.5} />}
         help={t('更多操作（模板、画廊、专注模式、锁定、导出、删除）', 'More Actions (Templates, Gallery, Focus, Lock, Export, Delete)')} items={moreItems} minWidth={288} maxWidth={340} maxHeight={780} resignFirstResponderOnOpen />
+      <button type="button" className="ax-toolbar-collapse ax-toolbar-collapse-end" aria-expanded={true}
+        title={t('收起顶部工具栏，释放更多空间', 'Collapse toolbar to free up space')}
+        aria-label={t('收起顶部工具栏', 'Collapse Toolbar')} onClick={() => setCollapsed(true)}>
+        <ChevronDown size={15} strokeWidth={2} aria-hidden="true" />
+        <span>{t('收起', 'Collapse')}</span>
+      </button>
     </div>
   </header>;
 }

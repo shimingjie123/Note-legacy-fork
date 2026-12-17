@@ -36,6 +36,11 @@
 .map-header > strong { font-size: 15px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: min(32px, 12%); line-height: 19px; }
 .map-header > .map-inline-field { width: 220px; max-width: 30%; font-size: 15px; }
 .map-header-count { font-size: 12.5px; color: var(--map-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-header.is-collapsed { height: 18px; min-height: 18px; padding: 0; justify-content: center; gap: 0; }
+.map-header-expand { color: var(--map-text-secondary); font-size: 10.5px; height: 16px; }
+.map-header-expand:hover { background: var(--map-hover); color: var(--map-text); }
+.map-header-collapse { color: var(--map-text-secondary); font-size: 12px; }
+.map-header-collapse:hover { background: var(--map-hover); color: var(--map-text); }
 .map-header-spacer { flex: 1; min-width: 8px; }
 .map-accent { color: var(--map-accent-ink); flex-shrink: 0; }
 .note-map-theme .map-icon-button { display: inline-flex; width: 32px; height: 32px; flex: 0 0 32px; align-items: center; justify-content: center; border-radius: 8px; border: .75px solid transparent; color: var(--map-text-secondary); transition: background-color var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out, transform var(--duration-press) var(--ease-press); }
@@ -198,5 +203,6 @@
 .map-confirm p { line-height: 1.55; color: var(--map-text-secondary); }
 @container (max-width: 570px) { .map-header-count { display: none; } .map-header > strong { max-width: 30%; } .map-actions { gap: 5px; padding: 6px 8px; border-radius: 15px; } }
 @container (max-width: 380px) { .map-header .map-pill span { display: none; } .map-header { gap: 4px; padding-inline: 6px; } }
+@container (max-width: 520px) { .map-header-collapse span { display: none; } .map-header.is-collapsed { padding: 0; gap: 0; } }
 @media (max-width: 700px) { .map-code-dialog > header { flex-wrap: wrap; } .map-code-heading { flex-basis: calc(100% - 30px); } .map-code-syntax { display: none; } .map-code-dialog footer { flex-wrap: wrap; gap: 6px; } }
 @media (prefers-reduced-motion: no-preference) { .map-node-connector { transition: opacity .12s ease-out; } }
