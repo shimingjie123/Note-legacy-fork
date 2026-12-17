@@ -67,8 +67,9 @@ export function exportSvgMarkupToPng(svgMarkup: string, baseName: string, backgr
   const cleanName = safeFilename(baseName, 'diagram');
   const fallbackSize = parseSvgIntrinsicSize(svgMarkup);
   return new Promise((resolve, reject) => {
-    const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    // A data: URL keeps the image same-origin in WebView2 so the canvas is never tainted
+    // (a blob: URL with `<foreignObject>` labels taints it and used to silently fall back to SVG).
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
     const img = new Image();
     img.onload = () => {
       const baseW = img.naturalWidth || img.width || fallbackSize?.width || 800;
@@ -80,7 +81,6 @@ export function exportSvgMarkupToPng(svgMarkup: string, baseName: string, backgr
       canvas.height = Math.max(1, Math.round(baseH * scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        URL.revokeObjectURL(url);
         reject(new Error('Could not acquire 2D canvas context for PNG export.'));
         return;
       }
@@ -100,8 +100,6 @@ export function exportSvgMarkupToPng(svgMarkup: string, baseName: string, backgr
         }
       } catch {
         bytes = null;
-      } finally {
-        URL.revokeObjectURL(url);
       }
       if (bytes && bytes.length > 0) {
         void saveBinaryFile(`${cleanName}.png`, bytes, 'image/png')
@@ -114,7 +112,6 @@ export function exportSvgMarkupToPng(svgMarkup: string, baseName: string, backgr
       }
     };
     img.onerror = () => {
-      URL.revokeObjectURL(url);
       void downloadTextFile(`${cleanName}.svg`, svgMarkup, 'image/svg+xml;charset=utf-8')
         .then(saved => resolve(saved ? 'svg' : 'cancelled'))
         .catch(reject);

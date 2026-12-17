@@ -1,26 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, MutableRefObject, PointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, MutableRefObject, PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AlertCircle, Check, ChevronDown, Code2, Columns2, Copy, Download,
-  Eye, Maximize, Minus, Palette, Plus, RefreshCw, WrapText, X,
+  AlertCircle, Check, Code2, Columns2, Copy, Download, Eye, FileCode2, Image as ImageIcon,
+  LayoutTemplate, Maximize, Minimize2, Minus, Palette, PanelLeft, Plus, RefreshCw, RotateCcw, WrapText, X,
 } from 'lucide-react';
 import { registerWorkspaceFlush } from '../../store/transitions';
 import { writeClipboardText } from '../common/clipboard';
 import {
   downloadTextFile, exportSvgMarkupToPng, handleCodeTextareaKeyDown, useWheelZoom,
 } from '../common/studioUtils';
-import { CodeDiagramSymbol } from '../sidebar/ui';
 import {
   getPadDiagramSpec, PAD_CODE_DIAGRAM_SPECS, PAD_DIAGRAM_CATEGORIES, starterPadDiagramCode,
 } from './padDiagramCatalog';
 import type { PadCodeDiagramType } from './padDiagramCatalog';
+import {
+  adoptSvgScopedStyles, buildMermaidConfig, cleanupMermaidArtifacts, describeDiagramError, getDiagramThemeInfo,
+  isDiagramTheme, normalizeRenderedSvg, PAD_DIAGRAM_THEMES, releaseAdoptedSvgStyles, restoreBlockedInlineStyles,
+  themeExportBackground,
+} from './codeDiagramRender';
+import type { DiagramDiagnostic, DiagramTheme } from './codeDiagramRender';
 import { isUseCaseDsl, renderUseCaseDiagramSvg } from './useCaseRenderer';
 import type { PadDiagram, Translate } from './types';
 import './padCodeDiagram.css';
 
 type ViewMode = 'split' | 'code' | 'preview';
-type DiagramTheme = 'warm' | 'default' | 'neutral' | 'forest' | 'dark';
+type RibbonTab = 'home' | 'style' | 'export';
+
+const THEME_STORAGE_KEY = 'note.pad.diagramTheme';
 
 export interface PadCodeDiagramWorkspaceProps {
   diagram: PadDiagram;
@@ -34,7 +41,6 @@ export interface PadCodeDiagramWorkspaceProps {
 }
 
 let mermaidModulePromise: Promise<typeof import('mermaid')['default']> | null = null;
-let initializedMermaidTheme: DiagramTheme | null = null;
 let mermaidRenderChain: Promise<void> = Promise.resolve();
 
 function loadMermaid() {
@@ -57,6 +63,15 @@ function enqueueMermaidTask<T>(task: () => Promise<T>): Promise<T> {
 
 let renderSeq = 0;
 
+function readStoredTheme(): DiagramTheme | null {
+  try {
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return isDiagramTheme(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 export function PadCodeDiagramWorkspace({
   diagram, dark, t, draftActionsRef, onUpdate, onRetry, onSaveConflictCopy, onDiscardAndReload,
 }: PadCodeDiagramWorkspaceProps) {
@@ -69,14 +84,21 @@ export function PadCodeDiagramWorkspace({
   const [debouncedSource, setDebouncedSource] = useState(source);
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [wordWrap, setWordWrap] = useState(true);
-  const [theme, setTheme] = useState<DiagramTheme>(() => (dark ? 'dark' : 'warm'));
+  const [ribbonTab, setRibbonTab] = useState<RibbonTab>('home');
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const storedThemeRef = useRef<DiagramTheme | null>(readStoredTheme());
+  const userPickedThemeRef = useRef<boolean>(Boolean(storedThemeRef.current));
+  const [theme, setTheme] = useState<DiagramTheme>(() => storedThemeRef.current ?? (dark ? 'dark' : 'warm'));
+  const themeInfo = getDiagramThemeInfo(theme);
   const [rendered, setRendered] = useState<{ svg: string; key: string; source: string }>({ svg: '', key: '', source: '' });
-  const [renderError, setRenderError] = useState<string | null>(null);
+  const [rendering, setRendering] = useState(false);
+  const [renderError, setRenderError] = useState<DiagramDiagnostic | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty'>('saved');
   const [copied, setCopied] = useState(false);
-  const [typeMenuAnchor, setTypeMenuAnchor] = useState<DOMRect | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<{ kind: 'switch'; nextType: PadCodeDiagramType } | { kind: 'reset' } | null>(null);
 
   const [cam, setCam] = useState({ x: 0, y: 0, zoom: 1 });
@@ -84,7 +106,9 @@ export function PadCodeDiagramWorkspace({
   const panRef = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const svgWrapRef = useRef<HTMLDivElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
   const confirmCancelRef = useRef<HTMLButtonElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const aliveRef = useRef(true);
   const editSeqRef = useRef(0);
@@ -103,6 +127,19 @@ export function PadCodeDiagramWorkspace({
 
   const diagramPropRef = useRef(diagram);
   diagramPropRef.current = diagram;
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    setToast(message);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      if (aliveRef.current) setToast(null);
+    }, 2200);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+  }, []);
 
   const clearDirtyDraft = useCallback((resetToDiagram = false) => {
     if (saveTimerRef.current !== null) {
@@ -165,9 +202,13 @@ export function PadCodeDiagramWorkspace({
     }
   }, [diagram.id, diagram.updatedAt, diagram.title, diagram.codeSource, diagram.diagramType, isChinese]);
 
-  // Follow app light/dark toggle unless user explicitly chose a custom non-default palette
+  // Follow app light/dark toggle unless the user explicitly picked a theme
   useEffect(() => {
-    setTheme(prev => (dark && prev === 'warm' ? 'dark' : !dark && prev === 'dark' ? 'warm' : prev));
+    if (userPickedThemeRef.current) return;
+    setTheme(prev => {
+      if (dark) return 'dark';
+      return prev === 'dark' ? 'warm' : prev;
+    });
   }, [dark]);
 
   // Debounce source rendering
@@ -248,7 +289,10 @@ export function PadCodeDiagramWorkspace({
     };
   }, [diagramId]);
 
-  // Render diagram (Custom UML Use Case renderer OR Mermaid offline renderer)
+  // Release CSP-workaround stylesheets when leaving the workspace
+  useEffect(() => () => { releaseAdoptedSvgStyles(); }, []);
+
+  // Render diagram (Custom UML Use Case renderer OR Mermaid renderer)
   useEffect(() => {
     let active = true;
     const code = debouncedSource.trim();
@@ -256,16 +300,19 @@ export function PadCodeDiagramWorkspace({
     if (!code) {
       setRendered({ svg: '', key: renderKey, source: '' });
       setRenderError(null);
+      setRendering(false);
       return;
     }
 
+    setRendering(true);
     const doRender = async () => {
       try {
         if (isUseCaseDsl(code)) {
-          const svg = renderUseCaseDiagramSvg(code, theme === 'dark');
+          const svg = renderUseCaseDiagramSvg(code, themeInfo.isDark);
           if (active) {
             setRendered({ svg, key: renderKey, source: code });
             setRenderError(null);
+            setRendering(false);
           }
           return;
         }
@@ -276,117 +323,40 @@ export function PadCodeDiagramWorkspace({
           if (!active) return null;
           let mmdId: string | null = null;
           try {
-            if (initializedMermaidTheme !== theme) {
-              const isWarm = theme === 'warm';
-              mermaid.initialize({
-                startOnLoad: false,
-                securityLevel: 'strict',
-                theme: isWarm ? 'base' : theme,
-                fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif',
-                gantt: {
-                  barHeight: 28,
-                  barGap: 10,
-                  fontSize: 13,
-                  leftPadding: 96,
-                  rightPadding: 32,
-                  useMaxWidth: true,
-                },
-                flowchart: {
-                  padding: 16,
-                  subGraphTitleMargin: { top: 10, bottom: 14 },
-                },
-                ...(isWarm
-                  ? {
-                      themeVariables: {
-                        background: '#FAF8F4',
-                        primaryColor: '#FFFDF7',
-                        primaryTextColor: '#1F1D19',
-                        primaryBorderColor: '#C68A12',
-                        lineColor: '#6B665E',
-                        secondaryColor: '#F3EFE6',
-                        tertiaryColor: '#FEF3C7',
-                        clusterBkg: '#FFFFFF',
-                        clusterBorder: '#D6CEBE',
-                        actorBkg: '#FFFDF7',
-                        actorBorder: '#C68A12',
-                        actorTextColor: '#1F1D19',
-                        signalColor: '#57534E',
-                        signalTextColor: '#1F1D19',
-                        sequenceNumberColor: '#FFFFFF',
-                        noteBkgColor: '#FEF3C7',
-                        noteBorderColor: '#D97706',
-                        sectionBkgColor: '#FAF8F4',
-                        altSectionBkgColor: '#F3EFE6',
-                        gridColor: '#D6CEBE',
-                        taskBkgColor: '#FEF3C7',
-                        taskBorderColor: '#C68A12',
-                        activeTaskBkgColor: '#FDE68A',
-                        activeTaskBorderColor: '#B45309',
-                        doneTaskBkgColor: '#E7E2D6',
-                        doneTaskBorderColor: '#78716C',
-                        critBkgColor: '#FECACA',
-                        critBorderColor: '#B91C1C',
-                        taskTextColor: '#1F1D19',
-                        taskTextDarkColor: '#1F1D19',
-                        taskTextOutsideColor: '#1F1D19',
-                        taskTextClickableColor: '#1F1D19',
-                      },
-                    }
-                  : theme === 'dark'
-                    ? {
-                        themeVariables: {
-                          sequenceNumberColor: '#171614',
-                        },
-                      }
-                    : {
-                        themeVariables: {
-                          sequenceNumberColor: '#FFFFFF',
-                        },
-                      }),
-              });
-              initializedMermaidTheme = theme;
-            }
+            mermaid.initialize(buildMermaidConfig(theme));
             mmdId = `note-pad-mmd-${++renderSeq}`;
             const result = await mermaid.render(mmdId, code);
-            let normalized = result.svg;
-            const vbMatch = normalized.match(/viewBox="[\s\d.eE+-]+\s+[\s\d.eE+-]+\s+([\d.eE+-]+)\s+([\d.eE+-]+)"/);
-            if (vbMatch) {
-              const vbW = Math.ceil(Number(vbMatch[1]));
-              const vbH = Math.ceil(Number(vbMatch[2]));
-              if (Number.isFinite(vbW) && Number.isFinite(vbH) && vbW > 0 && vbH > 0) {
-                normalized = normalized.replace(/<svg\b([^>]*)>/, (_m, attrs: string) => {
-                  const cleaned = attrs
-                    .replace(/\s+width="[^"]*"/g, '')
-                    .replace(/\s+height="[^"]*"/g, '')
-                    .replace(/\s+style="[^"]*"/g, '');
-                  return `<svg${cleaned} width="${vbW}" height="${vbH}">`;
-                });
-              }
-            }
+            const normalized = normalizeRenderedSvg(result.svg);
+            // Tauri's CSP blocks <style> and style="" inside live DOM; activate both via CSSOM instead.
+            adoptSvgScopedStyles(normalized, { keepPrevious: true });
             return normalized;
           } finally {
-            // Mermaid appends temporary #d<id> error containers directly to document.body on parse failure.
-            if (mmdId) {
-              document.getElementById(`d${mmdId}`)?.remove();
-              document.getElementById(mmdId)?.remove();
-            }
+            if (mmdId) cleanupMermaidArtifacts(mmdId);
           }
         });
         if (active && svgResult !== null) {
           setRendered({ svg: svgResult, key: renderKey, source: code });
           setRenderError(null);
+          setRendering(false);
         }
       } catch (err) {
         if (active) {
           const msg = err instanceof Error ? err.message : String(err);
-          setRenderError(msg);
+          setRenderError(describeDiagramError(msg, isChinese));
+          setRendering(false);
         }
       }
     };
 
     void doRender();
     return () => { active = false; };
-  }, [debouncedSource, theme, diagramId, diagramType]);
+  }, [debouncedSource, theme, themeInfo.isDark, diagramId, diagramType, isChinese]);
+
+  // After the SVG mounts, re-apply any inline style="" attributes that the CSP blocked.
+  useEffect(() => {
+    if (!rendered.svg) return;
+    restoreBlockedInlineStyles(svgWrapRef.current);
+  }, [rendered.svg]);
 
   const fitView = useCallback(() => {
     const vp = viewportRef.current;
@@ -413,25 +383,23 @@ export function PadCodeDiagramWorkspace({
     }
     sw = sw || 640;
     sh = sh || 420;
-    const availW = Math.max(180, vp.clientWidth - 48);
-    const availH = Math.max(180, vp.clientHeight - 86);
-    const nextZoom = Math.max(0.2, Math.min(1.35, Math.min(availW / sw, availH / sh)));
+    const availW = Math.max(180, vp.clientWidth - 64);
+    const availH = Math.max(180, vp.clientHeight - 96);
+    const nextZoom = Math.max(0.2, Math.min(1.2, Math.min(availW / sw, availH / sh)));
     userTransformedRef.current = false;
-    setCam({ x: 0, y: -14, zoom: Number(nextZoom.toFixed(2)) });
+    setCam({ x: 0, y: 0, zoom: Number(nextZoom.toFixed(2)) });
   }, []);
 
-  // Auto-fit strictly AFTER the newly rendered SVG for (diagramId:diagramType) has mounted in DOM
-  const lastFittedKeyRef = useRef('');
+  // Auto-fit strictly AFTER the newly rendered SVG has mounted in DOM (re-fit whenever the displayed svg changes)
+  const lastFittedRef = useRef('');
   useEffect(() => {
     if (!rendered.svg || !rendered.key) return;
-    if (lastFittedKeyRef.current !== rendered.key) {
-      lastFittedKeyRef.current = rendered.key;
-      userTransformedRef.current = false;
-      requestAnimationFrame(() => fitView());
-    }
+    if (lastFittedRef.current === rendered.svg) return;
+    lastFittedRef.current = rendered.svg;
+    requestAnimationFrame(() => fitView());
   }, [rendered, fitView]);
 
-  // Re-fit when viewport resizes (e.g. toggling Split <-> Preview or resizing window) unless user manually zoomed/panned
+  // Re-fit when viewport resizes (e.g. toggling Split <-> Preview, library panel, fullscreen) unless user manually zoomed/panned
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp || viewMode === 'code' || typeof ResizeObserver === 'undefined') return;
@@ -446,7 +414,7 @@ export function PadCodeDiagramWorkspace({
       if (raf) cancelAnimationFrame(raf);
       observer.disconnect();
     };
-  }, [viewMode, fitView, rendered.svg]);
+  }, [viewMode, fullscreen, libraryOpen, fitView, rendered.svg]);
 
   // Native non-passive wheel listener so zoom never triggers browser scroll warnings
   useWheelZoom(
@@ -459,25 +427,15 @@ export function PadCodeDiagramWorkspace({
     [viewMode],
   );
 
-  // Close type dropdown on outside click / Escape
+  // Escape exits fullscreen (only when no dialog is open)
   useEffect(() => {
-    if (!typeMenuAnchor) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target?.closest('.pad-code-type-popover') && !target?.closest('.pad-code-type-select')) {
-        setTypeMenuAnchor(null);
-      }
-    };
+    if (!fullscreen || pendingConfirm) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setTypeMenuAnchor(null);
+      if (e.key === 'Escape') setFullscreen(false);
     };
-    document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [typeMenuAnchor]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [fullscreen, pendingConfirm]);
 
   // Keyboard & focus handling for replace-code confirmation dialog
   useEffect(() => {
@@ -494,6 +452,9 @@ export function PadCodeDiagramWorkspace({
   }, [pendingConfirm]);
 
   const spec = useMemo(() => getPadDiagramSpec(diagramType), [diagramType]);
+  const SpecIcon = spec.icon;
+  const lineCount = useMemo(() => source.split('\n').length, [source]);
+  const charCount = source.length;
 
   const isSourceStarter = (text: string, type: PadCodeDiagramType) => {
     const trimmed = text.trim();
@@ -522,7 +483,6 @@ export function PadCodeDiagramWorkspace({
   };
 
   const switchDiagramType = (nextType: PadCodeDiagramType) => {
-    setTypeMenuAnchor(null);
     if (nextType === diagramType) return;
     if (!isSourceStarter(source, diagramType)) {
       setPendingConfirm({ kind: 'switch', nextType });
@@ -548,6 +508,7 @@ export function PadCodeDiagramWorkspace({
       setActionError(null);
       await writeClipboardText(source);
       setCopied(true);
+      showToast(t('已复制图表代码', 'Diagram code copied'));
       window.setTimeout(() => { if (aliveRef.current) setCopied(false); }, 1400);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : String(cause));
@@ -558,7 +519,8 @@ export function PadCodeDiagramWorkspace({
     if (!rendered.svg) return;
     try {
       setActionError(null);
-      await downloadTextFile(`${title.trim() || spec.defaultTitleEn}.svg`, rendered.svg, 'image/svg+xml;charset=utf-8');
+      const saved = await downloadTextFile(`${title.trim() || spec.defaultTitleEn}.svg`, rendered.svg, 'image/svg+xml;charset=utf-8');
+      if (saved) showToast(t('已导出 SVG 矢量图', 'SVG exported'));
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -568,7 +530,9 @@ export function PadCodeDiagramWorkspace({
     if (!rendered.svg) return;
     try {
       setActionError(null);
-      await exportSvgMarkupToPng(rendered.svg, title.trim() || spec.defaultTitleEn, theme === 'dark' ? '#171614' : '#FAF8F4');
+      const outcome = await exportSvgMarkupToPng(rendered.svg, title.trim() || spec.defaultTitleEn, themeExportBackground(theme));
+      if (outcome === 'png') showToast(t('已导出高清 PNG（2x）', 'PNG exported (2x)'));
+      else if (outcome === 'svg') showToast(t('当前环境无法栅格化，已改为导出 SVG', 'Rasterization unavailable — exported SVG instead'));
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -608,42 +572,56 @@ export function PadCodeDiagramWorkspace({
   };
   const onPointerUp = () => { panRef.current = null; };
 
-  const cycleTheme = () => {
-    const order: DiagramTheme[] = ['warm', 'default', 'neutral', 'forest', 'dark'];
-    const idx = order.indexOf(theme);
-    setTheme(order[(idx + 1) % order.length]);
+  const pickTheme = (next: DiagramTheme) => {
+    userPickedThemeRef.current = true;
+    setTheme(next);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // ignore storage failures
+    }
   };
 
-  const themeLabels: Record<DiagramTheme, [string, string]> = {
-    warm: ['暖纸', 'Warm'],
-    default: ['经典', 'Default'],
-    neutral: ['极简', 'Neutral'],
-    forest: ['森林', 'Forest'],
-    dark: ['暗夜', 'Dark'],
+  const zoomBy = (factor: number) => {
+    userTransformedRef.current = true;
+    setCam(c => ({ ...c, zoom: Math.max(0.2, Math.min(5, Number((c.zoom * factor).toFixed(3)))) }));
   };
+
+  const rootClass = 'pad-code-studio' + (fullscreen ? ' is-fullscreen' : '');
+  const viewportStyle: CSSProperties = {
+    backgroundColor: themeInfo.canvasBg,
+    backgroundImage: `radial-gradient(${themeInfo.canvasDot} 1px, transparent 1px)`,
+    backgroundSize: `${themeInfo.canvasDotSize} ${themeInfo.canvasDotSize}`,
+  };
+
+  const saveLabel = saveError
+    ? t('保存失败', 'Save failed')
+    : saveState === 'saving' ? t('保存中…', 'Saving…') : saveState === 'dirty' ? t('未保存', 'Unsaved') : t('已保存', 'Saved');
 
   return (
-    <section className="pad-code-studio" aria-label={t('代码绘图工作台', 'Code Diagram Studio')}>
-      <header className="pad-code-header">
-        <div className="pad-code-title-wrap">
+    <section className={rootClass} aria-label={t('代码绘图工作台', 'Code Diagram Studio')} data-theme-kind={themeInfo.isDark ? 'dark' : 'light'}>
+      {/* ── Title bar ─────────────────────────────────────────────── */}
+      <header className="pad-code-topbar">
+        <div className="pad-code-topbar-left">
           <button
             type="button"
-            className="pad-code-type-select"
-            onClick={e => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              setTypeMenuAnchor(prev => (prev ? null : rect));
-            }}
-            title={t('切换图表类型并加载模板', 'Switch Diagram Type')}
+            className={'pad-code-lib-toggle' + (libraryOpen ? ' is-active' : '')}
+            onClick={() => setLibraryOpen(v => !v)}
+            title={t('打开 / 收起图表模板库', 'Toggle diagram template library')}
+            aria-expanded={libraryOpen}
           >
-            <CodeDiagramSymbol size={13} />
-            <span>{t(spec.labelZh, spec.labelEn)}</span>
-            <ChevronDown size={11} />
+            <PanelLeft size={14} />
+            <span>{t('模板库', 'Templates')}</span>
           </button>
-
+          <span className="pad-code-type-pill" title={t(spec.descZh, spec.descEn)}>
+            <SpecIcon size={13} />
+            <span>{t(spec.labelZh, spec.labelEn)}</span>
+          </span>
           <input
             className="pad-code-title-input"
             value={title}
             aria-label={t('图表标题', 'Diagram Title')}
+            placeholder={t('未命名图表', 'Untitled diagram')}
             onChange={e => {
               titleDirtyRef.current = true;
               setTitle(e.currentTarget.value);
@@ -655,44 +633,154 @@ export function PadCodeDiagramWorkspace({
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
           />
-          <span className="pad-code-save-state" title={saveError ?? undefined}>
-            {saveError
-              ? t('保存失败', 'Save failed')
-              : saveState === 'saving' ? t('保存中…', 'Saving…') : saveState === 'dirty' ? t('未保存', 'Unsaved') : t('已保存', 'Saved')}
+          <span className="pad-code-save-chip" data-state={saveError ? 'error' : saveState} title={saveError ?? undefined}>
+            <i aria-hidden="true" />
+            {saveLabel}
           </span>
         </div>
 
-        <div className="pad-code-actions">
+        <div className="pad-code-topbar-right">
           <div className="pad-code-segmented" role="group" aria-label={t('视图模式', 'View Mode')}>
-            <button type="button" className={viewMode === 'code' ? 'is-active' : ''} onClick={() => setViewMode('code')}>
+            <button type="button" className={viewMode === 'code' ? 'is-active' : ''} onClick={() => setViewMode('code')} title={t('仅代码', 'Code only')}>
               <Code2 size={13} /><span>{t('代码', 'Code')}</span>
             </button>
-            <button type="button" className={viewMode === 'split' ? 'is-active' : ''} onClick={() => setViewMode('split')}>
+            <button type="button" className={viewMode === 'split' ? 'is-active' : ''} onClick={() => setViewMode('split')} title={t('代码 + 预览分屏', 'Split view')}>
               <Columns2 size={13} /><span>{t('分屏', 'Split')}</span>
             </button>
-            <button type="button" className={viewMode === 'preview' ? 'is-active' : ''} onClick={() => setViewMode('preview')}>
+            <button type="button" className={viewMode === 'preview' ? 'is-active' : ''} onClick={() => setViewMode('preview')} title={t('仅预览', 'Preview only')}>
               <Eye size={13} /><span>{t('预览', 'Preview')}</span>
             </button>
           </div>
-
-          <button type="button" className="pad-code-btn" onClick={cycleTheme} title={t('切换配色主题', 'Switch Diagram Theme')}>
-            <Palette size={13} />
-            <span>{t(...themeLabels[theme])}</span>
-          </button>
-
-          <button type="button" className="pad-code-btn" onClick={() => void handleCopyCode()} title={t('复制图表代码', 'Copy Code')}>
-            {copied ? <Check size={13} /> : <Copy size={13} />}
-            <span>{copied ? t('已复制', 'Copied') : t('代码', 'Copy')}</span>
-          </button>
-
-          <button type="button" className="pad-code-btn" onClick={() => void handleExportSvg()} title={t('导出 SVG 矢量图', 'Export SVG')}>
-            <Download size={13} /><span>SVG</span>
-          </button>
-          <button type="button" className="pad-code-btn" onClick={() => void handleExportPng()} title={t('导出高清 PNG', 'Export PNG (2x)')}>
-            <span>PNG</span>
+          <button
+            type="button"
+            className={'pad-code-icon-btn' + (fullscreen ? ' is-active' : '')}
+            onClick={() => setFullscreen(v => !v)}
+            title={fullscreen ? t('退出全屏（Esc）', 'Exit fullscreen (Esc)') : t('全屏专注', 'Focus mode')}
+            aria-label={fullscreen ? t('退出全屏', 'Exit fullscreen') : t('全屏专注', 'Focus mode')}
+          >
+            {fullscreen ? <Minimize2 size={15} /> : <Maximize size={15} />}
           </button>
         </div>
       </header>
+
+      {/* ── Ribbon ─────────────────────────────────────────────────── */}
+      <div className="pad-code-ribbon" role="tablist" aria-label={t('功能选项卡', 'Ribbon tabs')}>
+        {([
+          ['home', t('开始', 'Home')],
+          ['style', t('样式', 'Style')],
+          ['export', t('导出', 'Export')],
+        ] as [RibbonTab, string][]).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={ribbonTab === id}
+            className={'pad-code-ribbon-tab' + (ribbonTab === id ? ' is-active' : '')}
+            onClick={() => setRibbonTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="pad-code-ribbon-body" role="tabpanel">
+        {ribbonTab === 'home' && (
+          <>
+            <div className="pad-code-rb-group">
+              <div className="pad-code-rb-items">
+                <button type="button" className="pad-code-rb-btn" onClick={requestResetTemplate} title={t('用当前类型的示例模板替换代码', 'Reset to starter template')}>
+                  <RotateCcw size={16} /><span>{t('示例模板', 'Starter')}</span>
+                </button>
+                <button type="button" className="pad-code-rb-btn" onClick={() => void handleCopyCode()} title={t('复制全部图表代码', 'Copy diagram code')}>
+                  {copied ? <Check size={16} /> : <Copy size={16} />}<span>{copied ? t('已复制', 'Copied') : t('复制代码', 'Copy')}</span>
+                </button>
+              </div>
+              <div className="pad-code-rb-label">{t('编辑', 'Edit')}</div>
+            </div>
+            <div className="pad-code-rb-sep" />
+            <div className="pad-code-rb-group">
+              <div className="pad-code-rb-items">
+                <button type="button" className={'pad-code-rb-btn' + (wordWrap ? ' is-toggled' : '')} onClick={() => setWordWrap(w => !w)} title={t('自动换行（关闭后显示行号）', 'Word wrap (line numbers when off)')}>
+                  <WrapText size={16} /><span>{t('自动换行', 'Wrap')}</span>
+                </button>
+                <button type="button" className="pad-code-rb-btn" onClick={fitView} title={t('缩放至适应预览区域', 'Fit diagram to canvas')}>
+                  <Maximize size={16} /><span>{t('适应画布', 'Fit')}</span>
+                </button>
+              </div>
+              <div className="pad-code-rb-label">{t('视图', 'View')}</div>
+            </div>
+            <div className="pad-code-rb-sep" />
+            <div className="pad-code-rb-group pad-code-rb-info">
+              <div className="pad-code-rb-hint">
+                <FileCode2 size={14} />
+                <span>
+                  {spec.engine === 'usecase' ? 'UML Use Case DSL' : 'Mermaid'}
+                  {' · '}
+                  <strong>{spec.labelZh && t(spec.labelZh, spec.labelEn)}</strong>
+                  {' — '}
+                  {t(spec.descZh, spec.descEn)}
+                </span>
+              </div>
+              <div className="pad-code-rb-label">{t('当前图表', 'Current')}</div>
+            </div>
+          </>
+        )}
+
+        {ribbonTab === 'style' && (
+          <div className="pad-code-theme-strip" role="radiogroup" aria-label={t('图表配色主题', 'Diagram theme')}>
+            {PAD_DIAGRAM_THEMES.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={theme === item.id}
+                className={'pad-code-theme-card' + (theme === item.id ? ' is-active' : '')}
+                onClick={() => pickTheme(item.id)}
+                title={t(item.descZh, item.descEn)}
+              >
+                <span className="pad-code-theme-swatches" aria-hidden="true">
+                  <i style={{ background: item.canvasBg }} />
+                  <i style={{ background: item.swatch[1] }} />
+                  <i style={{ background: item.swatch[2] }} />
+                  <i style={{ background: item.swatch[3] }} />
+                </span>
+                <span className="pad-code-theme-meta">
+                  <strong>{t(item.labelZh, item.labelEn)}</strong>
+                  <em>{t(item.descZh, item.descEn)}</em>
+                </span>
+                {theme === item.id && <Check size={13} className="pad-code-theme-check" />}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {ribbonTab === 'export' && (
+          <>
+            <div className="pad-code-rb-group">
+              <div className="pad-code-rb-items">
+                <button type="button" className="pad-code-rb-btn" onClick={() => void handleExportSvg()} disabled={!rendered.svg} title={t('导出矢量 SVG（可无限放大、可再编辑）', 'Export vector SVG')}>
+                  <FileCode2 size={16} /><span>SVG</span>
+                </button>
+                <button type="button" className="pad-code-rb-btn" onClick={() => void handleExportPng()} disabled={!rendered.svg} title={t('导出 2 倍高清 PNG（带当前主题背景）', 'Export 2x PNG with theme background')}>
+                  <ImageIcon size={16} /><span>PNG 2x</span>
+                </button>
+                <button type="button" className="pad-code-rb-btn" onClick={() => void handleCopyCode()} title={t('复制全部图表代码', 'Copy diagram code')}>
+                  {copied ? <Check size={16} /> : <Copy size={16} />}<span>{t('复制代码', 'Copy')}</span>
+                </button>
+              </div>
+              <div className="pad-code-rb-label">{t('文件导出', 'Export')}</div>
+            </div>
+            <div className="pad-code-rb-sep" />
+            <div className="pad-code-rb-group pad-code-rb-info">
+              <div className="pad-code-rb-hint">
+                <Download size={14} />
+                <span>{t('SVG 为矢量格式，适合插入文档与演示；PNG 以 2x 分辨率导出并铺上当前主题底色。', 'SVG stays vector-sharp for docs & slides; PNG exports at 2x on the active theme canvas.')}</span>
+              </div>
+              <div className="pad-code-rb-label">{t('提示', 'Tip')}</div>
+            </div>
+          </>
+        )}
+      </div>
 
       {saveError && (
         <div className="pad-code-error-bar" role="alert">
@@ -733,32 +821,76 @@ export function PadCodeDiagramWorkspace({
         </div>
       )}
 
+      {/* ── Body ──────────────────────────────────────────────────── */}
       <div className="pad-code-body">
+        {libraryOpen && (
+          <aside className="pad-code-library" aria-label={t('图表模板库', 'Diagram Template Library')}>
+            <div className="pad-code-library-head">
+              <strong><LayoutTemplate size={14} />{t('图表模板库', 'Template Library')}</strong>
+              <button type="button" className="pad-code-icon-btn is-ghost" onClick={() => setLibraryOpen(false)} aria-label={t('收起模板库', 'Collapse library')}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="pad-code-library-scroll">
+              {PAD_DIAGRAM_CATEGORIES.map(cat => (
+                <section key={cat.id} className="pad-code-library-group">
+                  <h4>{t(cat.labelZh, cat.labelEn)}</h4>
+                  <div className="pad-code-library-list">
+                    {PAD_CODE_DIAGRAM_SPECS.filter(item => item.category === cat.id).map(item => {
+                      const Icon = item.icon;
+                      const activeItem = item.type === diagramType;
+                      return (
+                        <button
+                          key={item.type}
+                          type="button"
+                          className={'pad-code-lib-item' + (activeItem ? ' is-active' : '')}
+                          onClick={() => switchDiagramType(item.type)}
+                          title={t(item.descZh, item.descEn)}
+                          style={{ '--item-accent': item.accentHex } as CSSProperties}
+                          aria-current={activeItem ? 'true' : undefined}
+                        >
+                          <span className="pad-code-lib-icon" aria-hidden="true"><Icon size={15} /></span>
+                          <span className="pad-code-lib-text">
+                            <strong>{t(item.labelZh, item.labelEn)}</strong>
+                            <em>{t(item.descZh, item.descEn)}</em>
+                          </span>
+                          {activeItem && <Check size={13} className="pad-code-lib-check" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </aside>
+        )}
+
         {viewMode !== 'preview' && (
           <div className={'pad-code-editor-pane' + (viewMode === 'code' ? ' is-solo' : '')}>
-            <div className="pad-code-subbar">
-              <span>{spec.engine === 'usecase' ? 'UML Use Case DSL / Mermaid' : 'Mermaid DSL'} · {source.split('\n').length} {t('行', 'lines')}</span>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <button
-                  type="button"
-                  className={'pad-code-mini-btn' + (wordWrap ? ' is-active' : '')}
-                  onClick={() => setWordWrap(w => !w)}
-                  title={t('自动换行', 'Toggle Word Wrap')}
-                >
-                  <WrapText size={11} /><span>{t('换行', 'Wrap')}</span>
-                </button>
-                <button
-                  type="button"
-                  className="pad-code-mini-btn"
-                  onClick={requestResetTemplate}
-                  title={t('重置为示例模板', 'Reset to Starter Template')}
-                >
-                  <RefreshCw size={11} /><span>{t('示例模板', 'Template')}</span>
-                </button>
-              </div>
+            <div className="pad-code-editor-head">
+              <span className="pad-code-dsl-tag">{spec.engine === 'usecase' ? 'UML Use Case' : 'Mermaid'}</span>
+              <span className="pad-code-editor-meta">{lineCount} {t('行', 'lines')} · {charCount} {t('字符', 'chars')}</span>
+              <span className="pad-code-editor-head-spacer" />
+              <button
+                type="button"
+                className={'pad-code-mini-btn' + (wordWrap ? ' is-active' : '')}
+                onClick={() => setWordWrap(w => !w)}
+                title={t('自动换行', 'Toggle Word Wrap')}
+              >
+                <WrapText size={11} /><span>{t('换行', 'Wrap')}</span>
+              </button>
+              <button
+                type="button"
+                className="pad-code-mini-btn"
+                onClick={requestResetTemplate}
+                title={t('重置为示例模板', 'Reset to Starter Template')}
+              >
+                <RefreshCw size={11} /><span>{t('示例模板', 'Template')}</span>
+              </button>
             </div>
             {spec.snippets.length > 0 && (
-              <div className="pad-code-snippets">
+              <div className="pad-code-snippets" aria-label={t('快捷片段', 'Quick snippets')}>
+                <span className="pad-code-snippets-label">{t('快捷片段', 'Snippets')}</span>
                 {spec.snippets.map((snip, idx) => (
                   <button
                     key={idx}
@@ -767,24 +899,46 @@ export function PadCodeDiagramWorkspace({
                     onClick={() => {
                       setSource(prev => prev + snip.code);
                       scheduleSave();
+                      showToast(t(`已追加片段：${snip.labelZh}`, `Inserted snippet: ${snip.labelEn}`));
                     }}
                   >
+                    <Plus size={11} />
                     {t(snip.labelZh, snip.labelEn)}
                   </button>
                 ))}
               </div>
             )}
-            <textarea
-              className={'pad-code-textarea' + (wordWrap ? ' is-wrapped' : '')}
-              spellCheck={false}
-              value={source}
-              aria-label={t('图表代码编辑器', 'Diagram Code Editor')}
-              onChange={e => {
-                setSource(e.currentTarget.value);
-                scheduleSave();
-              }}
-              onKeyDown={handleKeyDown}
-            />
+            <div className="pad-code-editor-scroll">
+              {!wordWrap && (
+                <div ref={gutterRef} className="pad-code-gutter" aria-hidden="true">
+                  {Array.from({ length: lineCount }, (_, i) => (
+                    <div key={i} className={renderError?.line === i + 1 ? 'is-error-line' : ''}>{i + 1}</div>
+                  ))}
+                </div>
+              )}
+              <textarea
+                className={'pad-code-textarea' + (wordWrap ? ' is-wrapped' : '')}
+                spellCheck={false}
+                value={source}
+                aria-label={t('图表代码编辑器', 'Diagram Code Editor')}
+                onChange={e => {
+                  setSource(e.currentTarget.value);
+                  scheduleSave();
+                }}
+                onKeyDown={handleKeyDown}
+                onScroll={e => {
+                  if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
+                }}
+              />
+            </div>
+            {renderError && viewMode === 'code' && (
+              <div className="pad-code-editor-diag" role="alert">
+                <AlertCircle size={14} />
+                <div>
+                  <strong>{renderError.summary}</strong>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -793,6 +947,7 @@ export function PadCodeDiagramWorkspace({
             <div
               ref={viewportRef}
               className="pad-code-viewport"
+              style={viewportStyle}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -801,31 +956,60 @@ export function PadCodeDiagramWorkspace({
             >
               <div
                 ref={svgWrapRef}
-                className="pad-code-svg-wrap"
-                style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})` }}
+                className={'pad-code-svg-wrap' + (rendered.svg && !renderError ? '' : ' is-empty')}
+                style={{ transform: `translate(calc(-50% + ${cam.x}px), calc(-50% + ${cam.y}px)) scale(${cam.zoom})` }}
                 dangerouslySetInnerHTML={{ __html: rendered.svg }}
               />
             </div>
 
-            {renderError && (
-              <div className="pad-code-error-pill" role="alert">
-                <AlertCircle size={14} style={{ flexShrink: 0 }} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{renderError}</span>
+            {!rendered.svg && !renderError && (
+              <div className="pad-code-empty-hint" aria-live="polite">
+                {rendering ? (
+                  <><span className="pad-code-spinner" aria-hidden="true" />{t('正在渲染图表…', 'Rendering diagram…')}</>
+                ) : (
+                  <><FileCode2 size={16} />{t('输入图表代码后会自动生成预览', 'Type diagram code to generate a live preview')}</>
+                )}
               </div>
             )}
 
+            {rendering && rendered.svg && !renderError && (
+              <div className="pad-code-rendering-chip" aria-live="polite">
+                <span className="pad-code-spinner" aria-hidden="true" />{t('正在更新…', 'Updating…')}
+              </div>
+            )}
+
+            {renderError && (
+              <div className="pad-code-error-card" role="alert">
+                <div className="pad-code-error-card-head">
+                  <AlertCircle size={15} />
+                  <strong>{renderError.summary}</strong>
+                </div>
+                {renderError.detail && <pre>{renderError.detail}</pre>}
+                <p>
+                  {renderError.line !== null
+                    ? t(`请检查第 ${renderError.line} 行的语法；修改后会自动重新渲染。`, `Check the syntax near line ${renderError.line}; the preview refreshes as you type.`)
+                    : t('修改代码后会自动重新渲染。', 'The preview refreshes automatically after you edit the code.')}
+                </p>
+              </div>
+            )}
+
+            <div className="pad-code-canvas-badge" aria-hidden="true">
+              <Palette size={12} />
+              {t(themeInfo.labelZh, themeInfo.labelEn)}
+            </div>
+
             <div className="pad-code-hud">
-              <button type="button" onClick={() => { userTransformedRef.current = true; setCam(c => ({ ...c, zoom: Math.max(0.2, Number((c.zoom / 1.15).toFixed(2))) })); }} title={t('缩小', 'Zoom Out')}>
+              <button type="button" onClick={() => zoomBy(1 / 1.15)} title={t('缩小', 'Zoom Out')} aria-label={t('缩小', 'Zoom Out')}>
                 <Minus size={13} />
               </button>
-              <button type="button" onClick={() => { userTransformedRef.current = true; setCam({ x: 0, y: 0, zoom: 1 }); }} title={t('重置为 100%', 'Reset to 100%')}>
+              <button type="button" className="pad-code-hud-zoom" onClick={() => { userTransformedRef.current = true; setCam({ x: 0, y: 0, zoom: 1 }); }} title={t('重置为 100%', 'Reset to 100%')}>
                 {Math.round(cam.zoom * 100)}%
               </button>
-              <button type="button" onClick={() => { userTransformedRef.current = true; setCam(c => ({ ...c, zoom: Math.min(5, Number((c.zoom * 1.15).toFixed(2))) })); }} title={t('放大', 'Zoom In')}>
+              <button type="button" onClick={() => zoomBy(1.15)} title={t('放大', 'Zoom In')} aria-label={t('放大', 'Zoom In')}>
                 <Plus size={13} />
               </button>
               <div className="pad-code-hud-sep" />
-              <button type="button" onClick={fitView} title={t('适应画布', 'Fit to Canvas')}>
+              <button type="button" onClick={fitView} title={t('适应画布', 'Fit to Canvas')} aria-label={t('适应画布', 'Fit to Canvas')}>
                 <Maximize size={13} />
               </button>
             </div>
@@ -833,32 +1017,10 @@ export function PadCodeDiagramWorkspace({
         )}
       </div>
 
-      {typeMenuAnchor && createPortal(
-        <div
-          className="pad-code-type-popover"
-          style={{
-            left: Math.max(8, Math.min(typeMenuAnchor.left, window.innerWidth - 284)),
-            top: Math.max(8, Math.min(typeMenuAnchor.bottom + 6, window.innerHeight - Math.min(460, window.innerHeight - 16) - 8)),
-          }}
-        >
-          {PAD_DIAGRAM_CATEGORIES.map(cat => (
-            <div key={cat.id}>
-              <div className="pad-code-type-group">{t(cat.labelZh, cat.labelEn)}</div>
-              {PAD_CODE_DIAGRAM_SPECS.filter(item => item.category === cat.id).map(item => (
-                <button
-                  key={item.type}
-                  type="button"
-                  className={'pad-code-type-option' + (item.type === diagramType ? ' is-active' : '')}
-                  onClick={() => switchDiagramType(item.type)}
-                >
-                  <span>{t(item.labelZh, item.labelEn)}</span>
-                  {item.type === diagramType && <Check size={13} />}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>,
-        document.body,
+      {toast && (
+        <div className="pad-code-toast" role="status">
+          <Check size={13} />{toast}
+        </div>
       )}
 
       {pendingConfirm && createPortal(
