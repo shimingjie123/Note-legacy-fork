@@ -65,6 +65,7 @@ fn create(connection: &Connection, requested: &Path, overwrite: bool) -> Result<
     let snapshot_path = staging.path().join(manifest::SNAPSHOT_FILE);
     copy_to_file(connection, &snapshot_path)?;
     let snapshot = sqlite::prepare(&snapshot_path)?;
+    crate::mirror::strip_from_backup(&snapshot)?;
     let archive = manifest::export(&snapshot)?;
     if let Some(root) = source_attachments {
         files::validate_references(&snapshot, &root)?;
@@ -139,6 +140,18 @@ fn copy_to_file(source: &Connection, destination: &Path) -> Result<()> {
     drop(file);
     let mut target = Connection::open(destination)?;
     sqlite::copy(source, &mut target)
+}
+
+/// Snapshot a live workspace into a fresh standalone database file. Used when
+/// the user relocates the desktop workspace to a folder they own.
+pub(crate) fn copy_live_database(source: &Connection, destination: &Path) -> Result<()> {
+    copy_to_file(source, destination)?;
+    let target = Connection::open(destination)?;
+    sqlite::make_standalone(&target)
+}
+
+pub(crate) fn validate_attachment_references(connection: &Connection, root: &Path) -> Result<()> {
+    files::validate_references(connection, root)
 }
 
 fn staging_parent(connection: &Connection) -> PathBuf {

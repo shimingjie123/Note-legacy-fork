@@ -136,6 +136,17 @@ pub fn run() {
                 app.handle().set_activation_policy(tauri::ActivationPolicy::Prohibited)?;
             }
             app.manage(protocol::DrawioResources::discover(app.handle()));
+            // Custom workspaces keep attachments beside the selected folder; allow
+            // their page-cover images through the asset protocol on every launch.
+            if app.state::<workspace::Selector>().mode() == "custom" {
+                if let Ok(current) = app.state::<routing::Store>().snapshot().0.lock() {
+                    if let Some(parent) = current.path().parent() {
+                        if let Err(error) = app.asset_protocol_scope().allow_directory(parent.join("Attachments"), true) {
+                            events::native_error(app.handle(), "workspace.assetScope", None, &error.to_string());
+                        }
+                    }
+                }
+            }
             if let Err(error) = ocr::configure_resources(app.handle()) {
                 events::native_error(app.handle(), "pdf.resources", None, &error);
             }
@@ -191,6 +202,8 @@ pub fn run() {
                 workspace::workspace_import_availability,
                 workspace::pick_workspace_database,
                 workspace::import_workspace_copy,
+                workspace::storage::workspace_storage_info,
+                workspace::storage::choose_workspace_location,
                 session_monitor::record_user_activity,
                 ui_bootstrap::get_ui_bootstrap,
                 speech::native_speech_capabilities,

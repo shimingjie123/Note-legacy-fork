@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { open } from '@tauri-apps/plugin-dialog';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { Check, FileText, HardDrive, Lock, Settings as SettingsIcon } from 'lucide-react';
 import { Dialog, ConfirmDialog } from '../common/Dialog';
@@ -8,6 +9,8 @@ import { PasswordDialog } from '../notes/PasswordDialog';
 import { useMasterPassword } from '../notes/useMasterPassword';
 import { enableNativeAuth, request } from '../../api';
 import type { NativeAuthStatus } from '../../api';
+import { configureMarkdownMirror, markdownMirrorStatus, syncMarkdownMirror, workspaceStorageInfo, chooseWorkspaceLocation } from '../../api/workspace-storage';
+import type { MarkdownMirrorStatus, WorkspaceStorageInfo } from '../../api/workspace-storage';
 import { NativeAuthControl } from './NativeAuthControl';
 import { useDatabaseCopy } from './DatabaseCopyDialog';
 import { backupWorkspace, exportAllNotes } from '../common/files';
@@ -87,15 +90,35 @@ export function SettingsPanel({ standalone = false, authentication, value, error
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [storageInfo, setStorageInfo] = useState<WorkspaceStorageInfo | null>(null);
+  const [storageError, setStorageError] = useState('');
+  const [mirror, setMirror] = useState<MarkdownMirrorStatus | null>(null);
+  const [mirrorError, setMirrorError] = useState('');
+  const [dataEpoch, setDataEpoch] = useState(0);
   const effectiveBusy = busy || updating;
   useEffect(() => { onBusyChange?.(effectiveBusy); }, [effectiveBusy, onBusyChange]);
   const databaseCopy = useDatabaseCopy({ active: tab === 3, busy: effectiveBusy, setBusy, onError: setActionError });
   const master = useMasterPassword();
   useEffect(() => {
-    const replaced = () => { setPasswordMode(null); setRestore(false); setActionError(''); };
+    const replaced = () => { setPasswordMode(null); setRestore(false); setActionError(''); setDataEpoch(value => value + 1); };
     window.addEventListener('note:store-replaced', replaced);
     return () => window.removeEventListener('note:store-replaced', replaced);
   }, []);
+  useEffect(() => {
+    if (tab !== 3) return;
+    let cancelled = false;
+    setStorageError('');
+    setMirrorError('');
+    if (isTauri()) {
+      void workspaceStorageInfo().then(info => { if (!cancelled) setStorageInfo(info); })
+        .catch((failure: unknown) => { if (!cancelled) setStorageError(message(failure)); });
+    } else {
+      setStorageInfo(null);
+    }
+    void markdownMirrorStatus().then(status => { if (!cancelled) setMirror(status); })
+      .catch((failure: unknown) => { if (!cancelled) setMirrorError(message(failure)); });
+    return () => { cancelled = true; };
+  }, [tab, dataEpoch]);
   useEffect(() => {
     const select = (index: number) => {
       if (updating) return false;
@@ -145,6 +168,27 @@ export function SettingsPanel({ standalone = false, authentication, value, error
     { label: t('笔记锁定', 'Lock'), title: t('笔记锁定', 'Note Lock'), Icon: Lock },
     { label: t('数据', 'Data'), title: t('数据与备份', 'Data & Backup'), Icon: HardDrive },
   ];
+  const modeLabel = storageInfo?.mode === 'custom' ? t('自定义位置', 'Custom location')
+    : storageInfo?.mode === 'imported' ? t('导入的独立工作区', 'Imported workspace')
+      : storageInfo?.mode === 'external' ? t('外部路径覆盖', 'External path override')
+        : t('默认位置', 'Default location');
+  const pickMirrorFolder = async () => {
+    if (!isTauri()) return false;
+    const picked = await open({ directory: true, multiple: false, title: t('选择 Markdown 镜像文件夹', 'Choose a Markdown mirror folder') });
+    const directory = typeof picked === 'string' ? picked : Array.isArray(picked) ? picked[0] : null;
+    if (!directory) return false;
+    setBusy(true); setActionError('');
+    try {
+      const next = await withWorkspaceWriteBarrier(async () => {
+        const result = await configureMarkdownMirror(directory);
+        setMirror(result); setMirrorError('');
+        return result;
+      });
+      if (next) onNotice(t(`已将 ${next.mirroredCount} 篇笔记写入 ${next.directory}`, `Wrote ${next.mirroredCount} notes as Markdown into ${next.directory}`));
+      return false;
+    } catch (failure) { setActionError(message(failure)); return false; }
+    finally { setBusy(false); }
+  };
   const accents = [
     { hex: '#E5A900', label: t('金色', 'Gold') }, { hex: '#FF9500', label: t('琥珀', 'Amber') },
     { hex: '#007AFF', label: t('蓝色', 'Blue') }, { hex: '#AF52DE', label: t('紫色', 'Purple') },
@@ -331,6 +375,74 @@ export function SettingsPanel({ standalone = false, authentication, value, error
           </Section>
         </>}
         {tab === 3 && <>
+          <Section title={t('存储位置', 'Storage Location')}>
+            <Row title={t('当前数据文件夹', 'Current data folder')}>
+              <span className="ax-storage-path" title={storageInfo?.databasePath}>
+                {!isTauri() ? t('仅桌面应用可用', 'Desktop app only')
+                  : storageError ? t('无法读取', 'Unavailable')
+                    : storageInfo ? storageInfo.workspacePath : t('正在读取…', 'Checking…')}
+              </span>
+            </Row>
+            {storageInfo && <div className="ax-storage-note"><small>{t(
+              `模式：${modeLabel}。笔记保存在该文件夹的 notes.sqlite 数据库中，附件位于 Attachments 子文件夹。`,
+              `Mode: ${modeLabel}. Notes live in notes.sqlite inside this folder; attachments live in its Attachments subfolder.`,
+            )}</small></div>}
+            <Row title={t('更改保存位置', 'Change storage location')}>
+              <button type="button" className="ax-button" disabled={effectiveBusy || !storageInfo?.canRelocate}
+                onClick={() => void run(async () => {
+                  const result = await chooseWorkspaceLocation();
+                  if (!result) return false;
+                  setDataEpoch(value => value + 1);
+                  return t(`已切换到新位置：${result.workspacePath}（原位置数据已保留）`, `Storage location changed to ${result.workspacePath} (previous data kept).`);
+                }, t('保存位置已切换', 'Storage location changed'))}>{t('更改位置…', 'Change Location…')}</button>
+            </Row>
+            {storageInfo?.canRelocate && <div className="ax-storage-note"><small>{t(
+              '选择一个空文件夹，应用会把当前数据库和全部附件完整复制过去并立即切换；原位置的数据会保留，可自行备份或删除。',
+              'Choose an empty folder. Note copies the database and all attachments there and switches immediately; the previous folder is kept for you to back up or remove.',
+            )}</small></div>}
+            {storageInfo && !storageInfo.canRelocate && <div className="ax-storage-note"><small>{t(
+              '当前通过数据库或附件路径覆盖启动，无法在应用内更改保存位置。',
+              'The workspace was started with a database or attachment path override, so its location cannot be changed here.',
+            )}</small></div>}
+          </Section>
+          <Section title={t('本地 Markdown 文件', 'Local Markdown Files')}>
+            <Row title={t('独立 .md 文件镜像', 'Standalone .md file mirror')}>
+              <span className="ax-muted" role="status">{mirrorError ? t('无法读取', 'Unavailable')
+                : !mirror ? t('正在读取…', 'Checking…')
+                  : mirror.enabled ? t(`已镜像 ${mirror.mirroredCount} 篇`, `${mirror.mirroredCount} notes mirrored`) : t('未启用', 'Off')}</span>
+            </Row>
+            {mirror?.enabled && mirror.directory && <Row title={t('Markdown 文件夹', 'Markdown folder')}>
+              <span className="ax-storage-path" title={mirror.directory}>{mirror.directory}</span>
+            </Row>}
+            {mirror?.enabled && (mirror.lockedCount > 0 || mirror.deletedCount > 0) && <div className="ax-storage-note"><small>{t(
+              `加锁笔记不会写入（${mirror.lockedCount} 篇），回收站中的笔记会从镜像移除（${mirror.deletedCount} 篇）。`,
+              `Locked notes are never written (${mirror.lockedCount}); trashed notes are removed from the mirror (${mirror.deletedCount}).`,
+            )}</small></div>}
+            <Row title={t('选择镜像文件夹', 'Choose mirror folder')}>
+              <button type="button" className="ax-button" disabled={effectiveBusy || !isTauri()}
+                onClick={() => void pickMirrorFolder()}>{mirror?.enabled ? t('更换文件夹…', 'Change Folder…') : t('选择文件夹…', 'Choose Folder…')}</button>
+            </Row>
+            {mirror?.enabled && <Row title={t('立即同步', 'Sync now')}>
+              <button type="button" className="ax-button" disabled={effectiveBusy}
+                onClick={() => void run(async () => {
+                  const next = await syncMarkdownMirror();
+                  setMirror(next); setMirrorError('');
+                  return t(`已同步 ${next.mirroredCount} 篇笔记的 Markdown 文件`, `Synced ${next.mirroredCount} notes as Markdown files`);
+                }, t('Markdown 文件已同步', 'Markdown files synced'))}>{t('立即同步', 'Sync Now')}</button>
+            </Row>}
+            {mirror?.enabled && <Row title={t('关闭镜像', 'Turn off mirror')}>
+              <button type="button" className="ax-button" disabled={effectiveBusy}
+                onClick={() => void run(async () => {
+                  const next = await configureMarkdownMirror(null);
+                  setMirror(next); setMirrorError('');
+                  return t('已关闭 Markdown 镜像并移除生成的文件', 'Markdown mirror disabled and generated files removed');
+                }, t('已关闭 Markdown 镜像', 'Markdown mirror disabled'))}>{t('关闭镜像', 'Turn Off')}</button>
+            </Row>}
+            <div className="ax-storage-note"><small>{t(
+              '单向镜像：SQLite 仍是主存储。每次新建、保存、重命名或删除笔记时，会在所选文件夹生成/更新/移除独立的 .md 文件，可用其他软件打开、复制或备份。外部修改会在下次同步时被覆盖；加锁笔记不会写入；图片附件与高亮等富文本格式可能无法完整保留。',
+              'One-way mirror: SQLite stays authoritative. Each create, save, rename, or delete updates or removes standalone .md files in the chosen folder, which other apps can open, copy, or back up. External edits are overwritten on the next sync; locked notes are never written; image attachments and some rich formatting may not round-trip.',
+            )}</small></div>
+          </Section>
           <Section title={t('导入与导出', 'Import & Export')}>
             <Row title={t('Markdown、纯文本或富文本', 'Markdown, Plain Text, or Rich Text')}>
               <button type="button" className="ax-button" disabled={effectiveBusy}

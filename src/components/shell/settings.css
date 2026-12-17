@@ -180,6 +180,9 @@
 .ax-settings-dialog .ax-setting-row > div:first-child { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ax-settings-dialog .ax-setting-row small { color: var(--ax-text-secondary, var(--text-secondary, #777)); font-size: 10.5px; max-width: 230px; line-height: 1.4; }
 .ax-settings-dialog .ax-setting-row + .ax-setting-row { border-top: 0; }
+.ax-settings-dialog .ax-storage-path { max-width: 340px; overflow-wrap: anywhere; text-align: right; font-size: 12px; line-height: 1.4; color: var(--ax-text-secondary, #777); }
+.ax-settings-dialog .ax-storage-note { padding: 0 10px 9px; }
+.ax-settings-dialog .ax-storage-note small { display: block; color: var(--ax-text-secondary, #777); font-size: 10.5px; line-height: 1.45; }
 .ax-settings-dialog .ax-setting-row + .ax-setting-row::before,
 .ax-settings-dialog .ax-font-preview::before {
   content: "";

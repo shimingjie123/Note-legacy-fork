@@ -3,6 +3,7 @@
 mod picker;
 pub(crate) mod retention;
 mod selector;
+pub(crate) mod storage;
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, WebviewWindow};

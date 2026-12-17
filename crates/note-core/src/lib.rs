@@ -26,6 +26,7 @@ mod formula;
 mod history;
 mod localization;
 mod managed_store;
+mod mirror;
 mod notes;
 mod page_tree;
 mod pages;
@@ -38,6 +39,7 @@ mod tags;
 mod templates;
 mod util;
 mod workspace;
+mod workspace_copy;
 mod workspace_query;
 
 mod error;
@@ -106,6 +108,28 @@ impl NoteStore {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Copy the live workspace into an empty user-chosen folder. The original
+    /// workspace stays untouched; the host opens the returned database path.
+    pub fn copy_workspace_into(&self, destination: &Path) -> Result<Value> {
+        workspace_copy::copy_workspace(&self.conn, destination)
+    }
+
+    fn sync_mirror(&mut self) {
+        match mirror::sync_if_enabled(&self.conn) {
+            Ok(Some(value)) => {
+                if let Some(warnings) = value["warnings"].as_array() {
+                    for warning in warnings {
+                        if let Some(text) = warning.as_str() {
+                            self.maintenance_warnings.push(format!("Markdown mirror: {text}"));
+                        }
+                    }
+                }
+            }
+            Ok(None) => {}
+            Err(error) => self.maintenance_warnings.push(format!("Markdown mirror: {error}")),
+        }
     }
 
     /// Flush WAL state and write a standalone pre-update SQLite snapshot beside the workspace.
@@ -233,6 +257,7 @@ impl NoteStore {
         }
         let files = asset_files::FileTransaction::begin()?;
         if operation.starts_with("backup.") || operation == "database.import" {
+            let mirror_config = mirror::capture_config(&self.conn).ok();
             let value = match backups::execute(&mut self.conn, &operation, &payload) {
                 Ok(value) => value,
                 Err(error) => return Err(self.recover(files, error, false)),
@@ -250,6 +275,16 @@ impl NoteStore {
                 if let Err(error) = notes::invalidate_fts_cache(&self.conn) {
                     self.maintenance_warnings.push(error.to_string());
                 }
+                // Mirror configuration is device-local: keep this device's
+                // setting and discard any path that arrived inside the file.
+                if let Some(config) = mirror_config {
+                    if let Err(error) = mirror::restore_config(&self.conn, config) {
+                        self.maintenance_warnings.push(format!("Markdown mirror: {error}"));
+                    }
+                } else if let Err(error) = mirror::strip_from_backup(&self.conn) {
+                    self.maintenance_warnings.push(format!("Markdown mirror: {error}"));
+                }
+                self.sync_mirror();
             }
             return Ok(value);
         }
@@ -316,6 +351,10 @@ impl NoteStore {
                         }
                     }
                 }
+                if changed {
+                    // Mirror failures never fail the committed note operation.
+                    self.sync_mirror();
+                }
                 Ok(value)
             }
             Err(error) => {
@@ -370,6 +409,13 @@ impl NoteStore {
             },
             "doctor" => catalog::doctor(&self.conn,&self.path,payload,&self.maintenance_warnings),
             "catalog.snapshot" => catalog::snapshot(&self.conn,payload,self.revision),
+            "workspace.location" => {
+                let database = if self.path == Path::new(":memory:") { Value::Null } else { json!(self.path.to_string_lossy()) };
+                let directory = self.path.parent().filter(|path| !path.as_os_str().is_empty())
+                    .map(|path| path.to_string_lossy().into_owned());
+                let attachments = asset_files::root(&self.conn).ok().map(|path| path.to_string_lossy().into_owned());
+                Ok(json!({"databasePath": database, "workspacePath": directory, "attachmentsPath": attachments}))
+            }
             "note.list" if self.client == Client::PublicCli => notes::list_rows(&self.conn,payload,true),
             "note.get" => crypto::note_get(&self.conn,&mut self.sessions,util::required_str(payload,"id")?),
             "note.compileToCanvas" => {
@@ -410,6 +456,7 @@ impl NoteStore {
             _ if operation.starts_with("security.") =>
                 crypto::execute(&self.conn,&mut self.sessions,operation,payload),
             _ if operation.starts_with("settings.") => settings::execute(&self.conn,operation,payload),
+            _ if operation.starts_with("mirror.") => mirror::execute(&self.conn,operation,payload),
             _ if operation.starts_with("attachment.") => {
                 let valid = crypto::validated_unlocked_ids(&self.conn,&mut self.sessions)?;
                 attachment_commands::execute(&self.conn,&mut self.sessions,operation,payload,&valid)
@@ -456,7 +503,8 @@ fn is_read_only(operation: &str) -> bool {
         "workspace.query" | "workspace.summary" | "workspace.formula.evaluate" |
         "workspace.export" | "workspace.export.csv" | "workspace.export.markdown" |
         "pages.todos" | "blocks.synced.references" | "settings.resolvedLanguage" | "topology.findByNote" |
-        "smart-folder.evaluate" | "tag.notes" | "attachment.source" | "attachment.export" | "template.preview"
+        "smart-folder.evaluate" | "tag.notes" | "attachment.source" | "attachment.export" | "template.preview" |
+        "mirror.status" | "workspace.location"
     ) || operation.ends_with(".list") || operation.ends_with(".get") ||
         operation.ends_with(".export") || operation.ends_with(".backlinks")
 }

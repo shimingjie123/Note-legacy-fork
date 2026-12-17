@@ -137,6 +137,27 @@ impl NoteStore {
         Self::open_owned(root.join(label).join("Notes.sqlite"), true)
     }
 
+    /// Reopen a user-chosen managed workspace after the native host has copied
+    /// and validated its directory. Ownership keeps automatic retention scoped
+    /// to this exact database file and its private Attachments directory.
+    pub fn open_managed_custom(path: &Path) -> Result<Self> {
+        require_private_attachments()?;
+        if !path.is_absolute() || path.components().any(|part| matches!(part, Component::ParentDir))
+            || path.file_name().and_then(|name| name.to_str()) != Some("notes.sqlite") {
+            return Err(Error::Message("Invalid managed database selector".into()));
+        }
+        let directory = path.parent().ok_or_else(|| Error::Message("Missing workspace directory".into()))?;
+        check_directory(directory, false)?;
+        let canonical = directory.canonicalize()?;
+        if canonical != directory {
+            return Err(Error::Message("The managed workspace directory changed".into()));
+        }
+        if path != canonical.join("notes.sqlite") {
+            return Err(Error::Message("The managed workspace selector must be canonical".into()));
+        }
+        Self::open_owned(path.to_path_buf(), true)
+    }
+
     fn open_owned(path: PathBuf, existing: bool) -> Result<Self> {
         let before = check_layout(&path, existing)?;
         let mut store = Self::open(&path)?;
