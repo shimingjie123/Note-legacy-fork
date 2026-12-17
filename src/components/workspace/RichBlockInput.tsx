@@ -175,6 +175,9 @@ function offsetToPmPos(doc: ProseMirrorNode, targetOffset: number): number {
 }
 function detectBlockPrefixOnSpace(before: string): BlockMarkdownMatch | null {
   const normalized = before.replace(/\u00A0/g, ' ');
+  if (normalized === '######') return { type: 'heading6', removeLength: before.length };
+  if (normalized === '#####') return { type: 'heading5', removeLength: before.length };
+  if (normalized === '####') return { type: 'heading4', removeLength: before.length };
   if (normalized === '###') return { type: 'heading3', removeLength: before.length };
   if (normalized === '##') return { type: 'heading2', removeLength: before.length };
   if (normalized === '#') return { type: 'heading1', removeLength: before.length };
@@ -195,6 +198,9 @@ function placeholderForBlockType(type: BlockType): string {
     case 'heading1': return t('标题 1', 'Heading 1');
     case 'heading2': return t('标题 2', 'Heading 2');
     case 'heading3': return t('标题 3', 'Heading 3');
+    case 'heading4': return t('标题 4', 'Heading 4');
+    case 'heading5': return t('标题 5', 'Heading 5');
+    case 'heading6': return t('标题 6', 'Heading 6');
     case 'bulletList':
     case 'numberedList': return t('列表项', 'List item');
     case 'todo': return t('待办事项', 'To-do');
@@ -205,9 +211,10 @@ function placeholderForBlockType(type: BlockType): string {
   }
 }
 
-export function RichBlockInput({ block, focused, focusTarget, readOnly = false, beforeFlush, onChange, onSelectionChange, onEnter, onBoundary, onIndent, onFocus, onOpenNote, onSlashKey, onMarkdownConvert }: {
+export function RichBlockInput({ block, focused, focusTarget, readOnly = false, beforeFlush, editorRegistry, onEditorRegistryChange, onChange, onSelectionChange, onEnter, onBoundary, onIndent, onFocus, onOpenNote, onSlashKey, onMarkdownConvert }: {
   block: PageBlock; focused?: boolean; focusTarget?: BlockFocusTarget; readOnly?: boolean;
   beforeFlush?: Set<() => void>;
+  editorRegistry?: Map<string, import('@tiptap/core').Editor>; onEditorRegistryChange?: () => void;
   onChange: (text: string, runs: TextRun[], beforeSelection: BlockTextSelection, textGroup: symbol) => void;
   onSelectionChange?: (selection: BlockTextSelection) => void;
   onEnter: (selection: BlockTextSelection) => void;
@@ -463,6 +470,15 @@ export function RichBlockInput({ block, focused, focusTarget, readOnly = false, 
     onBlur: () => { typing.current = null; setSelection(false); },
   }, [block.id, readOnly]);
   editorRef.current = editor;
+  useLayoutEffect(() => {
+    if (!editorRegistry || !editor) return;
+    editorRegistry.set(block.id, editor);
+    onEditorRegistryChange?.();
+    return () => {
+      if (editorRegistry.get(block.id) === editor) editorRegistry.delete(block.id);
+      onEditorRegistryChange?.();
+    };
+  }, [editor, editorRegistry, block.id, onEditorRegistryChange]);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     editor.view.dispatch(editor.state.tr.setMeta('placeholder', true).setMeta('addToHistory', false));

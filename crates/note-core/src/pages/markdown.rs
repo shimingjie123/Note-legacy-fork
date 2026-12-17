@@ -45,6 +45,9 @@ fn render_blocks(list:&[Value],indent:usize,out:&mut Vec<String>){
             "heading1"=>out.push(format!("{pad}# {text}")),
             "heading2"=>out.push(format!("{pad}## {text}")),
             "heading3"=>out.push(format!("{pad}### {text}")),
+            "heading4"=>out.push(format!("{pad}#### {text}")),
+            "heading5"=>out.push(format!("{pad}##### {text}")),
+            "heading6"=>out.push(format!("{pad}###### {text}")),
             "todo"=>out.push(format!("{pad}- [{}] {text}",if boolean(block,"isChecked",false){"x"}else{" "})),
             "bulletList"=>out.push(format!("{pad}- {text}")),
             "numberedList"=>out.push(format!("{pad}{counter}. {text}")),
@@ -114,7 +117,7 @@ fn append_document(list:&[Value],indent:usize,paragraphs:&mut Vec<Value>,segment
         let kind=string(block,"type").unwrap_or("paragraph");
         let id=string(block,"id").map(str::to_owned).unwrap_or_else(crate::util::new_id);
         let style=match kind{
-            "paragraph"=>"body","heading1"=>"heading","heading2"|"heading3"|"toggle"=>"subheading",
+            "paragraph"=>"body","heading1"=>"heading","heading2"|"heading3"|"toggle"=>"subheading","heading4"=>"heading4","heading5"=>"heading5","heading6"=>"heading6",
             "todo"=>"checklist","bulletList"|"subpageLink"|"mindMapEmbed"=>"bulletList","numberedList"=>"numberedList",
             "callout"|"quote"=>"blockQuote","codeBlock"=>"monostyled",_=>""
         };
@@ -161,7 +164,7 @@ pub(super) fn from_document(document:&Value,title:&str)->Vec<Value>{
                 if !skipped_title&&style=="title"&&text.trim()==title.trim(){skipped_title=true;continue;}
                 skipped_title=true;
                 let kind=match style{
-                    "title"|"heading"=>"heading1","subheading"=>"heading2","heading4"|"heading5"|"heading6"=>"heading3","monostyled"=>"codeBlock",
+                    "title"|"heading"=>"heading1","subheading"=>"heading2","heading4"=>"heading4","heading5"=>"heading5","heading6"=>"heading6","monostyled"=>"codeBlock",
                     "blockQuote"=>"quote","checklist"=>"todo","bulletList"|"dashedList"=>"bulletList","numberedList"=>"numberedList",_=>"paragraph"
                 };
                 let mut block=blocks::paragraph(&text);block["type"]=json!(kind);
@@ -223,7 +226,10 @@ pub(super) fn parse(markdown: &str) -> Vec<Value> {
             continue;
         }
         if trimmed.is_empty() { continue; }
-        let (kind, text, checked) = if let Some(text) = trimmed.strip_prefix("### ") { ("heading3", text, false) }
+        let (kind, text, checked) = if let Some(text) = trimmed.strip_prefix("###### ") { ("heading6", text, false) }
+        else if let Some(text) = trimmed.strip_prefix("##### ") { ("heading5", text, false) }
+        else if let Some(text) = trimmed.strip_prefix("#### ") { ("heading4", text, false) }
+        else if let Some(text) = trimmed.strip_prefix("### ") { ("heading3", text, false) }
         else if let Some(text) = trimmed.strip_prefix("## ") { ("heading2", text, false) }
         else if let Some(text) = trimmed.strip_prefix("# ") { ("heading1", text, false) }
         else if let Some(text) = trimmed.strip_prefix("- [x] ").or_else(|| trimmed.strip_prefix("- [X] ")) { ("todo", text, true) }

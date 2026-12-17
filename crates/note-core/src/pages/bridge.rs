@@ -95,7 +95,7 @@ impl MapCompiler<'_>{
             if kind=="syncedBlock"{self.append(&array(block,"children"),forced,inherited);continue;}
             let raw=blocks::own_text(block).trim().to_owned();
             if raw.is_empty()&&array(block,"children").is_empty(){continue;}
-            let level=match kind{"heading1"=>Some(1),"heading2"=>Some(2),"heading3"=>Some(3),_=>None};
+            let level=match kind{"heading1"=>Some(1),"heading2"=>Some(2),"heading3"=>Some(3),"heading4"=>Some(4),"heading5"=>Some(5),"heading6"=>Some(6),_=>None};
             if forced.is_none(){
                 if let Some(level)=level{
                     while self.sections.len()>1&&self.sections.last().is_some_and(|(current,_)|*current>=level){self.sections.pop();}
@@ -152,7 +152,7 @@ pub(super) fn generate_map(conn:&Connection,payload:&Value)->Result<Value>{
 
 fn display_name(kind:&str)->&str{
     match kind{
-        "heading1"=>"Heading 1","heading2"=>"Heading 2","heading3"=>"Heading 3","todo"=>"To-do",
+        "heading1"=>"Heading 1","heading2"=>"Heading 2","heading3"=>"Heading 3","heading4"=>"Heading 4","heading5"=>"Heading 5","heading6"=>"Heading 6","todo"=>"To-do",
         "bulletList"=>"Bulleted List","numberedList"=>"Numbered List","toggle"=>"Toggle","callout"=>"Callout",
         "quote"=>"Quote","codeBlock"=>"Code","equation"=>"Equation","subpageLink"=>"Page Link",
         "inlineDatabase"=>"Inline Database","mindMapEmbed"=>"Mind Map","bookmark"=>"Bookmark","simpleTable"=>"Table",

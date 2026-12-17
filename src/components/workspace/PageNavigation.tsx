@@ -182,13 +182,14 @@ export function PageOutline({ headings, activeId, pinned, onPin, onJump, metrics
     <button className="ax-outline-ticks" aria-label={t('展开目录大纲', 'Open Outline')} title={t('目录大纲', 'Outline')} onClick={onPin}>
       {headings.length === 1
         ? <ListTree size={13} aria-hidden="true" />
-        : headings.map(item => <i key={item.id} className={item.id === current ? 'is-active' : ''} style={{ width: item.level === 1 ? 18 : item.level === 2 ? 13 : 9 }} />)}
+        : headings.map(item => <i key={item.id} className={item.id === current ? 'is-active' : ''} style={{ width: Math.max(6, 18 - (Math.min(item.level, 6) - 1) * 2.4) }} />)}
     </button>
     <div className="ax-outline-card">
       <header><ListTree size={14} />{t('目录大纲', 'Outline')}<IconButton icon={Pin} active={pinned}
         label={pinned ? t('取消固定大纲', 'Unpin Outline') : t('固定展开大纲', 'Pin Outline Open')} onClick={onPin} /></header>
       <div>{headings.map(item => <button key={item.id} className={item.id === current ? 'is-active' : ''}
-        style={{ paddingInlineStart: 10 + (item.level - 1) * 12 }} onClick={() => onJump(item.id)}>{item.title}</button>)}</div>
+        aria-current={item.id === current ? 'location' : undefined}
+        style={{ paddingInlineStart: 10 + (Math.min(item.level, 6) - 1) * 10 }} onClick={() => onJump(item.id)}>{item.title}</button>)}</div>
       <footer>{metrics.words} {t('字', metrics.words === 1 ? 'word' : 'words')} · {t('约 ' + metrics.minutes + ' 分钟阅读', metrics.minutes + ' min read')}
         {metrics.todos > 0 && <span>{metrics.done}/{metrics.todos} ✓</span>}</footer>
     </div>

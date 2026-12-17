@@ -171,7 +171,7 @@ fn own_text(block:&Value)->String{
 }
 fn block_name(kind:&str)->&str{
     match kind{
-        "heading1"|"heading"=>"Heading 1","heading2"=>"Heading 2","heading3"=>"Heading 3",
+        "heading1"|"heading"=>"Heading 1","heading2"=>"Heading 2","heading3"=>"Heading 3","heading4"=>"Heading 4","heading5"=>"Heading 5","heading6"=>"Heading 6",
         "todo"|"checkListItem"|"checklist"=>"To-do List","bulletList"|"bulletListItem"=>"Bulleted List",
         "numberedList"|"numberedListItem"=>"Numbered List","toggle"|"toggleListItem"=>"Toggle List","callout"=>"Callout",
         "quote"|"studyExcerptEmbed"=>"Quote","codeBlock"=>"Code Block","equation"=>"Math Equation","subpageLink"|"pageLink"=>"Subpage Link",

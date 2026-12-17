@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { ChevronLeft, CircleEllipsis, CircleX, ListChecks, Plus, Search, SquarePen, Table2, Paperclip, Link, PenTool, Mic, Sigma, Minus, List, Columns3, Workflow, Grid2X2, Undo2 } from 'lucide-react';
+import { ChevronLeft, CircleEllipsis, CircleX, ListChecks, Plus, Search, SquarePen, Table2, Paperclip, Link, PenTool, Mic, Sigma, Minus, List, Columns3, Workflow, Grid2X2, Undo2, Lock, LockOpen } from 'lucide-react';
 import { SidebarLeftSymbol } from '../sidebar/ui';
 import { IconButton } from '../common/IconButton';
 import { Dropdown } from '../common/Dropdown';
@@ -12,6 +12,7 @@ import type { EditorCommandName } from '../editor/types';
 
 interface Props {
   sidebarVisible: boolean; inspectorVisible: boolean; canEdit: boolean; showEditorTools: boolean; canGoBack: boolean;
+  readOnlyMode?: boolean; canToggleReadOnly?: boolean; onToggleReadOnly?: () => void;
   canConvertToPage: boolean; onConvertToPage: () => void; onCompileToPad: () => void;
   showInspectorToggle?: boolean; showNewNote: boolean; zoomScale?: number; searchOpen?: boolean;
   searchQuery: string; searchCount: number; onClearSearch: () => void;
@@ -23,6 +24,7 @@ type SearchSize = 'full' | 'compact' | 'minimal';
 
 export function Toolbar({
   sidebarVisible, inspectorVisible, canEdit, showEditorTools, canGoBack, canConvertToPage,
+  readOnlyMode = false, canToggleReadOnly = false, onToggleReadOnly,
   onConvertToPage, onCompileToPad, showInspectorToggle = showEditorTools, showNewNote, zoomScale = 1, searchOpen = false, searchQuery, searchCount, onClearSearch, nodeFlowLabel,
   onSidebar, onInspector, onBack, onNew, onSearch, onEditorCommand, moreItems,
 }: Props) {
@@ -104,8 +106,12 @@ export function Toolbar({
     <div ref={actions} className="ax-toolbar-actions">
       {showNewNote && <IconButton label={t('新建笔记', 'New Note') + ' (' + modifier + 'N)'} onClick={onNew}><SquarePen size={16.5} strokeWidth={1.5} /></IconButton>}
       {showEditorTools && <>
-        <IconButton label={t('核对清单', 'Checklist') + ' (' + shortcutLabel('L', { shift: true }) + ')'} disabled={!canEdit}
-          preserveSelection onClick={() => onEditorCommand('checklist')}><ListChecks size={17} strokeWidth={1.55} /></IconButton>
+        <IconButton label={readOnlyMode
+          ? t('只读模式 · 点击切换为编辑', 'Read-only · Switch to Edit')
+          : t('编辑模式 · 点击切换为只读', 'Editing · Switch to Read-only')}
+          active={readOnlyMode} disabled={!canToggleReadOnly} onClick={() => onToggleReadOnly?.()}>
+          {readOnlyMode ? <Lock size={16.5} strokeWidth={1.65} /> : <LockOpen size={17} strokeWidth={1.55} />}
+        </IconButton>
         <Dropdown label={t('插入', 'Insert')} disabled={!canEdit} trigger={<Plus size={17} strokeWidth={1.7} />} items={insert}
           help={t('插入待办、数据库、表格、附件、链接、手绘、语音、公式或节点流图', 'Insert checklist, database, table, attachment, link, sketch, audio, math, or Node Flow')}
           minWidth={288} maxWidth={340} maxHeight={640} resignFirstResponderOnOpen={false} />

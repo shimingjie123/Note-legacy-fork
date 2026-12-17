@@ -103,6 +103,16 @@ export function DocTextSymbol({ className = 'ax-sidebar-row-icon is-doc', size }
     <path d="M4.85 8.9H10.8M4.85 11.25H10.8M4.85 13.6H8.3" strokeWidth="1.18" strokeLinecap="round" />
   </svg>;
 }
+/** Block page: softly filled page with a small masonry block motif. */
+export function BlockPageSymbol({ className = 'ax-sidebar-row-icon is-doc is-block-page' }: { className?: string; size?: number }) {
+  return <svg className={className} viewBox="0 0 16 18" fill="none" aria-hidden="true">
+    <path d="M3.55 1.5H9.65L13.9 5.75V15.45C13.9 16.5 13.05 17.35 12 17.35H3.55C2.5 17.35 1.65 16.5 1.65 15.45V3.4C1.65 2.35 2.5 1.5 3.55 1.5Z" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+    <path d="M9.45 1.62V4.7C9.45 5.3 9.93 5.78 10.53 5.78H13.7" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="4.15" y="8.05" width="6" height="1.65" rx="0.78" fill="currentColor" fillOpacity="0.82" />
+    <rect x="4.15" y="11.15" width="2.65" height="2.65" rx="0.72" fill="currentColor" fillOpacity="0.46" />
+    <rect x="7.5" y="11.15" width="2.65" height="2.65" rx="0.72" fill="currentColor" fillOpacity="0.86" />
+  </svg>;
+}
 /** Imported HTML document: a softly filled page with a crisp `</>` mark. */
 function HtmlFileSymbol({ className = 'ax-sidebar-row-icon is-doc is-origin-html' }: { className?: string }) {
   return <svg className={className} viewBox="0 0 16 18" fill="none" aria-hidden="true">
@@ -176,6 +186,7 @@ export function PaintbrushPointedSymbol({ size = 14.5, strokeWidth = 1.5 }: { si
 export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocked'> }) {
   const trimmed = row.icon.trim();
   const isNote = row.kind === 'notes';
+  const isBlockPage = row.kind === 'notion';
   let glyph: ReactNode;
   if (row.isLocked) {
     glyph = <LockDocSymbol className={isNote ? 'ax-sidebar-row-icon is-doc is-note' : 'ax-sidebar-row-icon is-doc'} />;
@@ -183,6 +194,8 @@ export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocke
     glyph = <span className="ax-sidebar-page-icon" aria-hidden="true">{trimmed}</span>;
   } else if (row.kind === 'folder') {
     glyph = <FolderSymbol />;
+  } else if (isBlockPage && ['', 'doc', 'doc.text', 'doc.richtext', 'note.text'].includes(trimmed)) {
+    glyph = <BlockPageSymbol />;
   } else if (trimmed === 'origin.html') {
     glyph = <HtmlFileSymbol />;
   } else if (trimmed === 'origin.markdown') {

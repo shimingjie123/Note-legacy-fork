@@ -1,5 +1,6 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
+import type { Editor } from '@tiptap/core';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { save } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
@@ -9,10 +10,11 @@ import { writeClipboardText } from '../common/clipboard';
 import { useBlockHistory } from './useBlockHistory';
 import { workspaceRequest as request } from './api';
 import { reconcilePageDraft, workspaceApi } from './api';
-import type { BlockPage, WorkspaceDatabase } from './domain';
+import type { BlockPage, BlockType, PageBlock, WorkspaceDatabase } from './domain';
 import { makeBlock } from './domain';
-import { headingList, walkBlocks } from './blockTreeModel';
+import { headingList, updateBlock, walkBlocks } from './blockTreeModel';
 import { BlockTree } from './BlockTree';
+import { BlockFormatToolbar } from './BlockFormatToolbar';
 import { PageBadge, PageBreadcrumbs, PageOutline, SubpageIndex, pageMetrics, usePageRelations } from './PageNavigation';
 import type { PageNavigationProps } from './PageNavigation';
 import { STUDIO_PAGE_SPECS } from './studioPageCatalog';
@@ -90,7 +92,11 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
   const articleRef = useRef<HTMLElement>(null);
   const readOnly = draft.properties.isLocked === '1';
   latestTitleRef.current = { readOnly, title: draft.title, change };
-  const { tree, onKeyDownCapture, clearHistory } = useBlockHistory(draft, change, articleRef, readOnly);
+  const { tree, onKeyDownCapture, clearHistory, undo, redo } = useBlockHistory(draft, change, articleRef, readOnly);
+  const blockEditors = useRef(new Map<string, Editor>());
+  const [blockEditorTick, bumpBlockEditorTick] = useState(0);
+  const bumpBlockEditors = useCallback(() => bumpBlockEditorTick(value => value + 1), []);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const clearHistoryRef = useRef(clearHistory); clearHistoryRef.current = clearHistory;
   const lastServerUpdatedAtRef = useRef(page.updatedAt);
   useEffect(() => {
@@ -180,8 +186,8 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [location, draft.id, draft.blocks, onError]);
   const deferredBlocks = useDeferredValue(draft.blocks);
-  const allDeferredHeadings = useMemo(() => headingList(deferredBlocks), [deferredBlocks]);
-  const headings = useMemo(() => allDeferredHeadings.filter(heading => heading.title.trim()), [allDeferredHeadings]);
+  const allHeadings = useMemo(() => headingList(draft.blocks), [draft.blocks]);
+  const headings = useMemo(() => allHeadings.filter(heading => heading.title.trim()), [allHeadings]);
   const [activeHeading, setActiveHeading] = useState<string | null>(null);
   const metrics = useMemo(() => pageMetrics(deferredBlocks), [deferredBlocks]);
   const [attachmentsRoot, setAttachmentsRoot] = useState<string | null>(null);
@@ -242,10 +248,58 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
       change(value => value.coverStyle === rawCover ? { ...value, coverStyle: resolvedLegacyCover.managedRef } : value);
     }
   }, [readOnly, draft.coverStyle, draft.id, resolvedLegacyCover, change]);
+  const jumpLockRef = useRef<number | null>(null);
+  useEffect(() => {
+    setActiveHeading(null);
+    if (jumpLockRef.current !== null) {
+      window.clearTimeout(jumpLockRef.current);
+      jumpLockRef.current = null;
+    }
+  }, [draft.id]);
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (jumpLockRef.current !== null) return;
+      if (!headings.length) {
+        setActiveHeading(current => current === null ? current : null);
+        return;
+      }
+      let current = headings[0].id;
+      const threshold = scroller.getBoundingClientRect().top + Math.min(140, scroller.clientHeight * 0.22);
+      for (const heading of headings) {
+        const element = scroller.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(heading.id)}"]`);
+        if (!element) continue;
+        if (element.getBoundingClientRect().top <= threshold) current = heading.id;
+        else break;
+      }
+      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) current = headings[headings.length - 1].id;
+      setActiveHeading(previous => previous === current ? previous : current);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    scroller.addEventListener('scroll', schedule, { passive: true });
+    schedule();
+    return () => {
+      scroller.removeEventListener('scroll', schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [headings, draft.id]);
   const jump = (id: string) => {
     setActiveHeading(id);
-    document.getElementById('ax-block-' + id)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const scroller = scrollRef.current;
+    const target = scroller?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
+    if (!scroller || !target) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (jumpLockRef.current !== null) window.clearTimeout(jumpLockRef.current);
+    jumpLockRef.current = window.setTimeout(() => { jumpLockRef.current = null; }, reduceMotion ? 0 : 520);
+    const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - Math.min(120, scroller.clientHeight * 0.18);
+    scroller.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
   };
+  useEffect(() => () => {
+    if (jumpLockRef.current !== null) window.clearTimeout(jumpLockRef.current);
+  }, []);
   const displayTitle = titleComposingText ?? draft.title;
   useLayoutEffect(() => {
     const title = titleRef.current;
@@ -296,6 +350,43 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
   });
   const sources = useMemo<BlockContext['sources']>(() => new Map(), [draft.id]);
   const context: BlockContext = { sources, beforeFlush: beforeFlushRef.current, pageId: draft.id, pages, databases, allBlocks: draft.blocks, revealBlockId, onOpenPage, onOpenNote, onOpenMap, onError, onCatalogChange };
+  // The block toolbar targets the focused block, or the first text block when only page chrome is focused.
+  const convertibleTypes = new Set<BlockType>(['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'todo', 'bulletList', 'numberedList', 'toggle', 'callout', 'quote']);
+  const flatBlocks = walkBlocks(draft.blocks);
+  const focusedBlock = tree.focusedId ? flatBlocks.find(block => block.id === tree.focusedId) ?? null : null;
+  const styleBlock = focusedBlock
+    ? (convertibleTypes.has(focusedBlock.type) ? focusedBlock : null)
+    : flatBlocks.find(block => convertibleTypes.has(block.type)) ?? null;
+  const activeEditor = tree.focusedId ? blockEditors.current.get(tree.focusedId) ?? null : null;
+  void blockEditorTick;
+  const convertActiveBlock = (type: BlockType) => {
+    const target = focusedBlock ?? styleBlock;
+    if (readOnly || !target || !convertibleTypes.has(target.type) || target.type === type) return;
+    const initial = makeBlock(type);
+    const replacement: PageBlock = {
+      ...target, type,
+      isChecked: type === 'todo' ? target.isChecked : false,
+      colorTone: type === 'callout' && target.colorTone === 'default' ? 'blue' : target.colorTone,
+      children: target.children,
+      metadata: { ...initial.metadata, ...target.metadata },
+    };
+    let nextBlocks: PageBlock[];
+    if (target.type === 'toggle' && type !== 'toggle' && target.children.length) {
+      const hoisted = target.children.map(child => ({ ...child, indentLevel: 0 }));
+      const replace = (list: PageBlock[]): PageBlock[] => list.flatMap(block => block.id === target.id ? [replacement, ...hoisted] : [{
+        ...block, children: replace(block.children), columns: block.columns.map(column => ({ ...column, blocks: replace(column.blocks) })),
+      }]);
+      nextBlocks = replace(draft.blocks);
+    } else {
+      nextBlocks = updateBlock(draft.blocks, target.id, () => replacement);
+    }
+    tree.onChange(nextBlocks, undefined, target.id);
+  };
+  const indentActiveBlock = (delta: number) => {
+    const target = focusedBlock ?? styleBlock;
+    if (readOnly || !target || !convertibleTypes.has(target.type)) return;
+    tree.onChange(updateBlock(draft.blocks, target.id, block => ({ ...block, indentLevel: Math.max(0, Math.min(6, block.indentLevel + delta)) })), undefined, target.id);
+  };
   const imageStyle = coverImage(effectiveCover, attachmentsRoot);
   const coverKey = draft.coverStyle?.replace(/^blue$/, 'ocean').replace(/^green$/, 'sage').replace(/^purple$/, 'dusk').replace(/^orange$/, 'sunset')
     .replace(/^(amber|yellow)$/, 'sand').replace(/^pink$/, 'rose').replace(/^teal$/, 'aurora').replace(/^gray$/, 'graphite') || 'paper';
@@ -387,7 +478,10 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
       </>}</Popover>
       </div>
     </header>
-    <div className="ax-page-scroll">
+    {!readOnly && <BlockFormatToolbar block={styleBlock} editor={activeEditor} readOnly={readOnly}
+      canConvert={!!styleBlock} onConvert={convertActiveBlock} onIndent={indentActiveBlock} onUndo={undo} onRedo={redo} />}
+    <div className="ax-page-body">
+    <div className="ax-page-scroll" ref={scrollRef}>
       {draft.coverStyle && <div className="ax-page-cover" data-cover={coverKey} style={imageStyle}>{!readOnly && <div>{coverPicker}</div>}</div>}
       <div className={`ax-page-document ${draft.coverStyle ? 'has-cover' : ''} ${hasIcon ? 'has-icon' : ''}`}>
         <header className="ax-page-hero">{hasIcon && (readOnly ? <div className="ax-page-hero-icon"><PageBadge icon={draft.icon} size={draft.coverStyle ? 68 : 56} /></div> : iconPicker)}
@@ -444,8 +538,9 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
           <SubpageIndex entries={children} readOnly={readOnly} onCreateChild={navigation.onCreateChild}
             creating={navigation.creating} onNavigate={navigation.onNavigate} onOpenNote={navigation.onOpenNote} />
         </header>
-        <DeferredHeadingsContext.Provider value={allDeferredHeadings}>
+        <DeferredHeadingsContext.Provider value={allHeadings}>
         <BlockTree readOnly={readOnly} blocks={draft.blocks} context={context} {...tree}
+          editorRegistry={blockEditors.current} onEditorRegistryChange={bumpBlockEditors}
           onFocus={(id, target) => { focusBlock(id, target); if (headings.some(heading => heading.id === id)) setActiveHeading(id); }} />
         </DeferredHeadingsContext.Provider>
         {!readOnly && <div className="ax-page-bottom-insert" aria-hidden="true" onMouseDown={event => {
@@ -465,6 +560,7 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     </div>
     <PageOutline headings={headings} activeId={activeHeading} metrics={metrics} hasCover={!!draft.coverStyle}
       pinned={outlinePinned} onPin={() => setOutlinePinned(value => !value)} onJump={jump} />
+    </div>
     {deleteOpen && <Modal title={t('删除页面？', 'Delete Page?')} onClose={() => setDeleteOpen(false)} footer={<>
       <button className="ax-secondary-button" onClick={() => setDeleteOpen(false)}>{t('取消', 'Cancel')}</button>
       <button className="ax-danger-button" onClick={() => {

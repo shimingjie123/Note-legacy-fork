@@ -83,7 +83,7 @@ export interface DatabaseViewProps {
   onDeleteColumn?: (columnId: string, targetColumnId: string) => Promise<void>;
   onError: (error: unknown) => void;
 }
-export type BlockType = 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'todo' | 'bulletList'
+export type BlockType = 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'heading4' | 'heading5' | 'heading6' | 'todo' | 'bulletList'
   | 'numberedList' | 'toggle' | 'callout' | 'quote' | 'codeBlock' | 'equation' | 'divider'
   | 'columnList' | 'subpageLink' | 'syncedBlock' | 'inlineDatabase' | 'mindMapEmbed'
   | 'tableOfContents' | 'bookmark' | 'simpleTable';

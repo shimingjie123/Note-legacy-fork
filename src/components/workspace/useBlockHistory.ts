@@ -105,7 +105,7 @@ export function useBlockHistory(page: BlockPage, change: (update: (current: Bloc
     journal.sig = '';
     journal.time = 0;
   };
-  return { onKeyDownCapture, clearHistory, tree: {
+  return { onKeyDownCapture, clearHistory, undo: () => stepBlockHistory('undo'), redo: () => stepBlockHistory('redo'), tree: {
     focusedId: focused, focusTarget, onFocus: focusBlock, onChange: setBlocks,
     onSelectionChange: (blockId: string, selection: BlockTextSelection) => { activeSelectionRef.current = { blockId, ...selection }; },
     onMove: (id: string, targetId: string, after: boolean) => {

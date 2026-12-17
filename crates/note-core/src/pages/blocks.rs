@@ -55,7 +55,7 @@ pub(super) fn stats(blocks:&[Value],text:&str)->Value{
         count+=1;
         let kind=string(block,"type").unwrap_or("paragraph");
         if kind=="todo"{todos+=1;if boolean(block,"isChecked",false){checked+=1;}}
-        if ["heading1","heading2","heading3"].contains(&kind){headings+=1;}
+        if ["heading1","heading2","heading3","heading4","heading5","heading6"].contains(&kind){headings+=1;}
     });
     json!({"blocks":count,"blockCount":count,"words":text.split_whitespace().count(),"characters":text.graphemes(true).count(),
         "todoTotal":todos,"todoCompleted":checked,"headings":headings})
@@ -64,7 +64,7 @@ pub(super) fn stats(blocks:&[Value],text:&str)->Value{
 pub(crate) fn headings(blocks:&[Value])->Value{
     let mut result=Vec::new();
     visit(blocks,&mut |block|{
-        if let Some(level)=match string(block,"type"){Some("heading1")=>Some(1),Some("heading2")=>Some(2),Some("heading3")=>Some(3),_=>None}{
+        if let Some(level)=match string(block,"type"){Some("heading1")=>Some(1),Some("heading2")=>Some(2),Some("heading3")=>Some(3),Some("heading4")=>Some(4),Some("heading5")=>Some(5),Some("heading6")=>Some(6),_=>None}{
             result.push(json!({"id":block["id"],"blockId":block["id"],"level":level,"title":own_text(block)}));
         }
     });

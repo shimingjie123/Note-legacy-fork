@@ -121,13 +121,20 @@
 .ax-workspace .block-heading1 {padding-top:16px;padding-bottom:4px}
 .ax-workspace .block-heading2 {padding-top:12px;padding-bottom:3px}
 .ax-workspace .block-heading3 {padding-top:8px;padding-bottom:2px}
+.ax-workspace .block-heading4 {padding-top:6px;padding-bottom:2px}
+.ax-workspace .block-heading5 {padding-top:5px;padding-bottom:1px}
+.ax-workspace .block-heading6 {padding-top:4px;padding-bottom:1px}
 .ax-workspace .block-heading1 > .ax-block-content > .ax-text-block {font-size:calc(30px * var(--page-zoom,1));font-weight:700;line-height:1.47}
 .ax-workspace .block-heading2 > .ax-block-content > .ax-text-block {font-size:calc(22px * var(--page-zoom,1));font-weight:700;line-height:1.45}
 .ax-workspace .block-heading3 > .ax-block-content > .ax-text-block {font-size:calc(17.5px * var(--page-zoom,1));font-weight:600;line-height:1.45}
-.ax-workspace :is(.block-heading1,.block-heading2,.block-heading3) > .ax-block-content > .ax-text-block {padding-block:0}
-.ax-workspace :is(.block-heading1,.block-heading2,.block-heading3) > .ax-block-content > .ax-text-block .tiptap {min-height:1em}
+.ax-workspace .block-heading4 > .ax-block-content > .ax-text-block {font-size:calc(15.5px * var(--page-zoom,1));font-weight:650;line-height:1.45}
+.ax-workspace .block-heading5 > .ax-block-content > .ax-text-block {font-size:calc(14px * var(--page-zoom,1));font-weight:600;line-height:1.45}
+.ax-workspace .block-heading6 > .ax-block-content > .ax-text-block {font-size:calc(13px * var(--page-zoom,1));font-weight:600;line-height:1.45;color:color-mix(in srgb,var(--page-ink) 78%,var(--page-muted))}
+.ax-workspace :is(.block-heading1,.block-heading2,.block-heading3,.block-heading4,.block-heading5,.block-heading6) > .ax-block-content > .ax-text-block {padding-block:0}
+.ax-workspace :is(.block-heading1,.block-heading2,.block-heading3,.block-heading4,.block-heading5,.block-heading6) > .ax-block-content > .ax-text-block .tiptap {min-height:1em}
 .ax-workspace .ax-inline-toolbar {-webkit-text-stroke:0}
 .ax-workspace .block-heading1 > .ax-block-gutter {top:22px}.ax-workspace .block-heading2 > .ax-block-gutter {top:17px}.ax-workspace .block-heading3 > .ax-block-gutter {top:13px}
+.ax-workspace .block-heading4 > .ax-block-gutter {top:11px}.ax-workspace .block-heading5 > .ax-block-gutter {top:10px}.ax-workspace .block-heading6 > .ax-block-gutter {top:9px}
 .ax-workspace .ax-block-checkbox {display:grid;place-items:center;width:16px;height:16px;min-width:16px;border:1.2px solid var(--page-muted);border-radius:3px;margin-top:5px}
 .ax-workspace .ax-block-checkbox[aria-pressed="true"] {background:var(--page-blue);border-color:var(--page-blue);color:#fff}
 .ax-workspace .ax-text-block.is-completed > .ax-rich-block {color:var(--page-muted);text-decoration:line-through}

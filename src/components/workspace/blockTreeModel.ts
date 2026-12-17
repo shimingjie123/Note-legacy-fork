@@ -44,6 +44,6 @@ export function blockRuns(block: PageBlock): TextRun[] {
   return block.text ? [{ id: newId(), text: block.text, isBold: false, isItalic: false, isUnderline: false, isStrikethrough: false, isInlineCode: false, fontSizeDelta: 0 }] : [];
 }
 export function headingList(blocks: PageBlock[]) {
-  return walkBlocks(blocks).filter(block => ['heading1', 'heading2', 'heading3'].includes(block.type))
+  return walkBlocks(blocks).filter(block => ['heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6'].includes(block.type))
     .map(block => ({ id: block.id, title: block.text || block.richRuns.map(run => run.text).join(''), level: Number(block.type.slice(-1)) }));
 }

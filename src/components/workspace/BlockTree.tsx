@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, MutableRefObject, ReactNode } from 'react';
+import type { Editor } from '@tiptap/core';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Copy, GripVertical, IndentDecrease, IndentIncrease, Palette, Plus, Trash2 } from 'lucide-react';
 import type { BlockType, PageBlock } from './domain';
 import { makeBlock, newId, normalizeBlockCodeLanguage } from './domain';
@@ -19,11 +20,12 @@ const calloutTones = [
   ['purple', '#AF52DE'], ['red', '#FF3B30'], ['gray', '#8E8E93'],
 ] as const;
 const blockMimePrefix = 'application/x-note-page-block-';
-const textTypes: BlockType[] = ['paragraph', 'heading1', 'heading2', 'heading3', 'todo', 'bulletList', 'numberedList', 'toggle', 'callout', 'quote'];
+const textTypes: BlockType[] = ['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'todo', 'bulletList', 'numberedList', 'toggle', 'callout', 'quote'];
 interface TreeProps {
   blocks: PageBlock[]; onChange: BlockChange; context: BlockContext;
   focusedId: string | null; focusTarget?: BlockFocusTarget; onFocus: (id: string, target?: BlockFocusRequest) => void;
   onSelectionChange?: (blockId: string, selection: BlockTextSelection) => void;
+  editorRegistry?: Map<string, Editor>; onEditorRegistryChange?: () => void;
   depth?: number; readOnly?: boolean;
   onMove: (id: string, targetId: string, after: boolean) => void;
 }
@@ -193,12 +195,14 @@ const BlockRow = memo(function BlockRow(props: RowProps) {
       context={source ? { ...context, pageId: block.syncedSourceId!, allBlocks: children, beforeFlush, insideSynced: true }
         : block.type === 'syncedBlock' ? { ...context, insideSynced: true } : context}
       focusedId={nestedFocusedId} focusTarget={nestedFocusTarget} onFocus={onFocus}
+      editorRegistry={treeRef.current.editorRegistry} onEditorRegistryChange={treeRef.current.onEditorRegistryChange}
       onSelectionChange={(blockId, sel) => treeRef.current.onSelectionChange?.(blockId, sel)} onMove={onMove} {...source} />;
   const calloutTone = block.colorTone === 'default' ? 'blue' : block.colorTone;
   const swatch = calloutTones.find(([tone]) => tone === calloutTone)?.[1]
     ?? (calloutTone === 'pink' ? '#FF2D55' : '#A27452');
   const embed = { block, update, context, focused: isFocused, onRemove: remove, readOnly, unwrap: (children: PageBlock[]) => onChange(treeRef.current.blocks.flatMap(value => value.id === block.id ? children : [value])) };
   const rich = <RichBlockInput key={commandRevision} block={block} readOnly={readOnly} focused={isFocused} focusTarget={rowFocusTarget} beforeFlush={context.beforeFlush}
+    editorRegistry={treeRef.current.editorRegistry} onEditorRegistryChange={treeRef.current.onEditorRegistryChange}
     onChange={(text, richRuns, beforeSelection, textGroup) => update({ ...block, text, richRuns }, beforeSelection, block.id, textGroup)}
     onSelectionChange={sel => treeRef.current.onSelectionChange?.(block.id, sel)}
     onMarkdownConvert={(match, remainingText, remainingRuns, beforeSelection) => {

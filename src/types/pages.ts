@@ -15,7 +15,7 @@ export type BlockCodeLanguage =
   | 'shellscript' | 'markdown' | 'mermaid';
 export type SlashCommandCategory = 'all' | 'basic' | 'layout' | 'database' | 'embeds' | 'advanced';
 export type PageBlockType =
-  | 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'todo'
+  | 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'heading4' | 'heading5' | 'heading6' | 'todo'
   | 'bulletList' | 'numberedList' | 'toggle' | 'callout' | 'quote'
   | 'codeBlock' | 'equation' | 'divider' | 'columnList' | 'subpageLink'
   | 'syncedBlock' | 'inlineDatabase' | 'mindMapEmbed' | 'tableOfContents'
