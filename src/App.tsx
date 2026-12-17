@@ -24,6 +24,7 @@ import { GlobalSearch } from './components/shell/GlobalSearch';
 import { SettingsPanel } from './components/shell/SettingsPanel';
 import { ShortcutDialog } from './components/shell/ShortcutDialog';
 import { Toolbar } from './components/shell/Toolbar';
+import { WindowTitleBar } from './components/shell/WindowTitleBar';
 import { WelcomeDialog } from './components/shell/WelcomeDialog';
 import { useAppController } from './components/shell/useAppController';
 import { usePanelPresence } from './components/shell/usePanelPresence';
@@ -208,6 +209,7 @@ function WorkspaceApp() {
       if (target?.closest('input, textarea, [contenteditable="true"]')) return;
       event.preventDefault();
     }}>
+    <WindowTitleBar section={section} viewMode={app.viewMode} language={preferences.value.language} focusMode={state.focusMode} sidebarVisible={sidebarVisible} inspectorVisible={section === 'pad' ? padSplitVisible : inspectorVisible} />
     <Toolbar sidebarVisible={sidebarVisible} inspectorVisible={section === 'pad' ? padSplitVisible : inspectorVisible} canEdit={editingEnabled} showEditorTools={showEditor && (section !== 'tags' || !!session.note)} showInspectorToggle={section === 'pad' || inspectorApplicable} showNewNote={section !== 'pages' || !sidebarVisible} readOnlyMode={readOnlyMode} canToggleReadOnly={canEdit} onToggleReadOnly={() => setReadOnlyMode(value => !value)} zoomScale={preferences.value.zoomScale} searchOpen={state.isGlobalSearchOpen} searchQuery={activeQuery} searchCount={scopedNoteSearchIds?.size ?? 0} onClearSearch={() => setSearchQuery('')} canGoBack={state.canNavigateBack} nodeFlowLabel={nodeFlowOrigin ? nodeFlowDisplayLabel(nodeFlowOrigin) || t('节点流图', 'Node Flow') : undefined} onSidebar={app.toggleSidebar} onInspector={toggleInspector} onBack={app.goBack} onNew={() => app.run(() => app.create('notes'))} onSearch={app.toggleSearch} onEditorCommand={app.command} onConvertToPage={() => app.run(app.noteActions.convertToPage)} onCompileToPad={() => app.run(app.noteActions.compileToPad)} canConvertToPage={editingEnabled && !session.note?.isLocked && !session.revalidatingMask} moreItems={more} />
     <div className="ax-workspace ax-shell-client">
       {!state.focusMode && <div className="ax-rail-host" inert={drawerOpen} style={{ width: metrics.railWidth }} data-workspace-focus="sidebar"><ActivityRail language={preferences.value.language} onLanguageChange={language => preferences.update({ language })} section={section} sidebarExpanded={sidebarVisible} onSectionChange={app.selectRail} onSettings={app.openSettings} onError={app.onError} updateVersion={updateVersion} /></div>}

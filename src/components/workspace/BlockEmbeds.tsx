@@ -16,6 +16,7 @@ import type { BlockChange } from './useBlockHistory';
 import { createDraftState, useDurableDraft } from './useDurableDraft';
 import { acknowledged, discardEntityWrite, hasPendingOrFailedWrite, retryEntityWrites } from './persistence';
 import { assertWorkspaceGeneration, workspaceGeneration } from './lifecycle';
+import { InlineMarkdown } from '../editor/InlineMarkdown';
 import 'katex/dist/katex.min.css';
 
 export type DeferredHeading = ReturnType<typeof headingList>[number];
@@ -220,8 +221,11 @@ export function SimpleTable({ block, update, readOnly }: BlockEmbedProps) {
     <button onClick={() => save([...rows, Array.from({ length: count }, () => '')])}><Plus size={12} />{t('行', 'Row')}</button>
     <button onClick={() => save(rows.map(row => [...row, '']))}><Plus size={12} />{t('列', 'Column')}</button>
   </div>}<div className="ax-simple-table-scroll"><table><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex} className={rowIndex === 0 && block.metadata.tableHasHeaderRow !== '0' ? 'is-heading' : ''}>
-    {Array.from({ length: count }, (_, columnIndex) => <td key={columnIndex}><input value={row[columnIndex] ?? ''} readOnly={readOnly} aria-label={t(`第 ${rowIndex + 1} 行，第 ${columnIndex + 1} 列`, `Row ${rowIndex + 1}, column ${columnIndex + 1}`)}
-      onChange={event => save(rows.map((candidate, index) => index === rowIndex ? Array.from({ length: count }, (_, column) => column === columnIndex ? event.target.value : candidate[column] ?? '') : candidate))} />
+    {Array.from({ length: count }, (_, columnIndex) => <td key={columnIndex}>
+      {readOnly
+        ? <div className="ax-simple-table-cell" role="textbox" aria-readonly="true" aria-label={t(`第 ${rowIndex + 1} 行，第 ${columnIndex + 1} 列`, `Row ${rowIndex + 1}, column ${columnIndex + 1}`)}><InlineMarkdown value={row[columnIndex] ?? ''} /></div>
+        : <input value={row[columnIndex] ?? ''} readOnly={readOnly} aria-label={t(`第 ${rowIndex + 1} 行，第 ${columnIndex + 1} 列`, `Row ${rowIndex + 1}, column ${columnIndex + 1}`)}
+          onChange={event => save(rows.map((candidate, index) => index === rowIndex ? Array.from({ length: count }, (_, column) => column === columnIndex ? event.target.value : candidate[column] ?? '') : candidate))} />}
       {!readOnly && rowIndex === 0 && count > 1 && <button className="ax-table-remove-column" title={t('删除列', 'Remove column')}
         onClick={() => save(rows.map(candidate => candidate.filter((_, index) => index !== columnIndex)))}><Trash2 size={10} /></button>}</td>)}
     {!readOnly && <td className="ax-simple-table-row-action">{rows.length > 1 && <IconButton icon={Trash2} label={t('删除行', 'Remove row')} onClick={() => save(rows.filter((_, index) => index !== rowIndex))} />}</td>}

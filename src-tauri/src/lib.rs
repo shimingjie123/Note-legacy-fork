@@ -173,15 +173,22 @@ pub fn run() {
             Ok(())
         });
 
-    // The hidden audit must not install either the product or macOS default menu.
-    #[cfg(debug_assertions)]
-    let builder = if audit_configuration.is_some() {
-        builder.enable_macos_default_menu(false)
-    } else {
-        builder.menu(move |app| menu::build(app, english))
+    // Windows/Linux draw the Feishu/WPS-style title bar and application menu
+    // in-app, so only macOS keeps a native menu bar. The hidden audit must not
+    // install either the product or macOS default menu.
+    #[cfg(target_os = "macos")]
+    let builder = {
+        #[cfg(debug_assertions)]
+        if audit_configuration.is_some() {
+            builder.enable_macos_default_menu(false)
+        } else {
+            builder.menu(move |app| menu::build(app, english))
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            builder.menu(move |app| menu::build(app, english))
+        }
     };
-    #[cfg(not(debug_assertions))]
-    let builder = builder.menu(move |app| menu::build(app, english));
     #[cfg(all(debug_assertions, target_os = "macos"))]
     let builder = if audit_configuration.is_some() {
         builder.activate_ignoring_other_apps(false)

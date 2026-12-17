@@ -122,3 +122,20 @@ html.ax-dock-resizing iframe { pointer-events: none !important; }
 .ax-toolbar-collapse:focus-visible { outline: 2px solid var(--ax-workspace-accent, var(--pad-accent, #e5a900)); outline-offset: 1px; }
 .ax-toolbar-collapse[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .ax-toolbar-collapse > svg { transition: transform .16s ease; }
+
+/* Inline Markdown rendering (read-only table cells, previews): no raw syntax traces */
+.ax-md-inline { overflow-wrap: anywhere; }
+.ax-md-inline strong { font-weight: 700; }
+.ax-md-inline em { font-style: italic; }
+.ax-md-inline del { text-decoration: line-through; opacity: .72; }
+.ax-md-inline .ax-md-code,
+.ax-md-code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .88em;
+  border-radius: 3px; background: var(--ax-hover, rgba(0,0,0,.06)); color: #eb5757; padding: 2px 4px;
+}
+.ax-md-inline .ax-md-mark,
+.ax-md-mark { border-radius: 3px; padding: 0 2px; background: rgba(255, 196, 0, .38); color: inherit; }
+[data-resolved-theme="dark"] .ax-md-mark { background: rgba(255, 196, 0, .26); }
+.ax-md-link,
+.ax-md-note-link { color: var(--ax-blue, #2f6fff); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ax-md-note-link { color: var(--ax-accent-ink, #8a5a00); }

@@ -538,16 +538,20 @@ pub(crate) fn set_menu_language(app: AppHandle, language: String) -> Result<(), 
     if state.english.lock().is_ok_and(|current| *current == english) {
         return Ok(());
     }
-    let menu = build(&app, english).map_err(|error| error.to_string())?;
-    app.set_menu(menu).map_err(|error| error.to_string())?;
+    // Windows and Linux render the application menu inside the custom title
+    // bar, so only the resolved language used for dispatch needs updating.
     #[cfg(not(target_os = "macos"))]
-    for (label, window) in app.webview_windows() {
-        if label != "main" {
-            let _ = window.remove_menu();
-        }
+    {
+        *state.english.lock().map_err(|error| error.to_string())? = english;
+        Ok(())
     }
-    *state.english.lock().map_err(|error| error.to_string())? = english;
-    update_focused_menu(&app).map_err(|error| error.to_string())
+    #[cfg(target_os = "macos")]
+    {
+        let menu = build(&app, english).map_err(|error| error.to_string())?;
+        app.set_menu(menu).map_err(|error| error.to_string())?;
+        *state.english.lock().map_err(|error| error.to_string())? = english;
+        update_focused_menu(&app).map_err(|error| error.to_string())
+    }
 }
 
 #[tauri::command]

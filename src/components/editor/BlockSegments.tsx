@@ -10,7 +10,7 @@ import { TableBlock, tableData } from "./TableBlock";
 import { writeClipboardText } from "../common/clipboard";
 import { useLanguage } from "../common/useLanguage";
 import { editorText } from "./localization";
-import type { AttachmentReference, JsonRecord, NoteEditorProps } from "./types";
+import type { AttachmentReference, JsonRecord, NoteEditorProps, NoteReference } from "./types";
 import type { AudioTranscriptionRequest } from "./useAudioRequests";
 
 export interface BlockSegmentProps {
@@ -20,6 +20,7 @@ export interface BlockSegmentProps {
   onAutoTranscribe: (segmentId: string, attachmentId: string, file: File) => void;
   onAutoConsumed: (segmentId: string, requestId: string) => void;
   readOnly: boolean;
+  notes?: readonly NoteReference[];
   onChange: (patch: JsonRecord, streaming?: boolean) => void;
   onReplace: (segment: unknown) => void;
   onError: (message: string) => void;
@@ -168,7 +169,7 @@ export function BlockSegment(props: BlockSegmentProps) {
   const t = useLanguage();
   const { kind, data } = readSegment(props.segment);
   switch (kind) {
-    case "table": return <TableBlock data={tableData(data)} readOnly={props.readOnly} onChange={(value, streaming) => props.onChange({ data: value }, streaming)} />;
+    case "table": return <TableBlock data={tableData(data)} readOnly={props.readOnly} notes={props.notes} onOpenNote={props.onOpenNote} onChange={(value, streaming) => props.onChange({ data: value }, streaming)} />;
     case "sketch": return <SketchBlock data={record(data.sketchData)} readOnly={props.readOnly} onChange={(value, streaming) => props.onChange({ sketchData: value }, streaming)} />;
     case "attachment": case "audio": return <MediaBlock {...props} />;
     case "divider": return <hr className="ax-editor-divider" />;

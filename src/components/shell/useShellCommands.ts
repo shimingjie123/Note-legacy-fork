@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { initializeDesktopIntegration } from '../../api/native';
 import { dispatchWorkspaceCommand, isWorkspaceInert, registerWorkspaceCommand, useWorkspaceStore, withWorkspaceWriteBarrier } from '../../store';
 import { isMac, isTextInput, message, primaryKey } from '../common/models';
@@ -63,9 +62,9 @@ export function useShellCommands(handlers: Record<string, ShellCommand>, onError
       void dispatchWorkspaceCommand(id).catch((error: unknown) => report.current(String(error)));
     };
     const desktop = isTauri();
-    const hasNativeMenu = desktop && (isMac() || (() => {
-      try { return getCurrentWindow().label === 'main'; } catch { return true; }
-    })());
+    // Windows/Linux draw the menu inside the custom title bar, so only macOS
+    // relies on Win32 accelerators; every other window uses the JS key map.
+    const hasNativeMenu = desktop && isMac();
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || isWorkspaceInert()) return;
       const state = useWorkspaceStore.getState(), key = event.key.toLowerCase();

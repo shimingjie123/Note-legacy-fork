@@ -269,6 +269,7 @@
 .ax-workspace .ax-simple-table table {border-collapse:collapse;min-width:100%;font-size:13px}
 .ax-workspace .ax-simple-table td {position:relative;border:1px solid var(--page-border);padding:0;min-width:120px}
 .ax-workspace .ax-simple-table input {display:block;min-width:110px;width:100%;padding:7px 9px;border:0;border-radius:0;background:transparent;line-height:1.5}
+.ax-workspace .ax-simple-table .ax-simple-table-cell {display:block;min-width:120px;padding:7px 9px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-size:inherit;font-weight:inherit}
 .ax-workspace .ax-simple-table tr.is-heading td:not(.ax-simple-table-row-action) {background:var(--page-elevated);font-weight:600}
 .ax-workspace .ax-simple-table td.ax-simple-table-row-action {min-width:24px;width:24px;border:0;opacity:0}
 .ax-workspace .ax-simple-table tr:hover td.ax-simple-table-row-action,.ax-workspace .ax-simple-table tr:focus-within td.ax-simple-table-row-action {opacity:1}
