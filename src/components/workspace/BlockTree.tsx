@@ -7,7 +7,8 @@ import { makeBlock, newId, normalizeBlockCodeLanguage } from './domain';
 import { blockRuns, cloneBlock, sliceRuns, walkBlocks } from './blockTreeModel';
 import { blockCommands, blockTones, slashCategories, slashCommands, SlashMenu } from './BlockMenu';
 import type { BlockCommand, SlashCategory } from './BlockMenu';
-import { CodeBlock, EquationBlock, InlineDatabaseBlock, ReferenceBlock, SimpleTable, SyncedBlock } from './BlockEmbeds';
+import { CodeBlock, DiagramBlockEmbed, EquationBlock, InlineDatabaseBlock, ReferenceBlock, SimpleTable, SyncedBlock } from './BlockEmbeds';
+import type { DiagramEmbedKind } from './BlockEmbeds';
 import type { BlockChange, BlockFocusRequest, useBlockHistory } from './useBlockHistory';
 import type { BlockContext } from './BlockEmbeds';
 import { RichBlockInput } from './RichBlockInput';
@@ -60,6 +61,9 @@ const BlockRow = memo(function BlockRow(props: RowProps) {
   const [commandRevision, setCommandRevision] = useState(0);
   const [drop, setDrop] = useState<'before' | 'after' | null>(null), [revealed, setRevealed] = useState(false);
   const [previewExpanded, setPreviewExpanded] = useState<boolean>();
+  const embeddingRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   const expanded = (readOnly ? previewExpanded ?? block.isExpanded : block.isExpanded) || revealed;
   useEffect(() => {
     if (context.revealBlockId && walkBlocks(block.children).some(child => child.id === context.revealBlockId)) setRevealed(true);
@@ -98,8 +102,42 @@ const BlockRow = memo(function BlockRow(props: RowProps) {
     candidate.type === 'syncedBlock'
     || candidate.children.some(hasSyncedDescendant)
     || candidate.columns.some(column => column.blocks.some(hasSyncedDescendant));
+  const createEmbedBlock = async (type: DiagramEmbedKind, addParagraph: boolean) => {
+    if (embeddingRef.current) return;
+    embeddingRef.current = true;
+    dismiss();
+    try {
+      const created = await treeRef.current.context.createEmbed(type);
+      if (!mountedRef.current) return;
+      const list = treeRef.current.blocks, itemIndex = list.findIndex(item => item.id === block.id);
+      if (itemIndex < 0) return;
+      const live = list[itemIndex];
+      const initial = makeBlock(type);
+      const hoistChildren = live.type === 'columnList' ? live.columns.flatMap(column => column.blocks)
+        : live.type === 'toggle' || live.type === 'syncedBlock' ? live.children : [];
+      const replacement: PageBlock = {
+        ...initial, id: live.id, indentLevel: live.indentLevel, type, text: created.title, richRuns: [],
+        embeddedEntityId: created.id, children: [], columns: [],
+        metadata: { ...initial.metadata, ...live.metadata, caption: created.title },
+      };
+      const next = [...list], paragraph = addParagraph ? makeBlock() : null;
+      next.splice(itemIndex, 1, replacement, ...(paragraph ? [paragraph] : []), ...hoistChildren);
+      treeRef.current.onChange(next);
+      onFocus(paragraph?.id ?? live.id, paragraph ? 'start' : undefined);
+    } catch (error) {
+      treeRef.current.context.onError(error);
+    } finally {
+      embeddingRef.current = false;
+    }
+  };
   const convert = (type: BlockType, action?: BlockCommand) => {
+    if (block.type === type) return;
     if (type === 'syncedBlock' && (context.insideSynced || hasSyncedDescendant(block))) return;
+    if (type === 'mindMapEmbed' || type === 'flowchartEmbed') {
+      if (readOnly || embeddingRef.current) return;
+      void createEmbedBlock(type, !!action);
+      return;
+    }
     const initial = makeBlock(type);
     if (type === 'columnList' || (type === 'syncedBlock' && !action)) {
       if (block.type === type) return;
@@ -280,7 +318,7 @@ const BlockRow = memo(function BlockRow(props: RowProps) {
       <div draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.setData(blockMime, block.id); event.dataTransfer.effectAllowed = 'move'; }}>
         <Popover open={menuOpen} onOpenChange={setMenuOpen} title={t('块选项', 'Block Options')} label={<GripVertical size={15} />} width={260}>
           {close => <>{!block.syncedSourceId && <><div className="ax-menu-heading">{t('转换为', 'Turn Into')}</div>
-            <div className="ax-block-type-list">{blockCommands().filter(command => command.type !== 'mindMapEmbed' && !((context.insideSynced || hasSyncedDescendant(block)) && command.type === 'syncedBlock')).map(command => <MenuRow key={command.type} icon={command.icon} selected={block.type === command.type}
+            <div className="ax-block-type-list">{blockCommands().filter(command => !((context.insideSynced || hasSyncedDescendant(block)) && command.type === 'syncedBlock')).map(command => <MenuRow key={command.type} icon={command.icon} selected={block.type === command.type}
               onClick={() => { convert(command.type); close(); }}>{command.label}</MenuRow>)}</div>
             <div className="ax-menu-divider" /></>}<MenuRow icon={Copy} onClick={() => { insert(cloneBlock(block)); close(); }}>{t('复制块', 'Duplicate')}</MenuRow>
             <MenuRow icon={ArrowUp} disabled={index === 0} onClick={() => { const next = [...currentBlocks()]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; onChange(next); close(); }}>{t('上移', 'Move Up')}</MenuRow>
@@ -297,11 +335,13 @@ const BlockRow = memo(function BlockRow(props: RowProps) {
           </>}</Popover></div></div>}
     <fieldset className="ax-block-content" disabled={readOnly && block.type !== 'inlineDatabase'
       && block.type !== 'codeBlock' && block.type !== 'tableOfContents' && block.type !== 'columnList'
+      && block.type !== 'mindMapEmbed' && block.type !== 'flowchartEmbed'
       && block.type !== 'toggle' && block.type !== 'syncedBlock' && !(block.type === 'subpageLink' && block.targetPageId)}>
       {block.type === 'divider' ? <hr /> : block.type === 'codeBlock' ? <CodeBlock {...embed} focusTarget={rowFocusTarget}
         onFocus={() => onFocus(block.id)} onSelect={sel => treeRef.current.onSelectionChange?.(block.id, sel)}
         onEdit={(text, selection, group) => update({ ...block, text, richRuns: [] }, selection, block.id, group)} /> : block.type === 'equation' ? <EquationBlock {...embed} />
         : block.type === 'simpleTable' ? <SimpleTable {...embed} /> : block.type === 'inlineDatabase' ? <InlineDatabaseBlock {...embed} />
+        : block.type === 'flowchartEmbed' || (block.type === 'mindMapEmbed' && block.embeddedEntityId) ? <DiagramBlockEmbed {...embed} />
         : ['subpageLink', 'mindMapEmbed', 'bookmark', 'tableOfContents'].includes(block.type) ? <ReferenceBlock {...embed} />
         : block.type === 'syncedBlock' ? <SyncedBlock {...embed}>{renderChildren}</SyncedBlock>
         : block.type === 'columnList' ? <div className="ax-block-columns">

@@ -18,7 +18,7 @@ export type PageBlockType =
   | 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'heading4' | 'heading5' | 'heading6' | 'todo'
   | 'bulletList' | 'numberedList' | 'toggle' | 'callout' | 'quote'
   | 'codeBlock' | 'equation' | 'divider' | 'columnList' | 'subpageLink'
-  | 'syncedBlock' | 'inlineDatabase' | 'mindMapEmbed' | 'tableOfContents'
+  | 'syncedBlock' | 'inlineDatabase' | 'mindMapEmbed' | 'flowchartEmbed' | 'tableOfContents'
   | 'bookmark' | 'simpleTable';
 
 export interface PageColumn {

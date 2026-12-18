@@ -5,7 +5,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { save } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { AlignCenter, AlignLeft, Copy, FilePlus2, FileText, ImagePlus, List, Lock, LockOpen, MoreHorizontal, Pin, Plus, RefreshCw, Smile, Sparkles, Star, Table2, Trash2, Type, X } from 'lucide-react';
-import { flushWorkspaceChanges, registerWorkspaceFlush } from '../../store';
+import { flushWorkspaceChanges, registerWorkspaceFlush, useWorkspaceStore } from '../../store';
 import { writeClipboardText } from '../common/clipboard';
 import { useBlockHistory } from './useBlockHistory';
 import { workspaceRequest as request } from './api';
@@ -18,7 +18,7 @@ import { BlockFormatToolbar } from './BlockFormatToolbar';
 import { PageBadge, PageBreadcrumbs, PageOutline, SubpageIndex, pageMetrics, usePageRelations } from './PageNavigation';
 import type { PageNavigationProps } from './PageNavigation';
 import { DeferredHeadingsContext } from './BlockEmbeds';
-import type { BlockContext } from './BlockEmbeds';
+import type { BlockContext, DiagramEmbedKind } from './BlockEmbeds';
 import { IconButton, MenuRow, Modal, Popover, t } from './ui';
 import { ImeInput, ImeTextarea } from './DeferredField';
 import { useDurableDraft } from './useDurableDraft';
@@ -57,9 +57,28 @@ function coverImage(value: string | null | undefined, attachmentsRoot: string | 
   if (/^#[\da-f]{6}$/i.test(value)) return { backgroundImage: `linear-gradient(135deg, ${value}59, ${value}24)` };
   return undefined;
 }
-export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage, onOpenNote, onOpenMap, onSaved, onCatalogChange, onDelete, onDuplicate, onConvert, onApplyTemplate, onEmbedDatabase, onNotice, onError }: {
+function insertAfterBlock(blocks: PageBlock[], targetId: string | null, inserted: PageBlock[]): PageBlock[] {
+  if (!targetId) return [...blocks, ...inserted];
+  let done = false;
+  const visit = (items: PageBlock[]): PageBlock[] => {
+    const result: PageBlock[] = [];
+    for (const item of items) {
+      const children = item.children.length ? visit(item.children) : item.children;
+      const columns = item.columns.map(column => ({
+        ...column, blocks: column.blocks.length ? visit(column.blocks) : column.blocks,
+      }));
+      const changed = children !== item.children || columns.some((column, index) => column.blocks !== item.columns[index].blocks);
+      result.push(changed ? { ...item, children, columns } : item);
+      if (!done && item.id === targetId) { result.push(...inserted); done = true; }
+    }
+    return result;
+  };
+  const next = visit(blocks);
+  return done ? next : [...next, ...inserted];
+}
+export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage, onOpenNote, onOpenMap, onOpenFlow, onSaved, onCatalogChange, onDelete, onDuplicate, onConvert, onApplyTemplate, onEmbedDatabase, onNotice, onError }: {
   page: BlockPage; navigation: PageNavigationProps; pages: BlockPage[]; databases: WorkspaceDatabase[]; onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void;
-  onOpenMap: (id: string) => void; onSaved: (page: BlockPage) => void; onCatalogChange: () => void;
+  onOpenMap: (id: string) => void; onOpenFlow: (id: string) => void; onSaved: (page: BlockPage) => void; onCatalogChange: () => void;
   onDelete: (discardCurrentDraft?: boolean) => Promise<void>; onDuplicate: () => void; onConvert: () => void; onError: (error: unknown) => void;
   onApplyTemplate: () => void; onEmbedDatabase: () => void; onNotice: (message: string) => void;
 }) {
@@ -88,10 +107,13 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
   };
   const saver = async (value: BlockPage) => { const saved = await workspaceApi.savePage(value); onSaved(saved); return saved; };
   const { draft, change, status, flush, cancelTimer, setSuppressUnmountFlush, discard, reset, reconcileRetried, syncExternal } = useDurableDraft(page, saver, onError, 400, undefined, 'page', runBeforeFlush, reconcilePageDraft);
+  const draftRef = useRef(draft); draftRef.current = draft;
   const articleRef = useRef<HTMLElement>(null);
   const readOnly = draft.properties.isLocked === '1';
   latestTitleRef.current = { readOnly, title: draft.title, change };
   const { tree, onKeyDownCapture, clearHistory, canUndo, canRedo, undo, redo } = useBlockHistory(draft, change, articleRef, readOnly);
+  const treeRef = useRef(tree); treeRef.current = tree;
+  const insertingEmbedRef = useRef(false);
   const blockEditors = useRef(new Map<string, Editor>());
   const [blockEditorTick, bumpBlockEditorTick] = useState(0);
   const bumpBlockEditors = useCallback(() => bumpBlockEditorTick(value => value + 1), []);
@@ -348,7 +370,30 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     return { ...value, properties };
   });
   const sources = useMemo<BlockContext['sources']>(() => new Map(), [draft.id]);
-  const context: BlockContext = { sources, beforeFlush: beforeFlushRef.current, pageId: draft.id, pages, databases, allBlocks: draft.blocks, revealBlockId, onOpenPage, onOpenNote, onOpenMap, onError, onCatalogChange };
+  const createEmbed = useCallback(async (kind: DiagramEmbedKind): Promise<{ id: string; title: string }> => {
+    const current = draftRef.current;
+    if (readOnlyRef.current || current.properties.isLocked === '1') throw new Error(t('页面已锁定，无法插入绘图。', 'This page is locked; diagrams cannot be inserted.'));
+    const isMap = kind === 'mindMapEmbed';
+    const title = (current.title.trim() || t('无标题', 'Untitled')) + ' · ' + (isMap ? t('思维导图', 'Mind Map') : t('流程图', 'Flowchart'));
+    let created: { id?: unknown; title?: unknown } | null;
+    if (isMap) {
+      const { createDefaultMindSheet } = await import('../map/mindmapTypes');
+      created = await request<{ id?: unknown; title?: unknown } | null>('topology.create', {
+        title, folderId: null, mapKind: 'mindmap', mindmap: createDefaultMindSheet(title, t('中文', 'EN') === '中文'), nodes: [], edges: [],
+      });
+    } else {
+      created = await request<{ id?: unknown; title?: unknown } | null>('canvas.create', {
+        title, folderId: null, autoBindNewNodes: false, syncEdgesToNoteLinks: false,
+      });
+    }
+    const id = typeof created?.id === 'string' ? created.id : '';
+    if (!id) throw new Error(isMap ? t('思维导图创建失败。', 'Failed to create the mind map.') : t('流程图创建失败。', 'Failed to create the flowchart.'));
+    const resolvedTitle = typeof created?.title === 'string' && created.title.trim() ? created.title : title;
+    useWorkspaceStore.getState().refresh();
+    window.dispatchEvent(new CustomEvent('note:entity-updated', { detail: { kind: isMap ? 'topology' : 'canvas', id } }));
+    return { id, title: resolvedTitle };
+  }, [t]);
+  const context: BlockContext = { sources, beforeFlush: beforeFlushRef.current, pageId: draft.id, pages, databases, allBlocks: draft.blocks, revealBlockId, onOpenPage, onOpenNote, onOpenMap, onOpenFlow, createEmbed, onError, onCatalogChange };
   // The block toolbar targets the focused block, or the first text block when only page chrome is focused.
   const convertibleTypes = new Set<BlockType>(['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'todo', 'bulletList', 'numberedList', 'toggle', 'callout', 'quote']);
   const flatBlocks = walkBlocks(draft.blocks);
@@ -385,6 +430,24 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     const target = focusedBlock ?? styleBlock;
     if (readOnly || !target || !convertibleTypes.has(target.type)) return;
     tree.onChange(updateBlock(draft.blocks, target.id, block => ({ ...block, indentLevel: Math.max(0, Math.min(6, block.indentLevel + delta)) })), undefined, target.id);
+  };
+  const insertEmbedFromToolbar = async (kind: DiagramEmbedKind) => {
+    if (readOnlyRef.current || insertingEmbedRef.current) return;
+    insertingEmbedRef.current = true;
+    try {
+      const created = await createEmbed(kind);
+      if (!mountedRef.current || readOnlyRef.current) return;
+      const block: PageBlock = {
+        ...makeBlock(kind), text: created.title, embeddedEntityId: created.id,
+        metadata: { caption: created.title },
+      };
+      const paragraph = makeBlock();
+      const targetId = treeRef.current.focusedId;
+      treeRef.current.onChange(insertAfterBlock(draftRef.current.blocks, targetId, [block, paragraph]));
+      treeRef.current.onFocus(paragraph.id, 'start');
+    } finally {
+      insertingEmbedRef.current = false;
+    }
   };
   const imageStyle = coverImage(effectiveCover, attachmentsRoot);
   const coverKey = draft.coverStyle?.replace(/^blue$/, 'ocean').replace(/^green$/, 'sage').replace(/^purple$/, 'dusk').replace(/^orange$/, 'sunset')
@@ -473,7 +536,9 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
       </div>
     </header>
     {!readOnly && <BlockFormatToolbar block={styleBlock} editor={activeEditor} readOnly={readOnly} canUndo={canUndo} canRedo={canRedo}
-      canConvert={!!styleBlock} onConvert={convertActiveBlock} onIndent={indentActiveBlock} onUndo={undo} onRedo={redo} />}
+      canConvert={!!styleBlock} onConvert={convertActiveBlock}
+      onIndent={indentActiveBlock} onUndo={undo} onRedo={redo}
+      onInsert={(kind) => { void insertEmbedFromToolbar(kind).catch(onError); }} />}
     <div className="ax-page-body">
     <div className="ax-page-scroll" ref={scrollRef}>
       {draft.coverStyle && <div className="ax-page-cover" data-cover={coverKey} style={imageStyle}>{!readOnly && <div>{coverPicker}</div>}</div>}

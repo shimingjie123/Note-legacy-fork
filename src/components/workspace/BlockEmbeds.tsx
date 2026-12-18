@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { registerWorkspaceFlush, withWorkspaceWriteBarrier } from '../../store';
 import type { ReactNode } from 'react';
-import { ArrowUpRight, Copy, FileText, Globe, Link2, Network, Plus, RefreshCw, Table2, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Copy, FileText, Globe, Link2, LoaderCircle, Plus, RefreshCw, Table2, Trash2, Workflow } from 'lucide-react';
 import katex from 'katex';
 import { writeClipboardText } from '../common/clipboard';
 import { reconcilePageDraft, workspaceApi } from './api';
@@ -18,7 +18,12 @@ import { acknowledged, discardEntityWrite, hasPendingOrFailedWrite, retryEntityW
 import { assertWorkspaceGeneration, workspaceGeneration } from './lifecycle';
 import { InlineMarkdown } from '../editor/InlineMarkdown';
 
+const LazyMindMapEmbed = lazy(() => import('../map/MindMapEmbed').then(module => ({ default: module.MindMapEmbed })));
+const LazyPadEmbed = lazy(() => import('../pad/PadEmbed').then(module => ({ default: module.PadEmbed })));
+
+export type DiagramEmbedKind = 'mindMapEmbed' | 'flowchartEmbed';
 export type DeferredHeading = ReturnType<typeof headingList>[number];
+
 export const DeferredHeadingsContext = createContext<DeferredHeading[] | null>(null);
 
 function sharedSource(page: BlockPage) {
@@ -31,7 +36,8 @@ export interface BlockContext {
   beforeFlush?: Set<() => void>;
   insideSynced?: boolean;
   pageId: string; pages: BlockPage[]; databases: WorkspaceDatabase[]; allBlocks: PageBlock[]; revealBlockId?: string;
-  onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void; onOpenMap: (id: string) => void;
+  onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void; onOpenMap: (id: string) => void; onOpenFlow: (id: string) => void;
+  createEmbed: (kind: DiagramEmbedKind) => Promise<{ id: string; title: string }>;
   onError: (error: unknown) => void; onCatalogChange: () => void;
 }
 export interface BlockEmbedProps {
@@ -292,6 +298,30 @@ export function InlineDatabaseBlock(props: BlockEmbedProps) {
       <EntityIcon icon={value.icon} database size={12} />{value.title}</button>)}</div>
   </div>;
 }
+export function DiagramBlockEmbed({ block, update, context, readOnly, onRemove }: BlockEmbedProps) {
+  const entityId = block.embeddedEntityId;
+  const caption = block.metadata.caption || block.text || undefined;
+  if (!entityId) return <div className="ax-map-reference"><Workflow size={22} /><div>
+    <strong>{block.text || t('未关联流程图', 'Flowchart not linked')}</strong>
+    <small>{t('请从块菜单重新转换为流程图。', 'Use the block menu to convert this block into a flowchart again.')}</small></div></div>;
+  const loading = <div className="ax-page-diagram-loading" role="status"><LoaderCircle size={18} className="ax-spin" />
+    {t('正在载入绘图预览…', 'Loading diagram preview…')}</div>;
+  if (block.type === 'mindMapEmbed') return <div className="ax-page-diagram-embed">
+    <Suspense fallback={loading}>
+      <LazyMindMapEmbed mapId={entityId} caption={caption} readOnly={readOnly} onOpen={context.onOpenMap}
+        onDelete={readOnly ? undefined : onRemove} />
+    </Suspense>
+  </div>;
+  return <div className="ax-page-diagram-embed">
+    <Suspense fallback={loading}>
+      <LazyPadEmbed diagramId={entityId} caption={caption} height={280} readOnly={readOnly} onOpen={context.onOpenFlow}
+        onDelete={readOnly ? undefined : onRemove}
+        onChange={readOnly ? undefined : (id, title) => update({
+          ...block, embeddedEntityId: id, text: title, metadata: { ...block.metadata, caption: title },
+        })} />
+    </Suspense>
+  </div>;
+}
 export function ReferenceBlock({ block, update, context, readOnly }: BlockEmbedProps) {
   const deferredHeadings = useContext(DeferredHeadingsContext);
   if (block.type === 'tableOfContents') {
@@ -312,9 +342,6 @@ export function ReferenceBlock({ block, update, context, readOnly }: BlockEmbedP
       {!readOnly && <Popover label={<Link2 size={12} />} title={t('关联已有页面', 'Link Existing Page')}>{close => context.pages.filter(value => value.id !== context.pageId).map(candidate =>
         <MenuRow key={candidate.id} icon={FileText} onClick={() => { update({ ...block, targetPageId: candidate.id, text: candidate.title }); close(); }}>{candidate.title || t('无标题', 'Untitled')}</MenuRow>)}</Popover>}</div>;
   }
-  if (block.type === 'mindMapEmbed') return <div className="ax-map-reference"><Network size={22} /><div>
-    <strong>{block.text || t('思维导图（已移除）', 'Mind Map (Removed)')}</strong>
-    <small>{t('旧版思维导图功能已移除，此引用块仅作只读保留。', 'The legacy Mind Map feature has been removed. This reference is read-only.')}</small></div></div>;
   const raw = block.bookmarkURL?.trim() ?? '', url = raw.includes('://') ? raw : raw ? 'https://' + raw : '';
   const safeURL = /^https?:\/\//i.test(url) ? url : '';
   return <div className="ax-bookmark-block"><Globe size={20} /><div><input value={block.text} readOnly={readOnly} placeholder={t('书签标题', 'Bookmark title')}

@@ -81,6 +81,7 @@ fn render_blocks(list:&[Value],indent:usize,out:&mut Vec<String>){
                 }else{format!("{pad}[Database: {text}]")});
             }
             "mindMapEmbed"=>out.push(format!("{pad}- 🧠 Mind Map: {text}")),
+            "flowchartEmbed"=>out.push(format!("{pad}- 🗺 Flowchart: {text}")),
             "tableOfContents"=>out.push(format!("{pad}*[Table of Contents]*")),
             "bookmark"=>out.push(format!("{pad}[{text}]({})",string(block,"bookmarkURL").unwrap_or(&text))),
             "simpleTable"=>{
@@ -120,7 +121,7 @@ fn append_document(list:&[Value],indent:usize,paragraphs:&mut Vec<Value>,segment
         let id=string(block,"id").map(str::to_owned).unwrap_or_else(crate::util::new_id);
         let style=match kind{
             "paragraph"=>"body","heading1"=>"heading","heading2"|"heading3"|"toggle"=>"subheading","heading4"=>"heading4","heading5"=>"heading5","heading6"=>"heading6",
-            "todo"=>"checklist","bulletList"|"subpageLink"|"mindMapEmbed"=>"bulletList","numberedList"=>"numberedList",
+            "todo"=>"checklist","bulletList"|"subpageLink"|"mindMapEmbed"|"flowchartEmbed"=>"bulletList","numberedList"=>"numberedList",
             "callout"|"quote"=>"blockQuote","codeBlock"=>"monostyled",_=>""
         };
         if !style.is_empty(){

@@ -155,7 +155,7 @@ fn display_name(kind:&str)->&str{
         "heading1"=>"Heading 1","heading2"=>"Heading 2","heading3"=>"Heading 3","heading4"=>"Heading 4","heading5"=>"Heading 5","heading6"=>"Heading 6","todo"=>"To-do",
         "bulletList"=>"Bulleted List","numberedList"=>"Numbered List","toggle"=>"Toggle","callout"=>"Callout",
         "quote"=>"Quote","codeBlock"=>"Code","equation"=>"Equation","subpageLink"=>"Page Link",
-        "inlineDatabase"=>"Inline Database","mindMapEmbed"=>"Mind Map","bookmark"=>"Bookmark","simpleTable"=>"Table",
+        "inlineDatabase"=>"Inline Database","mindMapEmbed"=>"Mind Map","flowchartEmbed"=>"Flowchart","bookmark"=>"Bookmark","simpleTable"=>"Table",
         _=>"Text"
     }
 }

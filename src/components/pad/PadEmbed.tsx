@@ -90,6 +90,7 @@ function PadEmbedContent({ diagramId, caption, revision: suppliedRevision, heigh
     return () => { cancelled = true; };
   }, [diagramId, revision, dark, t, storeVersion]);
   const initialLoading = verified.id !== diagramId;
+  const empty = !initialLoading && !error && !!diagram && diagram.nodeCount === 0 && diagram.edgeCount === 0;
   const open = () => {
     if (storeVersion !== padStoreVersion()) return;
     if (onOpen) { onOpen(diagramId); return; }
@@ -108,7 +109,14 @@ function PadEmbedContent({ diagramId, caption, revision: suppliedRevision, heigh
       {!readOnly && onDelete && <button type="button" className="pad-icon-button" aria-label={t('移除内嵌卡片', 'Remove embedded card')} onClick={onDelete}><Trash2 size={13}/></button>}
     </header>
     <div className="pad-embed-preview" style={{ height: Math.min(600, Math.max(120, height)) }} onDoubleClick={() => { if (diagram && !initialLoading) open(); }}>
-      {initialLoading ? <LoaderCircle size={20} className="pad-spinner" aria-label={t('正在读取画布…', 'Loading canvas…')}/> : error ? <p role="alert">{error}</p> : preview ? <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview)}`} alt={title} draggable={false}/> : <Shapes size={30}/>}
+      {initialLoading ? <LoaderCircle size={20} className="pad-spinner" aria-label={t('正在读取画布…', 'Loading canvas…')}/> : error ? <p role="alert">{error}</p>
+        : empty ? <div className="pad-embed-empty">
+          <Shapes size={26}/>
+          <strong>{t('空白流程图', 'Empty flowchart')}</strong>
+          <small>{t('画布还没有内容，点击开始绘制', 'Nothing on this canvas yet. Open it to start drawing.')}</small>
+          <button type="button" onClick={event => { event.stopPropagation(); open(); }}>{t('开始绘制', 'Start drawing')}</button>
+        </div>
+        : preview ? <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview)}`} alt={title} draggable={false}/> : <Shapes size={30}/>}
     </div>
   </section>;
 }

@@ -43,7 +43,7 @@ pub(super) fn populate(conn: &Connection, visibility: &Visibility) -> Result<()>
             match block["type"].as_str() {
                 Some("todo"|"checklist"|"checkListItem")=>has_checklist=true,
                 Some("simpleTable")=>has_table=true,
-                Some("mindMapEmbed")=>has_drawing=true,
+                Some("mindMapEmbed"|"flowchartEmbed")=>has_drawing=true,
                 Some("bookmark"|"subpageLink")=>has_link=true,
                 Some("equation")=>has_math=true,
                 _=>{}

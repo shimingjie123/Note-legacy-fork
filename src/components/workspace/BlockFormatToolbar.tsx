@@ -3,14 +3,15 @@ import type { ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import {
   CodeXml, Eraser, Highlighter, IndentDecrease, IndentIncrease, List, ListChecks, ListOrdered,
-  Palette, Quote, Redo2, Undo2,
+  Network, Palette, Plus, Quote, Redo2, Undo2, Workflow,
 } from 'lucide-react';
 import { SmartColorStrip } from '../common/InlineFormatColorMenu';
 import type { SmartColorPaletteKind } from '../common/smartColorPalette';
 import { recordColorUsage } from '../common/smartColorPalette';
 import { UniversalColorPicker } from '../common/UniversalColorPicker';
 import type { BlockType, PageBlock } from './domain';
-import { Popover, t } from './ui';
+import type { DiagramEmbedKind } from './BlockEmbeds';
+import { MenuRow, Popover, t } from './ui';
 
 interface BlockFormatToolbarProps {
   block: PageBlock | null;
@@ -20,6 +21,7 @@ interface BlockFormatToolbarProps {
   canRedo?: boolean;
   canConvert: boolean;
   onConvert: (type: BlockType) => void;
+  onInsert: (kind: DiagramEmbedKind) => void;
   onIndent: (delta: number) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -61,7 +63,7 @@ function targetRange(editor: Editor) {
 
 /** Always-visible block page formatting bar, placed under the page action bar. */
 export function BlockFormatToolbar({
-  block, editor, readOnly, canUndo = true, canRedo = true, canConvert, onConvert, onIndent, onUndo, onRedo,
+  block, editor, readOnly, canUndo = true, canRedo = true, canConvert, onConvert, onInsert, onIndent, onUndo, onRedo,
 }: BlockFormatToolbarProps) {
   const [, refresh] = useState(0);
   const [picker, setPicker] = useState<{
@@ -147,6 +149,15 @@ export function BlockFormatToolbar({
           onClick={() => onIndent(-1)}><IndentDecrease size={16} /></RibbonButton>
         <RibbonButton label={t('增加缩进', 'Indent')} title={t('增加缩进', 'Increase Indent')} disabled={readOnly || !canConvert}
           onClick={() => onIndent(1)}><IndentIncrease size={16} /></RibbonButton>
+      </div>
+      <span className="ax-format-sep" aria-hidden="true" />
+      <div className="ax-format-group">
+        <Popover className="ax-format-item" disabled={readOnly} title={t('插入', 'Insert')} width={270}
+          label={<><span className="ax-format-glyph" aria-hidden="true"><Plus size={18} /></span><span className="ax-format-label" aria-hidden="true">{t('插入', 'Insert')}</span></>}>
+          {close => <><div className="ax-menu-heading">{t('绘图', 'Diagrams')}</div>
+            <MenuRow icon={Network} onClick={() => { onInsert('mindMapEmbed'); close(); }}>{t('思维导图', 'Mind Map')}</MenuRow>
+            <MenuRow icon={Workflow} onClick={() => { onInsert('flowchartEmbed'); close(); }}>{t('流程图', 'Flowchart')}</MenuRow></>}
+        </Popover>
       </div>
       <span className="ax-format-sep" aria-hidden="true" />
       <div className="ax-format-group">

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignLeft, BookOpen, Bookmark, Braces, CheckSquare2, ChevronRight, Columns3, FileText, PanelTop, AlignJustify, Lightbulb, List, ListOrdered, Minus, Network, Quote, RefreshCw, Sigma, Table2 } from 'lucide-react';
+import { AlignLeft, BookOpen, Bookmark, Braces, CheckSquare2, ChevronRight, Columns3, FileText, PanelTop, AlignJustify, Lightbulb, List, ListOrdered, Minus, Network, Quote, RefreshCw, Sigma, Table2, Workflow } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { BlockType } from './domain';
 import { t } from './ui';
@@ -38,7 +38,8 @@ export function blockCommands(): BlockCommand[] {
     { type: 'columnList', label: t('多栏布局', 'Columns'), description: t('并排的 2 栏或 3 栏布局', 'Side-by-side 2 or 3 column layout'), category: 'layout', aliases: 'columns 2col 3col split grid 分栏 两列 三列', icon: Columns3 },
     { type: 'inlineDatabase', label: t('内嵌数据库', 'Inline Database'), description: t('嵌入多视图表格 / 看板 / 时间线数据库', 'Embed a multi-view Table / Board / Timeline database'), category: 'database', aliases: 'database db table board kanban timeline 数据库 看板 表格', icon: Table2 },
     { type: 'subpageLink', label: t('子页面链接', 'Subpage Link'), description: t('新建或关联嵌套子页面', 'Create or link a nested child page'), category: 'embeds', aliases: 'page subpage child 子页面 页面', icon: FileText },
-    { type: 'mindMapEmbed', label: t('思维导图', 'Mind Map'), description: t('嵌入思维导图引用卡片', 'Embed a mind map reference card'), category: 'embeds', aliases: 'mindmap xmind map 思维导图 导图', icon: Network },
+    { type: 'mindMapEmbed', label: t('思维导图', 'Mind Map'), description: t('新建可实时编辑的思维导图并嵌入页面', 'Create a live, editable mind map embedded in the page'), category: 'embeds', aliases: 'mindmap mind map xmind 思维导图 导图', icon: Network },
+    { type: 'flowchartEmbed', label: t('流程图', 'Flowchart'), description: t('新建可实时编辑的流程图并嵌入页面', 'Create a live, editable flowchart embedded in the page'), category: 'embeds', aliases: 'flowchart flow chart process diagram 流程图 流程 画板', icon: Workflow },
     { type: 'bookmark', label: t('网页书签', 'Web Bookmark'), description: t('带标题与链接的网页书签卡片', 'Rich link card with title and URL'), category: 'embeds', aliases: 'bookmark url link 书签 链接', icon: Bookmark },
     { type: 'codeBlock', label: t('代码块', 'Code Block'), description: t('支持语言标识与行号的代码片段 (```)', 'Syntax-labeled code snippet with line numbers (```)'), category: 'advanced', aliases: 'code snippet swift python 代码', icon: Braces, badge: '```' },
     { type: 'equation', label: t('数学公式', 'Math Equation'), description: t('展示 LaTeX 数学公式 ($$)', 'Display LaTeX mathematical expression ($$)'), category: 'advanced', aliases: 'math latex equation formula 公式', icon: Sigma, badge: '$$' },
@@ -63,8 +64,7 @@ export function slashCommands(query: string, category: SlashCategory): BlockComm
   const term = query.trim().toLowerCase();
   const commands: BlockCommand[] = [];
   for (const command of blockCommands()) {
-    // Legacy Mind Map links remain renderable, but are no longer an insertion target.
-    if (command.type === 'mindMapEmbed' || (category !== 'all' && category !== command.category)) continue;
+    if (category !== 'all' && category !== command.category) continue;
     if (command.type === 'columnList') {
       commands.push(
         { ...command, columnCount: 2, label: t('两栏布局', '2 Columns'), description: t('并排的两栏布局', 'Two side-by-side columns'), aliases: 'columns 2col split grid 分栏 两列 两栏' },

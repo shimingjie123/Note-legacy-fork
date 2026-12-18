@@ -301,6 +301,34 @@
 .ax-workspace .ax-synced-block .ax-block-gutter {left:-21px;max-width:20px}
 .ax-workspace .ax-synced-block .ax-block-gutter > .ax-icon-button {display:none}
 .ax-workspace .ax-inline-database {position:relative;display:flex;flex-direction:column;height:440px;max-width:100%;overflow:hidden;border:.75px solid var(--page-border);border-radius:9px;margin-block:4px;background:var(--ws-canvas)}
+.ax-workspace .ax-page-diagram-embed {
+  --ax-text: var(--page-ink); --ax-text-secondary: var(--page-muted); --ax-text-tertiary: var(--page-placeholder);
+  --ax-editor-bg: var(--page-canvas); --ax-divider: var(--page-border); --ax-hover: var(--page-hover);
+  --ax-accent: var(--page-blue); --ax-accent-ink: var(--page-blue);
+  --text: var(--page-ink); --text-secondary: var(--page-muted); --text-tertiary: var(--page-placeholder);
+  --editor-bg: var(--page-canvas); --surface: var(--page-elevated); --divider: var(--page-border);
+  --hover-bg: var(--page-hover); --accent: var(--page-blue);
+  margin-block:4px;
+}
+.ax-workspace .ax-page-diagram-embed > .ax-mindmap-embed {
+  margin:0; border-color:var(--page-border); border-radius:11px; background:var(--page-elevated);
+}
+.ax-workspace .ax-page-diagram-embed > .ax-mindmap-embed > .ax-mindmap-embed-head {
+  background:color-mix(in srgb,var(--page-ink) 2.5%,var(--page-elevated));
+}
+.ax-workspace .ax-page-diagram-embed > .pad-embed {
+  border-color:var(--page-border); border-radius:11px; background:var(--page-elevated);
+}
+.ax-workspace .ax-page-diagram-embed > .pad-embed:hover {
+  border-color:color-mix(in srgb,var(--page-blue) 32%,var(--page-border));
+  background:var(--page-elevated);
+}
+.ax-workspace .ax-page-diagram-embed > .pad-embed .pad-embed-preview { background:var(--page-canvas); border-radius:9px; }
+.ax-workspace .ax-page-diagram-loading {
+  display:flex; align-items:center; justify-content:center; gap:8px; min-height:160px;
+  border:.75px solid var(--page-border); border-radius:11px; background:var(--page-elevated);
+  color:var(--page-muted); font-size:12px;
+}
 .ax-workspace .ax-embed-placeholder {display:flex;flex-direction:column;gap:10px;padding:14px;border:1px dashed var(--page-border);border-radius:10px;background:var(--page-elevated);margin-block:4px}
 .ax-workspace .ax-embed-placeholder > div:first-child {display:flex;align-items:center;gap:8px;font-size:13.5px}
 .ax-workspace .ax-embed-placeholder > div:first-child > svg {color:var(--page-blue)}

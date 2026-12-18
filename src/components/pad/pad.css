@@ -296,6 +296,12 @@ button.pad-danger-button { color: white; background: #e63d34; }
 .pad-embed-preview { display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 9px; color: var(--text-secondary); }
 .pad-embed-preview img { width: 100%; height: 100%; object-fit: contain; }
 .pad-embed-preview p { padding: 16px; font-size: 12px; line-height: 1.6; }
+.pad-embed-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 16px; text-align: center; color: var(--pad-secondary); }
+.pad-embed-empty > svg { margin-bottom: 2px; color: var(--pad-tertiary); }
+.pad-embed-empty > strong { font-size: 13px; font-weight: 600; color: var(--pad-ink); }
+.pad-embed-empty > small { font-size: 11.5px; line-height: 1.4; color: var(--pad-tertiary); }
+.pad-embed-empty > button { margin-top: 6px; height: 27px; padding: 0 11px; border: .75px solid var(--pad-line); border-radius: 7px; background: var(--pad-paper); color: var(--pad-ink); font-size: 12px; font-weight: 500; }
+.pad-embed-empty > button:hover { border-color: color-mix(in srgb, var(--pad-accent) 48%, var(--pad-line)); color: var(--pad-accent-ink); background: var(--pad-paper); }
 .pad-header-title-input { min-width: 90px; width: min(50%, 320px); padding: 3px 5px; border: 1px solid var(--pad-accent); border-radius: 5px; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--pad-ink); background: var(--pad-paper); }
 
 .pad-root-drop { opacity: 0; }

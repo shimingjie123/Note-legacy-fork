@@ -175,7 +175,7 @@ fn block_name(kind:&str)->&str{
         "todo"|"checkListItem"|"checklist"=>"To-do List","bulletList"|"bulletListItem"=>"Bulleted List",
         "numberedList"|"numberedListItem"=>"Numbered List","toggle"|"toggleListItem"=>"Toggle List","callout"=>"Callout",
         "quote"|"studyExcerptEmbed"=>"Quote","codeBlock"=>"Code Block","equation"=>"Math Equation","subpageLink"|"pageLink"=>"Subpage Link",
-        "inlineDatabase"|"databaseView"=>"Inline Database","mindMapEmbed"=>"Mind Map Embed","bookmark"=>"Web Bookmark","simpleTable"=>"Table",
+        "inlineDatabase"|"databaseView"=>"Inline Database","mindMapEmbed"=>"Mind Map Embed","flowchartEmbed"=>"Flowchart Embed","bookmark"=>"Web Bookmark","simpleTable"=>"Table",
         "divider"=>"Divider","columnList"=>"Columns (2 / 3)","syncedBlock"=>"Synced Block","tableOfContents"=>"Table of Contents",
         _=>"Text",
     }

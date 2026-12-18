@@ -481,6 +481,52 @@ html.ax-note-toolbar-resizing, html.ax-note-toolbar-resizing * { cursor:row-resi
 @media (max-width:760px) {
   .ax-note-format-toolbar { padding-inline:9px; }
 }
+/* Compact note ribbon: keep every Chinese caption visible while cutting the vertical footprint. */
+.ax-note-format-toolbar { padding:5px 12px 4px; gap:3px 0; }
+.ax-note-format-toolbar > .ax-format-group { gap:1px; }
+.ax-note-format-toolbar > .ax-format-group::after { margin:5px 0 5px 4px; }
+.ax-note-format-toolbar .ax-format-item,
+.ax-note-format-toolbar .ax-format-item.ax-popover-trigger {
+  min-width:36px; min-height:44px; padding:3px 3px 2px; gap:1px; border-radius:7px;
+}
+.ax-note-format-toolbar .ax-format-glyph { min-width:20px; height:20px; }
+.ax-note-format-toolbar .ax-format-glyph > svg { width:17px; height:17px; }
+.ax-note-format-toolbar .ax-format-label { font-size:10.5px; line-height:1.12; }
+.ax-note-format-toolbar .ax-format-style { min-width:36px; font-size:13px; }
+.ax-note-format-toolbar .ax-format-style[data-style="title"] .ax-format-glyph { font-size:14.5px; }
+.ax-note-format-toolbar .ax-format-style[data-style="heading"] .ax-format-glyph { font-size:14px; }
+.ax-note-format-toolbar .ax-format-style[data-style="subheading"] .ax-format-glyph { font-size:13.5px; }
+.ax-note-format-toolbar .ax-format-style[data-style="heading4"] .ax-format-glyph { font-size:13px; }
+.ax-note-format-toolbar .ax-format-style[data-style="heading5"] .ax-format-glyph { font-size:12.5px; }
+.ax-note-format-toolbar .ax-format-style[data-style="heading6"] .ax-format-glyph { font-size:12px; }
+.ax-note-format-toolbar .ax-format-style[data-style="body"],
+.ax-note-format-toolbar .ax-format-style[data-style="monostyled"] { min-width:36px; }
+.ax-note-format-toolbar .ax-format-style[data-style="body"] .ax-format-glyph { font-size:12px; }
+.ax-note-format-toolbar .ax-format-style[data-style="monostyled"] .ax-format-glyph { font-size:11.5px; }
+.ax-note-format-toolbar [data-format="bold"] .ax-format-glyph { font-size:16px; }
+.ax-note-format-toolbar [data-format="italic"] .ax-format-glyph { font-size:16px; }
+.ax-note-format-toolbar [data-format="underline"] .ax-format-glyph { font-size:15px; }
+.ax-note-format-toolbar [data-format="strike"] .ax-format-glyph { font-size:15px; }
+.ax-note-format-toolbar [data-format="superscript"] .ax-format-glyph,
+.ax-note-format-toolbar [data-format="subscript"] .ax-format-glyph { font-size:14px; }
+.ax-note-format-toolbar .ax-format-sep { margin:5px 4px; }
+.ax-note-format-toolbar .ax-format-sep-tight { margin:5px 2px; }
+.ax-note-format-toolbar .ax-format-eraser { min-width:50px; }
+.ax-note-format-toolbar .ax-format-insert { min-width:42px; min-height:44px; padding:3px 6px 2px; gap:1px; }
+.ax-note-format-toolbar .ax-format-insert .ax-format-glyph > svg { width:18px; height:18px; }
+.ax-note-format-toolbar .ax-format-font-glyph { font-size:13.5px; }
+.ax-note-format-toolbar .ax-format-font-glyph.is-large { font-size:14.5px; }
+.ax-note-format-toolbar .ax-format-colors {
+  flex:1 1 340px; min-width:340px; margin-inline-start:6px; padding:4px 8px; border-radius:8px;
+}
+.ax-note-format-toolbar .ax-format-color-rows { gap:3px; }
+.ax-note-format-toolbar .ax-format-color-row { min-height:18px; gap:5px; }
+.ax-note-format-toolbar .ax-format-color-label { width:42px; font-size:10.5px; }
+.ax-note-format-toolbar .ax-format-colors .ax-format-swatches { gap:4px; padding:1px; max-width:324px; }
+.ax-note-format-toolbar .ax-format-colors .ax-format-highlights { max-width:280px; }
+.ax-note-format-toolbar .ax-format-swatch { width:18px; min-width:18px; height:18px; }
+.ax-note-format-toolbar .ax-format-palette { min-width:18px; width:18px; height:18px; }
+.ax-note-format-toolbar .ax-format-default-color { font-size:10px; }
 /* Editor text: superscript / subscript marks */
 .ax-editor-prosemirror sup.ax-editor-script { vertical-align:super; font-size:.72em; line-height:0; }
 .ax-editor-prosemirror sub.ax-editor-script { vertical-align:sub; font-size:.72em; line-height:0; }

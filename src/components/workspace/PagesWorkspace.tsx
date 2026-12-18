@@ -185,6 +185,9 @@ function PagesWorkspaceOwner({ selectedId: controlledId, folderId: controlledFol
   const openMap = (id: string) => {
     void writeBarrier(() => select('map', id)).catch(onError);
   };
+  const openFlow = (id: string) => {
+    void writeBarrier(() => select('pad', id)).catch(onError);
+  };
   const changed = () => refresh();
   const createPage = async (parent?: BlockPage) => {
     if (busy) return;
@@ -487,7 +490,7 @@ function PagesWorkspaceOwner({ selectedId: controlledId, folderId: controlledFol
               onError={onError}
             />
           ) : (
-            <BlockPageEditor key={page.id + ':' + reloadPage} page={page} pages={pages} databases={databases} onOpenPage={navigate} onOpenNote={openNote} onOpenMap={openMap}
+            <BlockPageEditor key={page.id + ':' + reloadPage} page={page} pages={pages} databases={databases} onOpenPage={navigate} onOpenNote={openNote} onOpenMap={openMap} onOpenFlow={openFlow}
               navigation={{ catalog: { tree, folders, defaultFolderId }, onNavigate: navigate, onOpenNote: openNote,
                 onCreateChild: (option) => void createChild(page, option), creating: busy }}
               onSaved={saved} onCatalogChange={changed} onDelete={deletePage} onDuplicate={duplicatePage} onConvert={convertPage}

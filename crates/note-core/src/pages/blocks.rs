@@ -276,7 +276,7 @@ pub(crate) fn paragraph_for_note(block:&Value,style:&str,extra_indent:usize)->Va
     let rich=array(block,"richRuns");
     let combined=rich.iter().filter_map(|r|string(r,"text")).collect::<String>();
     let kind=string(block,"type").unwrap_or("paragraph");
-    let runs=if ["codeBlock","toggle","subpageLink","mindMapEmbed"].contains(&kind){vec![text_run(&text)]}
+    let runs=if ["codeBlock","toggle","subpageLink","mindMapEmbed","flowchartEmbed"].contains(&kind){vec![text_run(&text)]}
         else if !rich.is_empty() && (string(block,"text").unwrap_or("").is_empty()||combined==text){rich}
         else{crate::document::inline_runs(&text)};
     let mut paragraph = json!({"id":string(block,"id").map(str::to_owned).unwrap_or_else(crate::util::new_id),

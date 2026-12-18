@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, LoaderCircle, Network, RefreshCw } from 'lucide-react';
+import { ExternalLink, LoaderCircle, Network, RefreshCw, Trash2 } from 'lucide-react';
 import { useWorkspaceStore } from '../../store';
 import { useLanguage } from '../common/useLanguage';
 import { mapApi, errorText } from './mapApi';
@@ -13,10 +13,11 @@ interface Props {
   readOnly?: boolean;
   revision?: number;
   onOpen?: (id: string) => void;
+  onDelete?: () => void;
 }
 
 /** Live mind map preview embedded in a note; edits happen in the Map studio and sync back on return. */
-export function MindMapEmbed({ mapId, caption, readOnly = false, revision, onOpen }: Props) {
+export function MindMapEmbed({ mapId, caption, readOnly = false, revision, onOpen, onDelete }: Props) {
   const t = useLanguage();
   const storeRevision = useWorkspaceStore(state => state.revision);
   const [title, setTitle] = useState(caption || t('思维导图', 'Mind Map'));
@@ -65,6 +66,8 @@ export function MindMapEmbed({ mapId, caption, readOnly = false, revision, onOpe
       </div>
       <button type="button" className="ax-mindmap-embed-iconbtn" title={t('刷新预览', 'Refresh preview')} aria-label={t('刷新预览', 'Refresh preview')}
         onClick={() => setRefreshToken(value => value + 1)}><RefreshCw size={15} /></button>
+      {!readOnly && onDelete && <button type="button" className="ax-mindmap-embed-iconbtn" title={t('移除内嵌卡片', 'Remove embedded card')}
+        aria-label={t('移除内嵌卡片', 'Remove embedded card')} onClick={onDelete}><Trash2 size={14} /></button>}
       {onOpen && <button type="button" className="ax-mindmap-embed-open" onClick={open}>
         <ExternalLink size={14} /><span>{t('编辑思维导图', 'Edit mind map')}</span></button>}
     </header>
