@@ -545,6 +545,7 @@
 
 .ax-studio-doc-inner .katex {
   font-size: 1.08em;
+  white-space: nowrap;
 }
 
 .ax-studio-doc-inner .katex-display {
@@ -687,8 +688,21 @@
 
 .ax-studio-math-block {
   margin: 16px 0;
-  overflow-x: auto;
+  padding: 13px 16px;
+  border: 1px solid var(--ax-divider, rgba(31, 29, 25, 0.09));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ax-text, #1f1d19) 2.6%, transparent);
   text-align: center;
+  overflow: hidden;
+}
+.ax-studio-math-block .katex-display {
+  margin: 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.ax-studio-math-block .katex-display > .katex {
+  font-size: 1.12em;
 }
 
 /* SVG Vector Canvas */

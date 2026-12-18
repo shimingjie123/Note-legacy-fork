@@ -4,7 +4,6 @@ import type { NodeViewProps } from "@tiptap/core";
 import katex from "katex";
 import { text } from "./model";
 import { useLanguage } from "../common/useLanguage";
-import "katex/dist/katex.min.css";
 
 export function MathPreview({ expression, display = false }: { expression: string; display?: boolean }) {
   const html = useMemo(() => {

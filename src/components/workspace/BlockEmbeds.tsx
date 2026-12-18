@@ -17,7 +17,6 @@ import { createDraftState, useDurableDraft } from './useDurableDraft';
 import { acknowledged, discardEntityWrite, hasPendingOrFailedWrite, retryEntityWrites } from './persistence';
 import { assertWorkspaceGeneration, workspaceGeneration } from './lifecycle';
 import { InlineMarkdown } from '../editor/InlineMarkdown';
-import 'katex/dist/katex.min.css';
 
 export type DeferredHeading = ReturnType<typeof headingList>[number];
 export const DeferredHeadingsContext = createContext<DeferredHeading[] | null>(null);

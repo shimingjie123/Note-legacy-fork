@@ -106,7 +106,7 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
     onMouseDown={event => {
       if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
     }}>
-    <div className="ax-format-main">
+    <div className="ax-format-row ax-format-row-primary">
       <div className="ax-format-group">
         <ToolButton label={t("撤销", "Undo")} title={t("撤销", "Undo") + " (" + shortcutLabel("Z") + ")"}
           disabled={!canUndo} onClick={() => onCommand("undo")}><Undo2 size={17} /></ToolButton>
@@ -133,7 +133,8 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
         <ToolButton className="ax-format-eraser" label={t("清除格式", "Clear")} ariaLabel={t("清除格式", "Clear Formatting")}
           title={t("清除格式", "Clear Formatting")} onClick={() => onCommand("clearFormatting")}><Eraser size={16} /></ToolButton>
       </div>
-      <span className="ax-format-sep" aria-hidden="true" />
+    </div>
+    <div className="ax-format-row ax-format-row-secondary">
       <div className="ax-format-group">
         {alignment.map(([command, Icon, label, value]) => <ToolButton key={command} label={label} title={label}
           pressed={paragraph.alignment === value} onClick={() => onCommand(command)}><Icon size={16} /></ToolButton>)}
@@ -148,7 +149,6 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
         <ToolButton label={t("增加缩进", "Indent")} ariaLabel={t("增加缩进", "Increase Indent")} title={t("增加缩进", "Increase Indent") + " (" + shortcutLabel("]") + ")"}
           onClick={() => onCommand("indent")}><IndentIncrease size={16} /></ToolButton>
       </div>
-    </div>
     <div className="ax-format-colors" role="group" aria-label={t("颜色与高亮", "Colors & Highlight")}>
       <div className="ax-format-color-row" role="group" aria-label={t("文字颜色", "Text Color")}>
         <span className="ax-format-color-label" aria-hidden="true">{t("文字颜色", "Color")}</span>
@@ -185,6 +185,7 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
             onClick={() => onCommand("highlight", marks.highlight === name ? null : name)} />)}
         </div>
       </div>
+    </div>
     </div>
   </div>;
 }

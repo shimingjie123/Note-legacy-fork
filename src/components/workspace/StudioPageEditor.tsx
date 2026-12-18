@@ -14,7 +14,6 @@ import { ResizableSplitPane } from '../common/ResizableSplitPane';
 import {
   downloadTextFile, exportSvgMarkupToPng, handleCodeTextareaKeyDown, parseSvgIntrinsicSize, useWheelZoom,
 } from '../common/studioUtils';
-import 'katex/dist/katex.min.css';
 import { workspaceApi } from './api';
 import type { BlockPage } from './domain';
 import { PageBreadcrumbs, SubpageIndex, usePageRelations } from './PageNavigation';
@@ -179,7 +178,7 @@ function isHrLine(line: string): boolean {
   return /^(\*{3,}|-{3,}|_{3,})\s*$/.test(line.trim());
 }
 
-function renderMarkdownToHtml(source: string): string {
+export function renderMarkdownToHtml(source: string): string {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const out: string[] = [];
   let i = 0;
@@ -267,9 +266,13 @@ function renderMarkdownToHtml(source: string): string {
       const firstMatch = buf[0]?.trim().match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
       if (firstMatch) {
         const calloutType = firstMatch[1].toLowerCase();
-        const defaultLabels: Record<string, string> = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' };
+        const defaultLabels: Record<string, string> = {
+          note: t('注意', 'Note'), tip: t('提示', 'Tip'), important: t('重要', 'Important'),
+          warning: t('警告', 'Warning'), caution: t('小心', 'Caution'),
+        };
         const label = firstMatch[2]?.trim() || defaultLabels[calloutType];
-        const bodyLines = [...(firstMatch[2]?.trim() ? [] : []), ...buf.slice(1)];
+        // Keep text written on the marker line itself (e.g. "> [!TIP] 内容") instead of dropping it.
+        const bodyLines = [...(firstMatch[2]?.trim() ? [firstMatch[2].trim()] : []), ...buf.slice(1)];
         const body = bodyLines.map(renderInlineMarkdown).join('<br />');
         out.push(`<blockquote class="ax-studio-callout is-${calloutType}"><div class="ax-studio-callout-title">${escapeHtml(label)}</div><div>${body}</div></blockquote>`);
       } else {
