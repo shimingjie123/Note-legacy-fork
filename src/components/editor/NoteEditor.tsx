@@ -172,6 +172,13 @@ function NoteEditorSession(props: NoteEditorProps) {
   };
   const patch = (id: string, changes: Record<string, unknown>, group = "", beforeSelection?: SavedSelection) => {
     const value = current.current;
+    const target = value.segments.find((segment, index) => segmentKey(segment, index) === id);
+    // A segment editor may flush its untouched document right after mounting (before its first edit).
+    // Ignore that no-op echo so opening a note never creates a phantom undo step or marks it dirty.
+    if (target && "paragraphs" in changes) {
+      const beforeParagraphs = readSegment(target).data.paragraphs;
+      if (beforeParagraphs === changes.paragraphs || jsonKey(beforeParagraphs) === jsonKey(changes.paragraphs)) return;
+    }
     apply({ ...value, segments: value.segments.map((segment, index) => segmentKey(segment, index) === id ? changeSegment(segment, changes) : segment) }, group, true, beforeSelection);
   };
   const activeEditor = () => {
@@ -556,6 +563,7 @@ function NoteEditorSession(props: NoteEditorProps) {
     <input ref={fileInput} type="file" multiple hidden onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void importFiles(files); }} />
     <div className="ax-editor-top">
       {!props.readOnly && document.valid && <FormatToolbar editor={toolbarEditor}
+        canUndo={history.current.undo.length > 0} canRedo={history.current.redo.length > 0}
         onCommand={(name, value) => { execute(name, value, toolbarEditor ?? undefined); }}
         onHistoryBoundary={() => { history.current.group = ""; }} />}
       <FindBar editors={editors} segments={document.segments} focusRequest={findFocusRequest} readOnly={props.readOnly === true} onReplace={replaceMatches}

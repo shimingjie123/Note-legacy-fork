@@ -37,6 +37,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Beats the legacy `.pad-workspace-header h2 { max-width: min(28%, 240px) }` rule
+   that otherwise caps the title to a few characters inside the flex group. */
+.pad-wps-title-row .pad-wps-title-group h2 { max-width: 100%; }
 .pad-wps-tabs {
   display: flex;
   align-items: center;
@@ -392,13 +395,27 @@
   .pad-wps-side-btn span { display: inline; }
   .pad-wps-title-group { max-width: 190px; }
 }
+/* Compact title row (workspace < 1080px): icon-only side buttons so the title,
+   ribbon tabs and view controls stay on a single row instead of wrapping. */
+.pad-workspace.pad-compact-side .pad-wps-tab { padding: 0 10px; }
+.pad-workspace.pad-compact-side .pad-wps-tabs { gap: 1px; }
+.pad-workspace.pad-compact-side .pad-wps-side { gap: 2px; }
+.pad-workspace.pad-compact-side .pad-wps-side-btn { padding: 0 7px; }
+.pad-workspace.pad-compact-side .pad-wps-side-btn > span,
+.pad-workspace.pad-compact-side .pad-wps-side .pad-wps-more > span { display: none; }
+.pad-workspace.pad-compact-side .pad-wps-side .pad-wps-more.pad-menu-trigger { padding: 0 7px; }
+
+/* When the workspace itself is narrow, let the shape dock float over the canvas
+   instead of squeezing it (based on the Pad workspace width, not the window). */
+.pad-workspace.pad-dock-overlay .pad-shape-dock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 6;
+  box-shadow: 6px 0 20px rgb(0 0 0 / 12%);
+}
+.pad-workspace.pad-dock-overlay .pad-canvas-area { margin-left: 0; }
 @media (max-width: 860px) {
-  .pad-shape-dock {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    box-shadow: 6px 0 20px rgb(0 0 0 / 12%);
-  }
   .pad-wps-side .pad-view-controls { display: none; }
 }

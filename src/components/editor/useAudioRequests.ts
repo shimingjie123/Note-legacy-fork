@@ -23,9 +23,12 @@ export function useAudioRequests(noteId: string, segments: readonly unknown[], d
     });
   }, []);
   useEffect(() => {
-    const owners = new Set([...segments, ...(draftSegment ? [draftSegment] : [])].map(value => readSegment(value))
-      .filter(segment => segment.kind === "audio").map(segment => segment.id));
+    // Nothing to reconcile unless a transcription request is still pending; defer the
+    // segment scan so ordinary typing does not walk every segment on each keystroke.
     setRequests(previous => {
+      if (previous.size === 0) return previous;
+      const owners = new Set([...segments, ...(draftSegment ? [draftSegment] : [])].map(value => readSegment(value))
+        .filter(segment => segment.kind === "audio").map(segment => segment.id));
       const next = new Map([...previous].filter(([id]) => owners.has(id)));
       return next.size === previous.size ? previous : next;
     });

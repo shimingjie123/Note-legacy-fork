@@ -13,9 +13,16 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   clearScreen: false,
   cacheDir: '.vite-cache',
+  // Only crawl the app entry. Without this, the dependency scanner also walks every
+  // HTML file under Resources/ (the bundled Draw.io engine) and dist/, which made
+  // the first dev-server request take minutes.
+  optimizeDeps: { entries: ['index.html'] },
   server: {
     port: 1420, strictPort: true, host: '127.0.0.1',
     fs: { allow: [projectRoot, dependencyRoot] },
+    // Keep the dev watcher away from build output, Rust artifacts and the bundled
+    // Draw.io engine (thousands of files) so the dev server starts instantly.
+    watch: { ignored: ['**/target/**', '**/dist/**', '**/Resources/**', '**/.vite-cache/**', '**/*.log'] },
     proxy: {
       '/__note_rpc': 'http://127.0.0.1:14731',
       '/__note_drawio': 'http://127.0.0.1:14731',

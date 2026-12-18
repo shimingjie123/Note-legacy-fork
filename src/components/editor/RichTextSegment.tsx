@@ -308,6 +308,9 @@ export function RichTextSegment(props: RichTextSegmentProps) {
     const instance = target ?? editorRef.current;
     if (instance && !instance.isDestroyed) {
       if (instance.view.composing || !instance.isEditable) return false;
+      // Before TipTap's deferred onMount (or right after a discard / instance swap reset the
+      // marker) nothing has been edited yet: never publish the pristine document as an edit.
+      if (lastEmittedPmDoc.current === null && lastLiveDocRef.current === null) return false;
       return emitDoc(instance.state.doc, false, pendingBeforeSel.current ?? preDocSelection.current);
     }
     if (lastLiveDocRef.current && lastLiveEditableRef.current) {
@@ -624,13 +627,15 @@ export function RichTextSegment(props: RichTextSegmentProps) {
   useEffect(() => {
     if (editor && !editor.isDestroyed && editor.isEditable !== !props.readOnly) editor.setEditable(!props.readOnly, false);
   }, [editor, props.readOnly]);
-  const presentation = jsonKey([props.categories, t("中文", "English")]);
+  const presentation = useMemo(() => jsonKey([props.categories, t("中文", "English")]), [props.categories, t]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || editor.view.composing) return;
     editor.setOptions({ editorProps: { ...editor.options.editorProps, attributes: { class: "ax-editor-prosemirror", role: "textbox", "aria-label": editorText("笔记正文", "Note Body"), "aria-multiline": "true", spellcheck: "false" } } });
     editor.view.dispatch(editor.state.tr.setMeta("note-task-presentation", true).setMeta("addToHistory", false));
   }, [editor, presentation]);
-  const mathContext = jsonKey(props.linesBefore);
+  // Hashing the preceding assignment lines is only needed when math notes are on;
+  // otherwise every keystroke re-render would serialize the whole linesBefore array.
+  const mathContext = useMemo(() => (props.mathNotes ? jsonKey(props.linesBefore) : ""), [props.mathNotes, props.linesBefore]);
   useEffect(() => {
     if (editor && !editor.isDestroyed && props.mathNotes && !props.readOnly) {
       editor.view.dispatch(editor.state.tr.setMeta(mathNotesKey, true));

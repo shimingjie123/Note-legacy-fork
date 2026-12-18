@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { Circle, CircleUserRound, Cloud, Columns3, Database, Diamond, FileText, Hexagon, MessageSquare, PanelLeft, PanelTop, RectangleHorizontal, Search, Square, X } from 'lucide-react';
 import type { DrawioMethod, PadShape, Translate } from './types';
+import { recordRecentPadShape } from './padRecentShapes';
 import './pad-stencil.css';
 
 export type PadShapeKind = PadShape | 'smartEdge';
@@ -11,6 +12,8 @@ export const PAD_STENCIL_GROUPS: ReadonlyArray<{ title: [string, string]; items:
     ['roundedCard', '圆角卡片', 'Rounded Card', '#3B82F6'],
     ['rectangle', '标准矩形', 'Rectangle', '#64748B'],
     ['pill', '胶囊阶段', 'Pill Stage', '#2563EB'],
+    ['ellipse', '椭圆', 'Ellipse', '#0284C7'],
+    ['triangle', '三角形', 'Triangle', '#7C3AED'],
     ['text', '纯文本', 'Text Label', '#475569'],
     ['callout', '高亮批注', 'Callout', '#D97706'],
     ['container', '分组泳道框', 'Swimlane', '#6366F1'],
@@ -26,13 +29,19 @@ export const PAD_STENCIL_GROUPS: ReadonlyArray<{ title: [string, string]; items:
   { title: ['系统组件与连线', 'Systems & Connectors'], items: [
     ['database', '数据库', 'Database', '#8B5CF6'],
     ['cloud', '云端集群', 'Cloud / API', '#0284C7'],
-    ['actor', '角色 / Agent', 'Actor / Agent', '#2563EB'],
+    ['actor', '智能体角色', 'Actor', '#2563EB'],
     ['smartEdge', '正交连线', 'Connector', '#475569'],
   ] },
 ];
 
 export function StencilGlyph({ kind }: { kind: PadShapeKind }) {
   if (kind === 'text') return <b>Aa</b>;
+  if (kind === 'ellipse' || kind === 'triangle') {
+    return <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor"
+      strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
+      {kind === 'ellipse' ? <ellipse cx="9" cy="9" rx="7.2" ry="4.7" /> : <path d="M9 2.9 16.1 14.9H1.9z" />}
+    </svg>;
+  }
   if (kind === 'pill' || kind === 'parallelogram' || kind === 'smartEdge') {
     return <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor"
       strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
@@ -65,7 +74,13 @@ export function PadStencil({ t, run, onDismiss, advancedShapesOpen = false }: St
     items: items.filter(([kind, zh, en]) => !term || [kind, t(zh, en), t(...title)].some(text => text.toLowerCase().includes(term))),
   })).filter(group => group.items.length);
   const clear = () => { setQuery(''); input.current?.focus({ preventScroll: true }); };
-  const insert = (kind: PadShapeKind) => { run('insertQuickShape', [kind, {}]); onDismiss(); };
+  const insert = (kind: PadShapeKind) => {
+    run('insertQuickShape', [kind, {}]);
+    // Feed the "我的组件" (recently used) list from the library itself; previously
+    // only the ribbon grid recorded usage, so this list stayed empty in practice.
+    if (kind !== 'smartEdge') recordRecentPadShape(kind);
+    onDismiss();
+  };
   const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {

@@ -4396,6 +4396,18 @@ window.ICON_SERVICE_PATH = null;
             ';strokeColor=#10B981;fontColor=' + (isDark ? '#D1FAE5' : '#064E3B') +
             ';strokeWidth=1.8;fontSize=12.5;fontFamily=' + DEFAULT_NODE_FONT + ';'
         },
+        ellipse: {
+          w: 156, h: 80, title: L('椭圆 / 状态', 'Ellipse / State'),
+          style: 'ellipse;whiteSpace=wrap;html=1;fillColor=' + (isDark ? '#0C4A6E' : '#F0F9FF') +
+            ';strokeColor=#0284C7;fontColor=' + (isDark ? '#E0F2FE' : '#0C4A6E') +
+            ';strokeWidth=1.7;fontSize=12.5;fontFamily=' + DEFAULT_NODE_FONT + ';spacing=6;'
+        },
+        triangle: {
+          w: 132, h: 104, title: L('三角形 / 汇总', 'Triangle'),
+          style: 'triangle;direction=north;whiteSpace=wrap;html=1;perimeter=trianglePerimeter;fillColor=' +
+            (isDark ? '#3B0764' : '#F5F3FF') + ';strokeColor=#7C3AED;fontColor=' + (isDark ? '#EDE9FE' : '#4C1D95') +
+            ';strokeWidth=1.7;fontSize=12.5;fontFamily=' + DEFAULT_NODE_FONT + ';spacingTop=12;'
+        },
         database: {
           w: 126, h: 88, title: L('数据存储', 'Database'),
           style: 'shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=' +

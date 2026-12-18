@@ -49,10 +49,10 @@ const ARROWS: Array<{ value: string; zh: string }> = [
   { value: 'none', zh: '无箭头' }, { value: 'classic', zh: '经典箭头' }, { value: 'block', zh: '实心箭头' },
   { value: 'open', zh: '空心箭头' }, { value: 'oval', zh: '圆点' }, { value: 'diamond', zh: '菱形' },
 ];
-const ALIGNMENTS: Array<{ value: string; zh: string; icon: ReactNode }> = [
-  { value: 'left', zh: '左对齐', icon: <AlignLeft size={17} /> },
-  { value: 'center', zh: '居中', icon: <AlignCenter size={17} /> },
-  { value: 'right', zh: '右对齐', icon: <AlignRight size={17} /> },
+const ALIGNMENTS: Array<{ value: string; zh: string; en: string; icon: ReactNode }> = [
+  { value: 'left', zh: '左对齐', en: 'Align Left', icon: <AlignLeft size={17} /> },
+  { value: 'center', zh: '居中', en: 'Center', icon: <AlignCenter size={17} /> },
+  { value: 'right', zh: '右对齐', en: 'Align Right', icon: <AlignRight size={17} /> },
 ];
 
 interface PadRibbonProps {
@@ -323,6 +323,9 @@ export function PadRibbon(props: PadRibbonProps) {
         </button>}
         <PadViewControls zoom={state.zoom} pages={state.pages} pageId={state.pageId} disabled={disabled} t={t} run={run}
           onRenamePage={onRenamePage} onDeletePage={onDeletePage} />
+        <button type="button" className={`pad-wps-side-btn pad-wps-shapes-btn ${shapeDockOpen ? 'is-active' : ''}`} disabled={!diagram || unavailable}
+          title={shapeDockOpen ? t('隐藏图形库侧栏（拖动侧栏右边缘可调宽）', 'Hide shape library (drag its edge to resize)') : t('显示图形库侧栏 / 我的组件', 'Show shape library / My Components')}
+          aria-pressed={shapeDockOpen} onClick={onToggleShapeDock}><PanelLeft size={14} strokeWidth={1.75} /><span>{t('图形库', 'Shapes')}</span></button>
         <button type="button" className={`pad-wps-side-btn ${noteVisible ? 'is-active' : ''}`} disabled={!diagram || unavailable}
           title={t('笔记分屏', 'Split Note Pane')} aria-pressed={noteVisible} onClick={onNote}><PanelRight size={14} strokeWidth={1.75} /><span>{t('笔记分屏', 'Notes')}</span></button>
         <button type="button" className={`pad-wps-side-btn ${codeVisible ? 'is-active' : ''}`} disabled={!diagram || unavailable}
@@ -360,6 +363,7 @@ export function PadRibbon(props: PadRibbonProps) {
         <RibbonGroup caption={t('工具', 'Tools')}>
           <RibbonButton icon={<MousePointer2 size={17} />} label={t('选择', 'Select')} title={t('选择与移动工具 (V)', 'Select & Move Tool (V)')} active={state.tool === 'select'} disabled={disabled} onClick={() => run('setToolMode', ['select'])} />
           <RibbonButton icon={<Hand size={17} />} label={t('抓手', 'Pan')} title={t('抓手平移画布 (H / 按住空格)', 'Hand Pan Tool (H / Hold Space)')} active={state.tool === 'pan'} disabled={disabled} onClick={() => run('setToolMode', ['pan'])} />
+          <RibbonButton icon={<PanelLeft size={17} />} label={t('图形库', 'Shapes')} title={t(shapeDockOpen ? '收起左侧图形库侧栏' : '打开左侧图形库侧栏（显示 / 插入图形）', shapeDockOpen ? 'Hide the shape library' : 'Open the shape library')} active={shapeDockOpen} disabled={disabled} onClick={onToggleShapeDock} />
         </RibbonGroup>
         <RibbonGroup caption={t('撤销', 'History')}>
           <RibbonButton icon={<Undo2 size={17} />} label={t('撤销', 'Undo')} title={t('撤销 (Ctrl+Z)', 'Undo (Ctrl+Z)')} disabled={disabled} onClick={() => command('undo')} />
@@ -386,7 +390,7 @@ export function PadRibbon(props: PadRibbonProps) {
           {palette(<Baseline size={17} />, t('文字颜色', 'Text Color'), t('文字颜色', 'Text Color'), color => patch({ fontColor: color === 'none' ? '#1E293B' : color }))}
         </RibbonGroup>
         <RibbonGroup caption={t('段落与样式', 'Format')}>
-          {ALIGNMENTS.map(item => <RibbonButton key={item.value} icon={item.icon} label={item.zh} title={item.zh} disabled={!hasSelection}
+          {ALIGNMENTS.map(item => <RibbonButton key={item.value} icon={item.icon} label={t(item.zh, item.en)} title={t(item.zh, item.en)} disabled={!hasSelection}
             active={hasSelection ? align === item.value : undefined} onClick={() => patch({ align: item.value })} />)}
           {palette(<PaintBucket size={17} />, t('填充', 'Fill'), t('填充颜色', 'Fill Color'), color => patch({ fillColor: color }))}
         </RibbonGroup>

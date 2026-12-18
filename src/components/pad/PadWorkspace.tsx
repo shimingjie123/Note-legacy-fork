@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, FileText, Link2, LoaderCircle, LockKeyhole, Plus, RefreshCw, Shapes, Unlink, X } from 'lucide-react';
@@ -131,18 +131,21 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     return true;
   });
   const [heatmap, setHeatmap] = useState(false);
+  // v2: the shape library is now visible by default (and has always-visible toggle
+  // buttons in the title row and Home tab), so the panel shows up on first launch
+  // after the upgrade instead of inheriting an old hidden preference.
   const [shapeDockOpen, setShapeDockOpen] = useState(() => {
     try {
-      const saved = localStorage.getItem('note.pad.shapeDockOpen.v1');
+      const saved = localStorage.getItem('note.pad.shapeDockOpen.v2');
       if (saved !== null) return saved === '1';
     } catch { /* storage unavailable */ }
-    return typeof window !== 'undefined' && window.innerWidth >= 1080;
+    return typeof window !== 'undefined' && window.innerWidth >= 900;
   });
-  const toggleShapeDock = () => setShapeDockOpen((open) => {
+  const toggleShapeDock = useCallback(() => setShapeDockOpen((open) => {
     const next = !open;
-    try { localStorage.setItem('note.pad.shapeDockOpen.v1', next ? '1' : '0'); } catch { /* storage unavailable */ }
+    try { localStorage.setItem('note.pad.shapeDockOpen.v2', next ? '1' : '0'); } catch { /* storage unavailable */ }
     return next;
-  });
+  }), []);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [bindingBusy, setBindingBusy] = useState(false);
   const bindingBusyRef = useRef(false);
@@ -585,7 +588,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     );
   }
 
-  return <div ref={root} className={`pad-workspace ${narrow ? 'pad-narrow' : ''}`} style={{ '--pad-accent': state.diagram?.accentHex || '#C68A12' } as CSSProperties} data-active={active} data-workspace-focus="canvas" onKeyDown={(event) => {
+  return <div ref={root} className={`pad-workspace ${narrow ? 'pad-narrow' : ''}${width < 860 ? ' pad-dock-overlay' : ''}${width < 1080 ? ' pad-compact-side' : ''}`} style={{ '--pad-accent': state.diagram?.accentHex || '#C68A12' } as CSSProperties} data-active={active} data-workspace-focus="canvas" onKeyDown={(event) => {
     if (!active || event.nativeEvent.isComposing || event.keyCode === 229 || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
     const primary = environment.isMac ? event.metaKey : event.ctrlKey;
     if (primary && event.key.toLowerCase() === 's') { event.preventDefault(); guard(flushWorkspaceChanges); }
