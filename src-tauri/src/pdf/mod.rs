@@ -31,6 +31,97 @@ pub(crate) const EXPORT_ORIGIN: &str = if cfg!(target_os = "windows") {
     "note-export://localhost"
 };
 
+const MAX_PREVIEW_HTML_BYTES: usize = 4 * 1024 * 1024;
+const MAX_STUDIO_PREVIEWS: usize = 24;
+static NEXT_STUDIO_PREVIEW: AtomicU64 = AtomicU64::new(1);
+
+/// In-memory registry for live HTML previews (studio HTML documents).
+/// Unlike the PDF export pages, previews run user scripts inside a sandboxed iframe
+/// without `allow-same-origin`, so they get an opaque origin and cannot reach Tauri IPC.
+/// Serving them through their own protocol path gives them a dedicated CSP instead of
+/// inheriting the app's strict `script-src 'self'` policy (which blocks inline scripts
+/// in `srcdoc` iframes on WebView2 / Tauri).
+#[derive(Clone, Default)]
+pub(crate) struct StudioPreviewState(Arc<Mutex<HashMap<String, Arc<str>>>>);
+
+impl StudioPreviewState {
+    pub(crate) fn insert(&self, html: String) -> Result<String, String> {
+        if html.len() > MAX_PREVIEW_HTML_BYTES {
+            return Err("The HTML preview exceeds the 4 MiB limit.".to_owned());
+        }
+        let serial = NEXT_STUDIO_PREVIEW.fetch_add(1, Ordering::Relaxed);
+        let key = format!("studio-{serial}");
+        let mut map = self
+            .0
+            .lock()
+            .map_err(|_| "The studio preview registry is unavailable.".to_owned())?;
+        map.insert(key.clone(), Arc::from(html));
+        if map.len() > MAX_STUDIO_PREVIEWS {
+            let mut keys: Vec<(u64, String)> = map
+                .keys()
+                .map(|entry| {
+                    let order = entry
+                        .trim_start_matches("studio-")
+                        .parse::<u64>()
+                        .unwrap_or(0);
+                    (order, entry.clone())
+                })
+                .collect();
+            keys.sort_unstable();
+            let excess = map.len().saturating_sub(MAX_STUDIO_PREVIEWS);
+            for (_, stale) in keys.into_iter().take(excess) {
+                map.remove(&stale);
+            }
+        }
+        Ok(key)
+    }
+
+    pub(crate) fn respond(&self, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+        let head = request.method() == Method::HEAD;
+        let (status, content) = if request.method() != Method::GET && !head {
+            (StatusCode::METHOD_NOT_ALLOWED, None)
+        } else {
+            let key = request
+                .uri()
+                .path()
+                .strip_prefix("/preview/")
+                .unwrap_or("")
+                .to_owned();
+            let html = if key.is_empty() || key.contains('/') {
+                None
+            } else {
+                self.0.lock().ok().and_then(|previews| previews.get(&key).cloned())
+            };
+            (if html.is_some() { StatusCode::OK } else { StatusCode::NOT_FOUND }, html)
+        };
+        let bytes = content.map_or_else(Vec::new, |html| html.as_bytes().to_vec());
+        let length = bytes.len();
+        let mut response = Response::new(if head { Vec::new() } else { bytes });
+        *response.status_mut() = status;
+        let headers = response.headers_mut();
+        headers.insert(header::CONTENT_TYPE, "text/html; charset=utf-8".parse().expect("static MIME"));
+        headers.insert(header::CACHE_CONTROL, "no-store".parse().expect("static cache policy"));
+        headers.insert(header::X_CONTENT_TYPE_OPTIONS, "nosniff".parse().expect("static content policy"));
+        if let Ok(value) = length.to_string().parse() {
+            headers.insert(header::CONTENT_LENGTH, value);
+        }
+        let csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: data: https: http:; style-src 'unsafe-inline' blob: data: https: http:; img-src * data: blob:; font-src * data: blob:; media-src * data: blob:; connect-src https: http: data: blob:; frame-src 'none'; object-src 'none'; base-uri 'self' data: blob:";
+        if let Ok(value) = csp.parse() {
+            headers.insert(header::CONTENT_SECURITY_POLICY, value);
+        }
+        response
+    }
+}
+
+#[tauri::command]
+pub(crate) fn studio_preview_register(
+    previews: State<'_, StudioPreviewState>,
+    html: String,
+) -> Result<String, String> {
+    let key = previews.insert(html)?;
+    Ok(format!("{EXPORT_ORIGIN}/preview/{key}"))
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct PdfExportState(Arc<Mutex<HashMap<String, Arc<str>>>>);
 

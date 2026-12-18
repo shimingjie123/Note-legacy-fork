@@ -18,6 +18,7 @@ const DEFAULT_MANIFEST_URL: &str =
 const GITHUB_LATEST_API_URL: &str =
     "https://api.github.com/repos/shimingjie123/Note/releases/latest";
 const DEFAULT_RELEASE_PAGE: &str = "https://github.com/shimingjie123/Note/releases/latest";
+#[cfg(target_os = "macos")]
 const EXPECTED_MACOS_BUNDLE_ID: &str = "com.note.notes";
 const UPDATE_PROGRESS_EVENT: &str = "note://update-progress";
 
@@ -1162,6 +1163,7 @@ pub(crate) async fn updater_install(
     }
     impl StagingCleanup {
         fn new(dir: PathBuf) -> Self { Self { dirs: vec![dir], armed: true } }
+        #[cfg(target_os = "macos")]
         fn add(&mut self, dir: PathBuf) { self.dirs.push(dir); }
         fn disarm(&mut self) { self.armed = false; }
     }

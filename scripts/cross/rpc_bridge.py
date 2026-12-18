@@ -9,7 +9,7 @@ import json
 import mimetypes
 import os
 from pathlib import Path
-import select
+import queue
 import signal
 import subprocess
 import threading
@@ -39,6 +39,16 @@ class RustSession:
             env=env, bufsize=65536,
         )
         self.counter = 0
+        # A reader thread works on Windows too, where select() cannot watch pipes.
+        self.responses: queue.Queue[bytes] = queue.Queue()
+
+        def pump() -> None:
+            assert self.process.stdout
+            for line in iter(self.process.stdout.readline, b""):
+                self.responses.put(line)
+            self.responses.put(b"")
+
+        threading.Thread(target=pump, name="rust-rpc-reader", daemon=True).start()
 
     def execute(self, request: dict) -> dict:
         with self.lock:
@@ -47,13 +57,13 @@ class RustSession:
             self.counter += 1
             request_id = f"acceptance-{self.counter}"
             wire = {"id": request_id, "operation": request["operation"], "payload": request.get("payload", {})}
-            assert self.process.stdin and self.process.stdout
+            assert self.process.stdin
             self.process.stdin.write((json.dumps(wire, ensure_ascii=False) + "\n").encode())
             self.process.stdin.flush()
-            ready, _, _ = select.select([self.process.stdout], [], [], 30)
-            if not ready:
-                raise TimeoutError("Rust RPC timed out after 30 seconds")
-            line = self.process.stdout.readline()
+            try:
+                line = self.responses.get(timeout=30)
+            except queue.Empty:
+                raise TimeoutError("Rust RPC timed out after 30 seconds") from None
             if not line:
                 raise RuntimeError("Rust RPC closed its output")
             response = json.loads(line)
@@ -210,7 +220,8 @@ def main():
     database.parent.mkdir(parents=True, exist_ok=True)
     attachments = database.parent / "attachments"
     attachments.mkdir(exist_ok=True)
-    cli = (args.cli or root / "target/debug/note").resolve()
+    cli_name = "note-cli.exe" if os.name == "nt" else "note"
+    cli = (args.cli or root / "target/debug" / cli_name).resolve()
     if not cli.is_file():
         parser.error(f"Build the real Rust CLI first: {cli}")
     session = RustSession(cli, database, attachments, database.parent / "rpc-stderr.log")

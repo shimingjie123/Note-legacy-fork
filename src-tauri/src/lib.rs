@@ -121,6 +121,7 @@ pub fn run() {
         .manage(workspace::retention::RetentionState::default())
         .manage(auth_service::AuthScope::new(native_auth))
         .manage(pdf::PdfExportState::default())
+        .manage(pdf::StudioPreviewState::default())
         .manage(lifecycle::LifecycleState::default())
         .manage(gui_links::Pending::default())
         .manage(menu::MenuState::new(english, initial_theme))
@@ -140,7 +141,11 @@ pub fn run() {
             }));
         })
         .register_uri_scheme_protocol("note-export", |context, request| {
-            context.app_handle().state::<pdf::PdfExportState>().respond(request)
+            if request.uri().path().starts_with("/preview/") {
+                context.app_handle().state::<pdf::StudioPreviewState>().respond(request)
+            } else {
+                context.app_handle().state::<pdf::PdfExportState>().respond(request)
+            }
         })
         .on_menu_event(menu::on_menu_event)
         .on_window_event(lifecycle::on_window_event)
@@ -233,6 +238,7 @@ pub fn run() {
                 speech::speech_start,
                 speech::speech_cancel,
                 pdf::export_vector_pdf,
+                pdf::studio_preview_register,
                 note_output::export_note_pdf,
                 note_output::print_note,
                 note_output::open_note_window,

@@ -47,7 +47,7 @@ export interface NoteEditorProps {
 }
 
 export type EditorCommandName =
-  | "bold" | "italic" | "underline" | "strike" | "strikethrough" | "inlineCode"
+  | "bold" | "italic" | "underline" | "strike" | "strikethrough" | "inlineCode" | "superscript" | "subscript"
   | "title" | "heading" | "subheading" | "heading4" | "heading5" | "heading6" | "body" | "monostyled" | "quote"
   | "checklist" | "bullet" | "dashed" | "numbered" | "indent" | "outdent"
   | "table" | "link" | "divider" | "latex" | "sketch" | "audio" | "attachment"

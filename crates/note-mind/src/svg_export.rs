@@ -206,7 +206,7 @@ fn embed_image<'a>(
     }
     // Only base64 characters may enter an SVG attribute. Resource paths and URLs never do.
     let body = asset.encoded.trim_end_matches('=');
-    if !asset.encoded.as_bytes().chunks_exact(4).remainder().is_empty()
+    if !asset.encoded.len().is_multiple_of(4)
         || asset.encoded.len() - body.len() > 2
         || !body
             .bytes()

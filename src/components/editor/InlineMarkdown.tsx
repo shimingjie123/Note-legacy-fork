@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { record, text } from "./model";
+import { record, safeURL, text } from "./model";
 import { parseInlineMarkdown } from "./markdown";
 import { MathPreview } from "./MathView";
 import type { JsonRecord, NoteReference } from "./types";
@@ -24,7 +24,7 @@ function renderRun(run: JsonRecord, key: number, onOpenNote?: (noteId: string, s
   }
   const link = record(run.link);
   const note = record(link.note);
-  const href = record(link.url)._0;
+  const href = safeURL(record(link.url)._0);
   const noteId = text(note.noteId);
   if (noteId) {
     node = <a className="ax-md-note-link" href={`note://${noteId}`} title={text(note.title)}
@@ -39,6 +39,8 @@ function renderRun(run: JsonRecord, key: number, onOpenNote?: (noteId: string, s
   if (run.isBold === true) node = <strong>{node}</strong>;
   if (run.isItalic === true) node = <em>{node}</em>;
   if (run.isStrikethrough === true) node = <del>{node}</del>;
+  if (run.isSuperscript === true) node = <sup>{node}</sup>;
+  if (run.isSubscript === true) node = <sub>{node}</sub>;
   if (text(run.highlight)) node = <mark className="ax-md-mark">{node}</mark>;
   return <Fragment key={key}>{node}</Fragment>;
 }

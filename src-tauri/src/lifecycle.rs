@@ -253,14 +253,14 @@ pub(crate) fn on_window_event(window: &Window, event: &WindowEvent) {
     match event {
         WindowEvent::CloseRequested { api, .. } => {
             #[cfg(not(target_os = "macos"))]
-            if window.label() == "main" {
-                if !update(app, |state| state.exit_approved()).unwrap_or(false) {
-                    api.prevent_close();
-                    if !is_quit_pending(app) {
-                        app.exit(0);
-                    }
-                    return;
+            if window.label() == "main"
+                && !update(app, |state| state.exit_approved()).unwrap_or(false)
+            {
+                api.prevent_close();
+                if !is_quit_pending(app) {
+                    app.exit(0);
                 }
+                return;
             }
             match update(app, |state| state.close_window(window.label())) {
                 Ok(decision) => {

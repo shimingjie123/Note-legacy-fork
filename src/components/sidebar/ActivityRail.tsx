@@ -60,6 +60,8 @@ export interface ActivityRailProps {
   onSettings?: () => void;
   sidebarExpanded?: boolean;
   updateVersion?: string | null;
+  /** Store revision; refreshes the trash indicator after local or external changes. */
+  revision?: number;
 }
 
 interface RailTool {
@@ -76,7 +78,7 @@ interface RailTool {
   onSelect: () => void;
 }
 
-export function ActivityRail({ section, onSectionChange, onSettings, sidebarExpanded = true, updateVersion }: ActivityRailProps) {
+export function ActivityRail({ section, onSectionChange, onSettings, sidebarExpanded = true, updateVersion, revision = 0 }: ActivityRailProps) {
   const l = useSidebarLabels();
   const utilityKey = isMacPlatform() ? '⌃' : 'Ctrl+Alt+';
   const [trashCount, setTrashCount] = useState(0);
@@ -92,7 +94,7 @@ export function ActivityRail({ section, onSectionChange, onSettings, sidebarExpa
       if (active) setTrashCount(Array.isArray(rows) ? rows.length : 0);
     }).catch(() => { if (active) setTrashCount(0); });
     return () => { active = false; };
-  }, [section, dataEpoch]);
+  }, [section, dataEpoch, revision]);
   const active = section === 'pages' ? 'notes' : section === 'smart-folders' ? 'tags' : section;
   const choose = (next: WorkspaceSection) => { onSectionChange(next); };
   const showUtility = (next: WorkspaceSection) => {

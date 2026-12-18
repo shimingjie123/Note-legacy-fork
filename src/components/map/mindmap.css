@@ -293,7 +293,7 @@
   .mind-ribbon-tab { padding: 0 10px; }
 }
 @container mind-header (max-width: 420px) {
-  .mind-ribbon-collapse span { display: none; }
+  .mind-ribbon-collapse { padding-inline: 4px; }
 }
 @container mind-header (max-width: 560px) {
   .mind-header-top { grid-template-columns: minmax(0, 1fr); height: auto; padding-top: 6px; padding-bottom: 4px; row-gap: 2px; }
@@ -582,7 +582,7 @@ button.mind-ol-toggle:hover { background: var(--map-hover, rgb(0 0 0 / 6%)); col
 
 /* Compact the header-docked toolbar when the workspace gets narrower. */
 @container mind-header (max-width: 1680px) {
-  .mind-header .mind-bottom-hud .mind-hud-btn > span:not([style]) { display: none; }
+  .mind-header .mind-bottom-hud .mind-hud-btn { padding-inline: 6px; }
 }
 @container mind-header (max-width: 1280px) {
   .mind-header .mind-header-stats { display: none; }
@@ -590,8 +590,7 @@ button.mind-ol-toggle:hover { background: var(--map-hover, rgb(0 0 0 / 6%)); col
   .mind-bottom-hud.is-compact .mind-hud-btn { min-width: 32px; padding: 0 6px; }
 }
 @container mind-header (max-width: 1040px) {
-  .mind-header .mind-header-actions .mind-pill-btn > span { display: none; }
-  .mind-header .mind-header-actions .mind-pill-btn { padding: 0 9px; }
+  .mind-header .mind-header-actions .mind-pill-btn { padding: 0 7px; }
 }
 @container mind-header (max-width: 860px) {
   .mind-header .mind-bottom-hud { justify-content: flex-start; overflow: hidden; }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import {
   CodeXml, Eraser, Highlighter, IndentDecrease, IndentIncrease, List, ListChecks, ListOrdered,
@@ -22,22 +23,32 @@ interface BlockFormatToolbarProps {
   onRedo: () => void;
 }
 
-const styles: [BlockType, string, string, string][] = [
-  ['heading1', 'H1', 'title', t('一级标题', 'Heading 1')],
-  ['heading2', 'H2', 'heading', t('二级标题', 'Heading 2')],
-  ['heading3', 'H3', 'subheading', t('三级标题', 'Heading 3')],
-  ['heading4', 'H4', 'heading4', t('四级标题', 'Heading 4')],
-  ['heading5', 'H5', 'heading5', t('五级标题', 'Heading 5')],
-  ['heading6', 'H6', 'heading6', t('六级标题', 'Heading 6')],
-  ['paragraph', t('正文', 'Text'), 'body', t('正文', 'Text')],
+const styles: [BlockType, string, string, string, string][] = [
+  ['heading1', 'H1', '一级', 'title', t('一级标题', 'Heading 1')],
+  ['heading2', 'H2', '二级', 'heading', t('二级标题', 'Heading 2')],
+  ['heading3', 'H3', '三级', 'subheading', t('三级标题', 'Heading 3')],
+  ['heading4', 'H4', '四级', 'heading4', t('四级标题', 'Heading 4')],
+  ['heading5', 'H5', '五级', 'heading5', t('五级标题', 'Heading 5')],
+  ['heading6', 'H6', '六级', 'heading6', t('六级标题', 'Heading 6')],
+  ['paragraph', t('正文', 'Text'), t('正文', 'Text'), 'body', t('正文', 'Text')],
 ];
 
-const lists: [BlockType, typeof List, string][] = [
-  ['bulletList', List, t('项目符号列表', 'Bulleted List')],
-  ['todo', ListChecks, t('清单', 'Checklist')],
-  ['numberedList', ListOrdered, t('编号列表', 'Numbered List')],
-  ['quote', Quote, t('引用块', 'Block Quote')],
+const lists: [BlockType, typeof List, string, string][] = [
+  ['bulletList', List, t('项目符号', 'Bulleted'), t('项目符号列表', 'Bulleted List')],
+  ['todo', ListChecks, t('清单', 'Checklist'), t('清单', 'Checklist')],
+  ['numberedList', ListOrdered, t('编号', 'Numbered'), t('编号列表', 'Numbered List')],
+  ['quote', Quote, t('引用', 'Quote'), t('引用块', 'Block Quote')],
 ];
+
+function RibbonButton({ label, title, pressed, disabled, dataFormat, glyph, onClick, children }: {
+  label: string; title: string; pressed?: boolean; disabled: boolean; dataFormat?: string; glyph?: string; onClick: () => void; children?: ReactNode;
+}) {
+  return <button type="button" className="ax-format-item" title={title} aria-label={title}
+    aria-pressed={pressed} disabled={disabled} data-format={dataFormat} onClick={onClick}>
+    <span className="ax-format-glyph" aria-hidden="true">{glyph ?? children}</span>
+    <span className="ax-format-label" aria-hidden="true">{label}</span>
+  </button>;
+}
 
 function targetRange(editor: Editor) {
   const { from, to, empty } = editor.state.selection;
@@ -98,17 +109,18 @@ export function BlockFormatToolbar({
         if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
       }}>
       <div className="ax-format-group">
-        <button type="button" title={t('撤销', 'Undo')} aria-label={t('撤销', 'Undo')}
-          disabled={readOnly} onClick={onUndo}><Undo2 size={18} /></button>
-        <button type="button" title={t('重做', 'Redo')} aria-label={t('重做', 'Redo')}
-          disabled={readOnly} onClick={onRedo}><Redo2 size={18} /></button>
+        <RibbonButton label={t('撤销', 'Undo')} title={t('撤销', 'Undo')} disabled={readOnly} onClick={onUndo}><Undo2 size={17} /></RibbonButton>
+        <RibbonButton label={t('重做', 'Redo')} title={t('重做', 'Redo')} disabled={readOnly} onClick={onRedo}><Redo2 size={17} /></RibbonButton>
       </div>
       <span className="ax-format-sep" aria-hidden="true" />
       <div className="ax-format-group ax-format-styles">
-        {styles.map(([type, label, dataStyle, title]) => <button type="button" key={type}
-          className="ax-format-style" data-style={dataStyle} title={title} aria-label={title}
+        {styles.map(([type, glyph, caption, dataStyle, title]) => <button type="button" key={type}
+          className="ax-format-item ax-format-style" data-style={dataStyle} title={title} aria-label={title}
           disabled={readOnly || !canConvert} aria-pressed={block?.type === type}
-          onClick={() => { if (block?.type !== type) onConvert(type); }}>{label}</button>)}
+          onClick={() => { if (block?.type !== type) onConvert(type); }}>
+          <span className="ax-format-glyph" aria-hidden="true">{glyph}</span>
+          <span className="ax-format-label" aria-hidden="true">{caption}</span>
+        </button>)}
       </div>
       <span className="ax-format-sep" aria-hidden="true" />
       <div className="ax-format-group">
@@ -116,27 +128,28 @@ export function BlockFormatToolbar({
           ['bold', 'B', t('粗体', 'Bold')],
           ['italic', 'I', t('斜体', 'Italic')],
           ['underline', 'U', t('下划线', 'Underline')],
-          ['strike', 'S', t('删除线', 'Strikethrough')],
-        ] as const).map(([mark, letter, label]) => <button type="button" key={mark} data-format={mark}
-          title={label} aria-label={label} disabled={inlineDisabled} aria-pressed={!!usable?.isActive(mark)}
-          onClick={() => { if (usable && !readOnly) usable.chain().focus().toggleMark(mark).run(); }}>{letter}</button>)}
-        <button type="button" title={t('行内代码', 'Inline Code')} aria-label={t('行内代码', 'Inline Code')}
-          disabled={inlineDisabled} aria-pressed={!!usable?.isActive('code')}
-          onClick={() => { if (usable && !readOnly) usable.chain().focus().toggleCode().run(); }}><CodeXml size={17} /></button>
+          ['strike', 'S', t('删除线', 'Strike')],
+        ] as const).map(([mark, letter, label]) => <RibbonButton key={mark} dataFormat={mark} glyph={letter}
+          label={label} title={label} disabled={inlineDisabled} pressed={!!usable?.isActive(mark)}
+          onClick={() => { if (usable && !readOnly) usable.chain().focus().toggleMark(mark).run(); }} />)}
+        <RibbonButton label={t('行内代码', 'Code')} title={t('行内代码', 'Inline Code')} disabled={inlineDisabled}
+          pressed={!!usable?.isActive('code')}
+          onClick={() => { if (usable && !readOnly) usable.chain().focus().toggleCode().run(); }}><CodeXml size={16} /></RibbonButton>
       </div>
       <span className="ax-format-sep" aria-hidden="true" />
       <div className="ax-format-group">
-        {lists.map(([type, Icon, label]) => <button type="button" key={type} title={label} aria-label={label}
-          disabled={readOnly || !canConvert} aria-pressed={block?.type === type}
-          onClick={() => { if (block?.type !== type) onConvert(type); }}><Icon size={17.5} /></button>)}
-        <button type="button" title={t('减少缩进', 'Decrease Indent')} aria-label={t('减少缩进', 'Decrease Indent')}
-          disabled={readOnly || !canConvert} onClick={() => onIndent(-1)}><IndentDecrease size={17.5} /></button>
-        <button type="button" title={t('增加缩进', 'Increase Indent')} aria-label={t('增加缩进', 'Increase Indent')}
-          disabled={readOnly || !canConvert} onClick={() => onIndent(1)}><IndentIncrease size={17.5} /></button>
+        {lists.map(([type, Icon, caption, label]) => <RibbonButton key={type} label={caption} title={label}
+          disabled={readOnly || !canConvert} pressed={block?.type === type}
+          onClick={() => { if (block?.type !== type) onConvert(type); }}><Icon size={16} /></RibbonButton>)}
+        <RibbonButton label={t('减少缩进', 'Outdent')} title={t('减少缩进', 'Decrease Indent')} disabled={readOnly || !canConvert}
+          onClick={() => onIndent(-1)}><IndentDecrease size={16} /></RibbonButton>
+        <RibbonButton label={t('增加缩进', 'Indent')} title={t('增加缩进', 'Increase Indent')} disabled={readOnly || !canConvert}
+          onClick={() => onIndent(1)}><IndentIncrease size={16} /></RibbonButton>
       </div>
       <span className="ax-format-sep" aria-hidden="true" />
       <div className="ax-format-group">
-        <Popover title={t('文字颜色', 'Text Color')} label={<Palette size={17} />} width={290}>
+        <Popover className="ax-format-item" title={t('文字颜色', 'Text Color')} width={290}
+          label={<><span className="ax-format-glyph" aria-hidden="true"><Palette size={16} /></span><span className="ax-format-label" aria-hidden="true">{t('文字颜色', 'Color')}</span></>}>
           {close => <div className="ax-block-color-popover">
             <SmartColorStrip title={t('文字颜色', 'Text Color')} kind="textColor" activeHex={activeTextColor}
               onPickColor={hex => { applyTextColor(hex); close(); }}
@@ -147,7 +160,8 @@ export function BlockFormatToolbar({
               }} />
           </div>}
         </Popover>
-        <Popover title={t('高亮颜色', 'Highlight Color')} label={<Highlighter size={17} />} width={290}>
+        <Popover className="ax-format-item" title={t('高亮颜色', 'Highlight Color')} width={290}
+          label={<><span className="ax-format-glyph" aria-hidden="true"><Highlighter size={16} /></span><span className="ax-format-label" aria-hidden="true">{t('高亮', 'Highlight')}</span></>}>
           {close => <div className="ax-block-color-popover">
             <SmartColorStrip title={t('高亮', 'Highlight')} kind="highlight" activeHex={activeHighlight}
               onPickColor={hex => { applyHighlight(hex); close(); }}
@@ -158,10 +172,8 @@ export function BlockFormatToolbar({
               }} />
           </div>}
         </Popover>
-        <button type="button" title={t('清除格式', 'Clear Formatting')} aria-label={t('清除格式', 'Clear Formatting')}
-          disabled={inlineDisabled} onClick={() => { if (usable && !readOnly) usable.chain().focus().unsetAllMarks().run(); }}>
-          <Eraser size={17} />
-        </button>
+        <RibbonButton label={t('清除格式', 'Clear')} title={t('清除格式', 'Clear Formatting')} disabled={inlineDisabled}
+          onClick={() => { if (usable && !readOnly) usable.chain().focus().unsetAllMarks().run(); }}><Eraser size={16} /></RibbonButton>
       </div>
     </div>
     {picker && usable && !readOnly && <UniversalColorPicker

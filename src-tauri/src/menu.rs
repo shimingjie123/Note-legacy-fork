@@ -2,10 +2,11 @@ use std::{collections::BTreeMap, sync::Mutex};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    menu::{AboutMetadata, CheckMenuItem, Menu, MenuEvent, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
-        HELP_SUBMENU_ID, WINDOW_SUBMENU_ID},
+    menu::{MenuEvent, MenuItemKind, Submenu, WINDOW_SUBMENU_ID},
     AppHandle, Emitter, Manager, WebviewWindow,
 };
+#[cfg(target_os = "macos")]
+use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, HELP_SUBMENU_ID};
 
 pub(crate) struct MenuState {
     contexts: Mutex<BTreeMap<String, EditorMenuContext>>,
@@ -112,6 +113,7 @@ struct MenuAction {
     id: String,
 }
 
+#[cfg(target_os = "macos")]
 type Row = (&'static str, &'static str, &'static str, Option<&'static str>);
 
 fn label(english: bool, chinese: &'static str, english_text: &'static str) -> &'static str {
@@ -217,6 +219,7 @@ pub(crate) fn forget_editor(app: &AppHandle, label: &str) {
     refresh_focused_context(app);
 }
 
+#[cfg(target_os = "macos")]
 fn append(app: &AppHandle, menu: &Submenu<tauri::Wry>, english: bool, rows: &[Row]) -> tauri::Result<()> {
     for &(id, chinese, english_text, key) in rows {
         if id.is_empty() {
@@ -230,6 +233,7 @@ fn append(app: &AppHandle, menu: &Submenu<tauri::Wry>, english: bool, rows: &[Ro
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 fn submenu(
     app: &AppHandle,
     id: &str,
@@ -244,6 +248,7 @@ fn submenu(
     Ok(menu)
 }
 
+#[cfg(target_os = "macos")]
 fn file_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry>> {
     let quick_note_key = if cfg!(target_os = "macos") {
         "Ctrl+Alt+Cmd+N"
@@ -304,6 +309,7 @@ fn file_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry
     Ok(menu)
 }
 
+#[cfg(target_os = "macos")]
 fn edit_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry>> {
     let menu = submenu(app, "menu.edit", "编辑", "Edit", english, &[
         ("edit.undo", "撤销", "Undo", Some("CmdOrCtrl+Z")),
@@ -324,6 +330,7 @@ fn edit_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry
     Ok(menu)
 }
 
+#[cfg(target_os = "macos")]
 fn format_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry>> {
     let menu = submenu(app, "menu.format", "格式", "Format", english, &[
         ("format.title", "一级标题", "Heading 1", Some("CmdOrCtrl+Shift+T")),
@@ -346,6 +353,8 @@ fn format_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::W
         ("format.underline", "下划线", "Underline", Some("CmdOrCtrl+U")),
         ("format.strikethrough", "删除线", "Strikethrough", None),
         ("format.inlineCode", "行内代码", "Inline Code", None),
+        ("format.superscript", "上标", "Superscript", None),
+        ("format.subscript", "下标", "Subscript", None),
         ("", "", "", None),
         ("format.increaseFontSize", "增大字号", "Bigger", None),
         ("format.decreaseFontSize", "减小字号", "Smaller", None),
@@ -412,6 +421,7 @@ fn format_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::W
     Ok(menu)
 }
 
+#[cfg(target_os = "macos")]
 fn view_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry>> {
     let menu = submenu(app, "menu.view", "显示", "View", english, &[
         ("view.list", "列表视图", "as List", Some("CmdOrCtrl+1")),
@@ -453,6 +463,7 @@ fn view_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry
     Ok(menu)
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) fn build(app: &AppHandle, english: bool) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
     let about = AboutMetadata {

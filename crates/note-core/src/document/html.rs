@@ -1105,7 +1105,7 @@ fn image_source(el: &Handle) -> Option<String> {
     }
     if let Some(srcset) = attr(el, "srcset") {
         for candidate in srcset.split(',') {
-            let url = candidate.trim().split_whitespace().next().unwrap_or("");
+            let url = candidate.split_whitespace().next().unwrap_or("");
             if url.starts_with("data:") {
                 return Some(url.to_owned());
             }

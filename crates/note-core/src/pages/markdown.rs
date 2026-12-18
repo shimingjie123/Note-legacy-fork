@@ -28,6 +28,8 @@ fn inline(block:&Value)->String{
         if boolean(run,"isBold",false){text=format!("**{text}**");}
         if boolean(run,"isItalic",false){text=format!("*{text}*");}
         if boolean(run,"isStrikethrough",false){text=format!("~~{text}~~");}
+        if boolean(run,"isSuperscript",false){text=format!("<sup>{text}</sup>");}
+        if boolean(run,"isSubscript",false){text=format!("<sub>{text}</sub>");}
         if let Some(url)=run["link"]["url"]["_0"].as_str(){text=format!("[{text}]({url})");}
         else if let Some(id)=run["link"]["note"]["noteId"].as_str(){text=format!("[{text}](note://note/{id})");}
         text

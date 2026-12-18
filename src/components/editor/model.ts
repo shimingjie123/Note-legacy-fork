@@ -59,7 +59,7 @@ export function makeSegment(kind: SegmentKind, data: JsonRecord = {}): unknown {
 }
 export function makeRun(value = "", extra: JsonRecord = {}): JsonRecord {
   return { id: newId(), text: value, isBold: false, isItalic: false, isUnderline: false,
-    isStrikethrough: false, isInlineCode: false, fontSizeDelta: 0, ...extra };
+    isStrikethrough: false, isInlineCode: false, isSuperscript: false, isSubscript: false, fontSizeDelta: 0, ...extra };
 }
 export function makeParagraph(style: string = "body", value = "", extra: JsonRecord = {}): JsonRecord {
   return { id: newId(), style, runs: [makeRun(value)], isChecked: false, indentLevel: 0,

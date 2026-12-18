@@ -8,6 +8,7 @@ import {
 import { registerWorkspaceFlush } from '../../store/transitions';
 import { writeClipboardText } from '../common/clipboard';
 import { ResizableDock } from '../common/ResizableDock';
+import { ResizableSplitPane } from '../common/ResizableSplitPane';
 import { usePersistedFlag } from '../common/usePersistedFlag';
 import { useHorizontalWheel } from '../common/useHorizontalWheel';
 import {
@@ -604,6 +605,156 @@ export function PadCodeDiagramWorkspace({
     ? t('保存失败', 'Save failed')
     : saveState === 'saving' ? t('保存中…', 'Saving…') : saveState === 'dirty' ? t('未保存', 'Unsaved') : t('已保存', 'Saved');
 
+  const editorPane = viewMode !== 'preview' && (
+          <div className={'pad-code-editor-pane' + (viewMode === 'code' ? ' is-solo' : '')}>
+            <div className="pad-code-editor-head">
+              <span className="pad-code-dsl-tag">{spec.engine === 'usecase' ? 'UML Use Case' : 'Mermaid'}</span>
+              <span className="pad-code-editor-meta">{lineCount} {t('行', 'lines')} · {charCount} {t('字符', 'chars')}</span>
+              <span className="pad-code-editor-head-spacer" />
+              <button
+                type="button"
+                className={'pad-code-mini-btn' + (wordWrap ? ' is-active' : '')}
+                onClick={() => setWordWrap(w => !w)}
+                title={t('自动换行', 'Toggle Word Wrap')}
+              >
+                <WrapText size={11} /><span>{t('换行', 'Wrap')}</span>
+              </button>
+              <button
+                type="button"
+                className="pad-code-mini-btn"
+                onClick={requestResetTemplate}
+                title={t('重置为示例模板', 'Reset to Starter Template')}
+              >
+                <RefreshCw size={11} /><span>{t('示例模板', 'Template')}</span>
+              </button>
+            </div>
+            {spec.snippets.length > 0 && (
+              <div className="pad-code-snippets" aria-label={t('快捷片段', 'Quick snippets')}>
+                <span className="pad-code-snippets-label">{t('快捷片段', 'Snippets')}</span>
+                {spec.snippets.map((snip, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    className="pad-code-snippet-chip"
+                    onClick={() => {
+                      setSource(prev => prev + snip.code);
+                      scheduleSave();
+                      showToast(t(`已追加片段：${snip.labelZh}`, `Inserted snippet: ${snip.labelEn}`));
+                    }}
+                  >
+                    <Plus size={11} />
+                    {t(snip.labelZh, snip.labelEn)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="pad-code-editor-scroll">
+              {!wordWrap && (
+                <div ref={gutterRef} className="pad-code-gutter" aria-hidden="true">
+                  {Array.from({ length: lineCount }, (_, i) => (
+                    <div key={i} className={renderError?.line === i + 1 ? 'is-error-line' : ''}>{i + 1}</div>
+                  ))}
+                </div>
+              )}
+              <textarea
+                className={'pad-code-textarea' + (wordWrap ? ' is-wrapped' : '')}
+                spellCheck={false}
+                value={source}
+                aria-label={t('图表代码编辑器', 'Diagram Code Editor')}
+                onChange={e => {
+                  setSource(e.currentTarget.value);
+                  scheduleSave();
+                }}
+                onKeyDown={handleKeyDown}
+                onScroll={e => {
+                  if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
+                }}
+              />
+            </div>
+            {renderError && viewMode === 'code' && (
+              <div className="pad-code-editor-diag" role="alert">
+                <AlertCircle size={14} />
+                <div>
+                  <strong>{renderError.summary}</strong>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+  const canvasPane = viewMode !== 'code' && (
+          <div className="pad-code-canvas-pane">
+            <div
+              ref={viewportRef}
+              className="pad-code-viewport"
+              style={viewportStyle}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onLostPointerCapture={onPointerUp}
+            >
+              <div
+                ref={svgWrapRef}
+                className={'pad-code-svg-wrap' + (rendered.svg && !renderError ? '' : ' is-empty')}
+                style={{ transform: `translate(calc(-50% + ${cam.x}px), calc(-50% + ${cam.y}px)) scale(${cam.zoom})` }}
+                dangerouslySetInnerHTML={{ __html: rendered.svg }}
+              />
+            </div>
+
+            {!rendered.svg && !renderError && (
+              <div className="pad-code-empty-hint" aria-live="polite">
+                {rendering ? (
+                  <><span className="pad-code-spinner" aria-hidden="true" />{t('正在渲染图表…', 'Rendering diagram…')}</>
+                ) : (
+                  <><FileCode2 size={16} />{t('输入图表代码后会自动生成预览', 'Type diagram code to generate a live preview')}</>
+                )}
+              </div>
+            )}
+
+            {rendering && rendered.svg && !renderError && (
+              <div className="pad-code-rendering-chip" aria-live="polite">
+                <span className="pad-code-spinner" aria-hidden="true" />{t('正在更新…', 'Updating…')}
+              </div>
+            )}
+
+            {renderError && (
+              <div className="pad-code-error-card" role="alert">
+                <div className="pad-code-error-card-head">
+                  <AlertCircle size={15} />
+                  <strong>{renderError.summary}</strong>
+                </div>
+                {renderError.detail && <pre>{renderError.detail}</pre>}
+                <p>
+                  {renderError.line !== null
+                    ? t(`请检查第 ${renderError.line} 行的语法；修改后会自动重新渲染。`, `Check the syntax near line ${renderError.line}; the preview refreshes as you type.`)
+                    : t('修改代码后会自动重新渲染。', 'The preview refreshes automatically after you edit the code.')}
+                </p>
+              </div>
+            )}
+
+            <div className="pad-code-canvas-badge" aria-hidden="true">
+              <Palette size={12} />
+              {t(themeInfo.labelZh, themeInfo.labelEn)}
+            </div>
+
+            <div className="pad-code-hud">
+              <button type="button" onClick={() => zoomBy(1 / 1.15)} title={t('缩小', 'Zoom Out')} aria-label={t('缩小', 'Zoom Out')}>
+                <Minus size={13} />
+              </button>
+              <button type="button" className="pad-code-hud-zoom" onClick={() => { userTransformedRef.current = true; setCam({ x: 0, y: 0, zoom: 1 }); }} title={t('重置为 100%', 'Reset to 100%')}>
+                {Math.round(cam.zoom * 100)}%
+              </button>
+              <button type="button" onClick={() => zoomBy(1.15)} title={t('放大', 'Zoom In')} aria-label={t('放大', 'Zoom In')}>
+                <Plus size={13} />
+              </button>
+              <div className="pad-code-hud-sep" />
+              <button type="button" onClick={fitView} title={t('适应画布', 'Fit to Canvas')} aria-label={t('适应画布', 'Fit to Canvas')}>
+                <Maximize size={13} />
+              </button>
+            </div>
+          </div>
+        );
+
   return (
     <section className={rootClass} aria-label={t('代码绘图工作台', 'Code Diagram Studio')} data-theme-kind={themeInfo.isDark ? 'dark' : 'light'}>
       {/* ── Title bar ─────────────────────────────────────────────── */}
@@ -840,7 +991,7 @@ export function PadCodeDiagramWorkspace({
 
       {/* ── Body ──────────────────────────────────────────────────── */}
       <div className="pad-code-body">
-        {libraryOpen && (
+{libraryOpen && (
           <ResizableDock className="pad-code-library" storageKey="pad.codeLibraryWidth" defaultWidth={236} minWidth={160} maxWidth={520}
             label={t('调整模板库宽度', 'Resize template library')} hint={t('拖动调整模板库宽度，双击恢复默认', 'Drag to resize the template library, double-click to reset')}>
             <div className="pad-code-library-head">
@@ -883,156 +1034,24 @@ export function PadCodeDiagramWorkspace({
           </ResizableDock>
         )}
 
-        {viewMode !== 'preview' && (
-          <div className={'pad-code-editor-pane' + (viewMode === 'code' ? ' is-solo' : '')}>
-            <div className="pad-code-editor-head">
-              <span className="pad-code-dsl-tag">{spec.engine === 'usecase' ? 'UML Use Case' : 'Mermaid'}</span>
-              <span className="pad-code-editor-meta">{lineCount} {t('行', 'lines')} · {charCount} {t('字符', 'chars')}</span>
-              <span className="pad-code-editor-head-spacer" />
-              <button
-                type="button"
-                className={'pad-code-mini-btn' + (wordWrap ? ' is-active' : '')}
-                onClick={() => setWordWrap(w => !w)}
-                title={t('自动换行', 'Toggle Word Wrap')}
-              >
-                <WrapText size={11} /><span>{t('换行', 'Wrap')}</span>
-              </button>
-              <button
-                type="button"
-                className="pad-code-mini-btn"
-                onClick={requestResetTemplate}
-                title={t('重置为示例模板', 'Reset to Starter Template')}
-              >
-                <RefreshCw size={11} /><span>{t('示例模板', 'Template')}</span>
-              </button>
-            </div>
-            {spec.snippets.length > 0 && (
-              <div className="pad-code-snippets" aria-label={t('快捷片段', 'Quick snippets')}>
-                <span className="pad-code-snippets-label">{t('快捷片段', 'Snippets')}</span>
-                {spec.snippets.map((snip, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    className="pad-code-snippet-chip"
-                    onClick={() => {
-                      setSource(prev => prev + snip.code);
-                      scheduleSave();
-                      showToast(t(`已追加片段：${snip.labelZh}`, `Inserted snippet: ${snip.labelEn}`));
-                    }}
-                  >
-                    <Plus size={11} />
-                    {t(snip.labelZh, snip.labelEn)}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="pad-code-editor-scroll">
-              {!wordWrap && (
-                <div ref={gutterRef} className="pad-code-gutter" aria-hidden="true">
-                  {Array.from({ length: lineCount }, (_, i) => (
-                    <div key={i} className={renderError?.line === i + 1 ? 'is-error-line' : ''}>{i + 1}</div>
-                  ))}
-                </div>
-              )}
-              <textarea
-                className={'pad-code-textarea' + (wordWrap ? ' is-wrapped' : '')}
-                spellCheck={false}
-                value={source}
-                aria-label={t('图表代码编辑器', 'Diagram Code Editor')}
-                onChange={e => {
-                  setSource(e.currentTarget.value);
-                  scheduleSave();
-                }}
-                onKeyDown={handleKeyDown}
-                onScroll={e => {
-                  if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
-                }}
-              />
-            </div>
-            {renderError && viewMode === 'code' && (
-              <div className="pad-code-editor-diag" role="alert">
-                <AlertCircle size={14} />
-                <div>
-                  <strong>{renderError.summary}</strong>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {viewMode !== 'code' && (
-          <div className="pad-code-canvas-pane">
-            <div
-              ref={viewportRef}
-              className="pad-code-viewport"
-              style={viewportStyle}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-              onLostPointerCapture={onPointerUp}
-            >
-              <div
-                ref={svgWrapRef}
-                className={'pad-code-svg-wrap' + (rendered.svg && !renderError ? '' : ' is-empty')}
-                style={{ transform: `translate(calc(-50% + ${cam.x}px), calc(-50% + ${cam.y}px)) scale(${cam.zoom})` }}
-                dangerouslySetInnerHTML={{ __html: rendered.svg }}
-              />
-            </div>
-
-            {!rendered.svg && !renderError && (
-              <div className="pad-code-empty-hint" aria-live="polite">
-                {rendering ? (
-                  <><span className="pad-code-spinner" aria-hidden="true" />{t('正在渲染图表…', 'Rendering diagram…')}</>
-                ) : (
-                  <><FileCode2 size={16} />{t('输入图表代码后会自动生成预览', 'Type diagram code to generate a live preview')}</>
-                )}
-              </div>
-            )}
-
-            {rendering && rendered.svg && !renderError && (
-              <div className="pad-code-rendering-chip" aria-live="polite">
-                <span className="pad-code-spinner" aria-hidden="true" />{t('正在更新…', 'Updating…')}
-              </div>
-            )}
-
-            {renderError && (
-              <div className="pad-code-error-card" role="alert">
-                <div className="pad-code-error-card-head">
-                  <AlertCircle size={15} />
-                  <strong>{renderError.summary}</strong>
-                </div>
-                {renderError.detail && <pre>{renderError.detail}</pre>}
-                <p>
-                  {renderError.line !== null
-                    ? t(`请检查第 ${renderError.line} 行的语法；修改后会自动重新渲染。`, `Check the syntax near line ${renderError.line}; the preview refreshes as you type.`)
-                    : t('修改代码后会自动重新渲染。', 'The preview refreshes automatically after you edit the code.')}
-                </p>
-              </div>
-            )}
-
-            <div className="pad-code-canvas-badge" aria-hidden="true">
-              <Palette size={12} />
-              {t(themeInfo.labelZh, themeInfo.labelEn)}
-            </div>
-
-            <div className="pad-code-hud">
-              <button type="button" onClick={() => zoomBy(1 / 1.15)} title={t('缩小', 'Zoom Out')} aria-label={t('缩小', 'Zoom Out')}>
-                <Minus size={13} />
-              </button>
-              <button type="button" className="pad-code-hud-zoom" onClick={() => { userTransformedRef.current = true; setCam({ x: 0, y: 0, zoom: 1 }); }} title={t('重置为 100%', 'Reset to 100%')}>
-                {Math.round(cam.zoom * 100)}%
-              </button>
-              <button type="button" onClick={() => zoomBy(1.15)} title={t('放大', 'Zoom In')} aria-label={t('放大', 'Zoom In')}>
-                <Plus size={13} />
-              </button>
-              <div className="pad-code-hud-sep" />
-              <button type="button" onClick={fitView} title={t('适应画布', 'Fit to Canvas')} aria-label={t('适应画布', 'Fit to Canvas')}>
-                <Maximize size={13} />
-              </button>
-            </div>
-          </div>
-        )}
+        {viewMode === 'split' ? (
+          <ResizableSplitPane
+            storageKey="note.pad.codeSplitWidth.v1"
+            defaultRatio={0.42}
+            minFirst={260}
+            minSecond={280}
+            className="pad-code-split"
+            firstClassName="pad-code-split-first"
+            secondClassName="pad-code-split-second"
+            label={t('调整分屏宽度', 'Resize split view')}
+            hint={t('左右拖动调整代码与画布宽度，双击恢复默认', 'Drag to resize code and canvas · double-click to reset')}
+            first={editorPane}
+            second={canvasPane}
+          />
+        ) : <>
+          {editorPane}
+          {canvasPane}
+        </>}
       </div>
 
       {toast && (

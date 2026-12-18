@@ -92,7 +92,7 @@
 }
 .pad-wps-side .pad-wps-collapse:hover { background: var(--pad-hover); color: var(--pad-ink); }
 @media (max-width: 1100px) {
-  .pad-wps-collapse span { display: none; }
+  .pad-wps-collapse { padding: 0 5px; }
 }
 .pad-wps-side .pad-view-controls {
   position: static;

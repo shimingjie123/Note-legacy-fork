@@ -22,7 +22,7 @@
 .ax-toolbar-expand:hover { background: var(--ax-hover, rgba(0,0,0,.05)); color: var(--ax-text, #1d1d1f); }
 .ax-toolbar-expand:focus-visible { outline: 2px solid var(--ax-workspace-accent, #007aff); outline-offset: 1px; }
 .ax-toolbar-collapse-end { height: 26px; padding: 0 6px; color: var(--ax-text-secondary, #777); }
-@media (max-width: 760px) { .ax-toolbar-collapse-end span { display: none; } }
+@media (max-width: 760px) { .ax-toolbar-collapse-end { padding: 0 4px; } }
 .ax-toolbar-window-title { display: none; }
 [data-platform="macos"] .ax-toolbar-actions {
   min-height: 36px; border-radius: 18px;

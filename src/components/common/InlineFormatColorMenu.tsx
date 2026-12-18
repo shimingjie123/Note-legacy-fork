@@ -23,7 +23,7 @@ const PRESET_TEXT_COLOR_VARS = new Map<string, string>([
   ['#EA580C', 'var(--ax-editor-color-coral, #C2410C)'],
 ]);
 
-export type InlineFormatAction = 'bold' | 'italic' | 'underline' | 'strike' | 'inlineCode' | 'clearFormatting';
+export type InlineFormatAction = 'bold' | 'italic' | 'underline' | 'strike' | 'inlineCode' | 'superscript' | 'subscript' | 'clearFormatting';
 
 export type ContextMenuEntry =
   | { type: 'separator' }
@@ -356,6 +356,8 @@ export function InlineFormatColorMenu({
     { action: 'underline', glyph: 'U', title: `${t('下划线', 'Underline')} (${mod}U)`, className: 'is-underline' },
     { action: 'strike', glyph: 'S', title: `${t('删除线', 'Strikethrough')} (${strikeKey})`, className: 'is-strike' },
     { action: 'inlineCode', glyph: '</>', title: `${t('行内代码', 'Inline Code')} (${mod}E)`, className: 'is-code' },
+    { action: 'superscript', glyph: 'X²', title: t('上标', 'Superscript'), className: 'is-super' },
+    { action: 'subscript', glyph: 'X₂', title: t('下标', 'Subscript'), className: 'is-sub' },
     { action: 'clearFormatting', glyph: 'Tx', title: t('清除格式', 'Clear Formatting'), className: 'is-clear' },
   ];
 

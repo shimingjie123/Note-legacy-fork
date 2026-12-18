@@ -66,6 +66,10 @@ export function FormatPanel({ editor, anchor, trigger, onClose, onCommand, onHis
           onClick={() => onCommand(command)}>{letter}</button>)}
         <button type="button" title={t("行内代码", "Inline Code") + " (" + shortcutLabel("E") + ")"} aria-label={t("行内代码", "Inline Code")} aria-pressed={editor.isActive("code")}
           onClick={() => onCommand("inlineCode")}><CodeXml size={13} /></button>
+        <button type="button" title={t("上标", "Superscript")} aria-label={t("上标", "Superscript")} aria-pressed={editor.isActive("superscript")}
+          onClick={() => onCommand("superscript")}>X²</button>
+        <button type="button" title={t("下标", "Subscript")} aria-label={t("下标", "Subscript")} aria-pressed={editor.isActive("subscript")}
+          onClick={() => onCommand("subscript")}>X₂</button>
         <div className="ax-editor-format-align">{alignment.map(([command, Icon, label, value]) => <button type="button" key={command}
           title={label} aria-label={label} aria-pressed={paragraph.alignment === value} onClick={() => onCommand(command)}><Icon size={13} /></button>)}</div>
       </div>

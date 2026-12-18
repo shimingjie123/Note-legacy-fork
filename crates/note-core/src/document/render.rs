@@ -83,6 +83,8 @@ fn markdown_run(run: &Value) -> String {
     if run["isBold"].as_bool().unwrap_or(false) { text = format!("**{text}**"); }
     if run["isItalic"].as_bool().unwrap_or(false) { text = format!("*{text}*"); }
     if run["isStrikethrough"].as_bool().unwrap_or(false) { text = format!("~~{text}~~"); }
+    if run["isSuperscript"].as_bool().unwrap_or(false) { text = format!("<sup>{text}</sup>"); }
+    if run["isSubscript"].as_bool().unwrap_or(false) { text = format!("<sub>{text}</sub>"); }
     if let Some(url) = run["link"]["url"]["_0"].as_str() {
         text = format!("[{raw}]({url})");
     } else if let Some(note) = run["link"].get("note") {
@@ -166,7 +168,7 @@ fn html_run(run: &Value) -> String {
         return format!("<span class=\"math-inline\">\u{0024}{}\u{0024}</span>",escape_html(latex));
     }
     let mut text = escape_html(run["text"].as_str().unwrap_or(""));
-    for (field,tag) in [("isInlineCode","code"),("isBold","strong"),("isItalic","em"),("isUnderline","u"),("isStrikethrough","s")] {
+    for (field,tag) in [("isInlineCode","code"),("isBold","strong"),("isItalic","em"),("isUnderline","u"),("isStrikethrough","s"),("isSuperscript","sup"),("isSubscript","sub")] {
         if run[field].as_bool().unwrap_or(false) { text = format!("<{tag}>{text}</{tag}>"); }
     }
     if let Some(color) = run["highlight"].as_str() {

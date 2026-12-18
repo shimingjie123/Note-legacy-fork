@@ -18,7 +18,7 @@ import { UniversalColorPicker } from "../common/UniversalColorPicker";
 import StarterKit from "@tiptap/starter-kit";
 import Code from "@tiptap/extension-code";
 import { paragraphsToTipTap, tipTapToParagraphs } from "./codec";
-import { NoteInteractions, NoteLink, NoteMath, NoteOpaqueInline, NoteParagraph, NoteRun, NoteStyle, interactionsKey } from "./extensions";
+import { NoteInteractions, NoteLink, NoteMath, NoteOpaqueInline, NoteParagraph, NoteRun, NoteStyle, NoteSubscript, NoteSuperscript, interactionsKey } from "./extensions";
 import type { TaskTarget } from "./extensions";
 import { FindHighlights } from "./find";
 import { SyntaxHighlighting, syntaxKey } from "./syntax";
@@ -106,6 +106,7 @@ function clipboardHtml(html: string) {
   const traits: Record<string, string> = {
     STRONG: "isBold", B: "isBold", EM: "isItalic", I: "isItalic", U: "isUnderline",
     S: "isStrikethrough", STRIKE: "isStrikethrough", DEL: "isStrikethrough", CODE: "isInlineCode",
+    SUP: "isSuperscript", SUB: "isSubscript",
   };
   const paragraphs: JsonRecord[] = [];
   let runs: JsonRecord[] = [];
@@ -398,7 +399,7 @@ export function RichTextSegment(props: RichTextSegmentProps) {
       paragraph: false, heading: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false,
       blockquote: false, codeBlock: false, horizontalRule: false, hardBreak: false, trailingNode: false, link: false, code: false,
     }),
-    Code.extend({ excludes: "" }), NoteParagraph, NoteRun, NoteStyle, NoteLink, NoteMath, NoteOpaqueInline, FindHighlights, SyntaxHighlighting,
+    Code.extend({ excludes: "" }), NoteParagraph, NoteRun, NoteStyle, NoteSuperscript, NoteSubscript, NoteLink, NoteMath, NoteOpaqueInline, FindHighlights, SyntaxHighlighting,
     NoteInteractions.configure({
       categories: () => latest.current.categories, markdown: props.markdown, sortChecked: props.sortChecked,
       onFind: () => latest.current.onCommand("find", undefined, editorRef.current ?? undefined),
@@ -793,6 +794,8 @@ export function RichTextSegment(props: RichTextSegmentProps) {
     if (editor.isActive("underline")) formats.add("underline");
     if (editor.isActive("strike")) formats.add("strike");
     if (editor.isActive("code")) formats.add("inlineCode");
+    if (editor.isActive("superscript")) formats.add("superscript");
+    if (editor.isActive("subscript")) formats.add("subscript");
     const styleAttrs = editor.getAttributes("noteStyle");
     const { from, to } = editor.state.selection;
     setColorPicker(null);

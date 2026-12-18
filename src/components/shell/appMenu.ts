@@ -111,6 +111,8 @@ export function buildAppMenu(t: T, state: AppMenuState): MenuGroup[] {
     item('format.underline', t('下划线', 'Underline'), 'Ctrl+U'),
     item('format.strikethrough', t('删除线', 'Strikethrough')),
     item('format.inlineCode', t('行内代码', 'Inline Code')),
+    item('format.superscript', t('上标', 'Superscript')),
+    item('format.subscript', t('下标', 'Subscript')),
     sep(),
     item('format.increaseFontSize', t('增大字号', 'Bigger')),
     item('format.decreaseFontSize', t('减小字号', 'Smaller')),

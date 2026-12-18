@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactElement } from 'react';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import {
   Braces, Check, ChevronLeft, ChevronRight, Code2, Columns2, Copy, Download,
   Eye, FileCode, Grid2X2, Laptop, Maximize2, Minimize2, Minus, MoreHorizontal,
@@ -9,9 +10,11 @@ import {
 } from 'lucide-react';
 import { registerWorkspaceFlush } from '../../store/transitions';
 import { writeClipboardText } from '../common/clipboard';
+import { ResizableSplitPane } from '../common/ResizableSplitPane';
 import {
   downloadTextFile, exportSvgMarkupToPng, handleCodeTextareaKeyDown, parseSvgIntrinsicSize, useWheelZoom,
 } from '../common/studioUtils';
+import 'katex/dist/katex.min.css';
 import { workspaceApi } from './api';
 import type { BlockPage } from './domain';
 import { PageBreadcrumbs, SubpageIndex, usePageRelations } from './PageNavigation';
@@ -47,40 +50,150 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+const INLINE_ESCAPE = /\\([\\`*_{}\[\]()#+\-.!~>|$=])/g;
+const SAFE_URL_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:']);
+
+function safeHref(raw: string): string | null {
+  const value = raw.trim().replace(/^<|>$/g, '');
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return SAFE_URL_SCHEMES.has(url.protocol.toLowerCase()) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function renderKatex(tex: string, displayMode: boolean): string {
   try {
     return katex.renderToString(tex.trim(), {
       displayMode,
       throwOnError: false,
       strict: 'ignore',
+      trust: false,
+      maxExpand: 1000,
     });
   } catch {
-    return `<code>${escapeHtml(tex)}</code>`;
+    return `<code class="ax-studio-math-error">${escapeHtml(tex)}</code>`;
   }
 }
 
-function renderInlineMarkdown(line: string): string {
-  const mathTokens: string[] = [];
-  let s = line.replace(/\$([^$\n]+?)\$/g, (_, expr: string) => {
-    const idx = mathTokens.length;
-    mathTokens.push(renderKatex(expr, false));
-    return `\u0000MATH${idx}\u0000`;
+/**
+ * Renders one line of inline Markdown to sanitized-friendly HTML.
+ * Code spans and KaTeX run first and are stashed behind placeholders so their
+ * content is never touched by HTML escaping or emphasis rules. Links/images are
+ * rendered recursively, then bold / italic / strike / highlight, then escapes.
+ */
+function renderInlineMarkdown(line: string, depth = 0): string {
+  if (depth > 4) return escapeHtml(line);
+  const tokens: string[] = [];
+  const stash = (html: string) => {
+    const id = tokens.length;
+    tokens.push(html);
+    return `\u0000T${id}\u0000`;
+  };
+
+  let s = line;
+  // Inline code spans (one or more backticks, content up to the matching run).
+  s = s.replace(/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/g, (_, _fence: string, body: string) => stash(`<code>${escapeHtml(body.trim())}</code>`));
+  // Inline math: \( ... \) and $ ... $ (escaped \$ is left as a literal dollar).
+  s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex: string) => stash(renderKatex(tex, false)));
+  s = s.replace(/(?<!\\)\$([^$\n]+?)(?<!\\)\$/g, (_, tex: string) => stash(renderKatex(tex, false)));
+  // Images and links (recursive label so **bold** inside link text still works).
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (all, alt: string, url: string) => {
+    const href = safeHref(url);
+    if (!href || !/^https?:/i.test(href)) return all;
+    return stash(`<img class="ax-studio-image" src="${escapeHtml(href)}" alt="${escapeHtml(alt)}" loading="lazy" />`);
   });
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (all, label: string, url: string) => {
+    const href = safeHref(url);
+    if (!href) return all;
+    return stash(`<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${renderInlineMarkdown(label, depth + 1)}</a>`);
+  });
+  // A small safe subset of raw inline HTML that authors commonly type by hand
+  // (e.g. H<sub>2</sub>O, x<sup>2</sup>, <u>underline</u>). Everything else stays escaped.
+  s = s.replace(/<(sup|sub|u|mark|kbd|strong|em|del|s)>([^<]*?)<\/\1>/gi, (_, tag: string, inner: string) => {
+    const name = tag.toLowerCase();
+    return stash(`<${name}>${renderInlineMarkdown(inner, depth + 1)}</${name}>`);
+  });
+  s = s.replace(/<br\s*\/?>/gi, () => stash('<br />'));
+  // Backslash escapes become literal characters before emphasis parsing.
   s = escapeHtml(s);
-  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
-  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
-  s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-  s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
-  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
-  s = s.replace(/\u0000MATH(\d+)\u0000/g, (_, idx: string) => mathTokens[Number(idx)] ?? '');
+  s = s.replace(INLINE_ESCAPE, (_, ch: string) => stash(ch));
+
+  s = s.replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+  s = s.replace(/\b___([^_\n]+)___\b/g, '<strong><em>$1</em></strong>');
+  s = s.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^\w])__([^_\n]+?)__(?=[^\w]|$)/g, '$1<strong>$2</strong>');
+  s = s.replace(/~~([^~\n]+?)~~/g, '<del>$1</del>');
+  s = s.replace(/==([^=\n]+?)==/g, '<mark class="ax-studio-mark">$1</mark>');
+  s = s.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>');
+  s = s.replace(/(^|[^\w_])_([^_\n]+?)_(?=[^\w_]|$)/g, '$1<em>$2</em>');
+
+  s = s.replace(/\u0000T(\d+)\u0000/g, (_, index: string) => tokens[Number(index)] ?? '');
   return s;
 }
 
+function parseTableRow(row: string): string[] {
+  let value = row.trim();
+  if (value.startsWith('|')) value = value.slice(1);
+  if (value.endsWith('|') && !value.endsWith('\\|')) value = value.slice(0, -1);
+  const cells: string[] = [];
+  let current = '';
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (ch === '\\' && value[i + 1] === '|') { current += '|'; i += 1; continue; }
+    if (ch === '`') {
+      // Keep pipes inside inline code in the same cell.
+      const close = value.indexOf('`', i + 1);
+      if (close > i) { current += value.slice(i, close + 1); i = close; continue; }
+    }
+    if (ch === '|') { cells.push(current.trim()); current = ''; continue; }
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function isTableSeparator(line: string | undefined): boolean {
+  if (line === undefined) return false;
+  const cells = parseTableRow(line);
+  return cells.length > 0 && cells.every(cell => /^:?-{1,}:?$/.test(cell.trim()));
+}
+
+function tableAlign(cell: string): 'left' | 'center' | 'right' | null {
+  const value = cell.trim();
+  const starts = value.startsWith(':');
+  const ends = value.endsWith(':');
+  if (starts && ends) return 'center';
+  if (ends) return 'right';
+  if (starts) return 'left';
+  return null;
+}
+
+function alignClass(align: 'left' | 'center' | 'right' | null): string {
+  return align === 'center' ? ' class="is-center"' : align === 'right' ? ' class="is-right"' : '';
+}
+
+function isHrLine(line: string): boolean {
+  return /^(\*{3,}|-{3,}|_{3,})\s*$/.test(line.trim());
+}
+
 function renderMarkdownToHtml(source: string): string {
-  const lines = source.replace(/\r\n/g, '\n').split('\n');
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const out: string[] = [];
   let i = 0;
+  const isTableStart = (index: number) => lines[index]?.includes('|') === true && isTableSeparator(lines[index + 1]);
+  const startsBlock = (index: number) => {
+    const line = lines[index];
+    if (line === undefined) return false;
+    const trimmed = line.trim();
+    return !trimmed
+      || trimmed.startsWith('$$') || trimmed.startsWith('\\[')
+      || /^`{3,}/.test(line) || /^#{1,6}\s+/.test(line)
+      || trimmed.startsWith('>') || /^\s*[-*+]\s+/.test(line) || /^\s*\d+\.\s+/.test(line)
+      || isHrLine(line) || isTableStart(index);
+  };
 
   while (i < lines.length) {
     const line = lines[i];
@@ -88,23 +201,26 @@ function renderMarkdownToHtml(source: string): string {
       i += 1;
       continue;
     }
-    // Display math block $$ ... $$
-    if (line.trim().startsWith('$$')) {
-      const rest = line.trim().slice(2);
-      if (rest.endsWith('$$') && rest.length > 2) {
-        out.push(`<div class="ax-studio-math-block">${renderKatex(rest.slice(0, -2), true)}</div>`);
+    // Display math: $$ ... $$ or \[ ... \]
+    const trimmed = line.trim();
+    if (trimmed.startsWith('$$') || trimmed.startsWith('\\[')) {
+      const opener = trimmed.startsWith('$$') ? '$$' : '\\[';
+      const closer = opener === '$$' ? '$$' : '\\]';
+      const rest = trimmed.slice(opener.length);
+      if (rest.endsWith(closer) && rest.length > closer.length) {
+        out.push(`<div class="ax-studio-math-block">${renderKatex(rest.slice(0, -closer.length), true)}</div>`);
         i += 1;
         continue;
       }
       const buf: string[] = [];
       if (rest) buf.push(rest);
       i += 1;
-      while (i < lines.length && !lines[i].trim().endsWith('$$')) {
+      while (i < lines.length && !lines[i].trim().endsWith(closer)) {
         buf.push(lines[i]);
         i += 1;
       }
       if (i < lines.length) {
-        const tail = lines[i].trim().slice(0, -2);
+        const tail = lines[i].trim().slice(0, -closer.length);
         if (tail) buf.push(tail);
         i += 1;
       }
@@ -112,13 +228,14 @@ function renderMarkdownToHtml(source: string): string {
       continue;
     }
     // Fenced code block (supports any language info string like c++, c#, ts title="x", or 3+ backticks)
-    const fenceMatch = line.match(/^(`{3,})(.*)$/);
+    const fenceMatch = line.match(/^(\s*)(`{3,})(.*)$/);
     if (fenceMatch) {
-      const fence = fenceMatch[1];
-      const lang = (fenceMatch[2] || '').trim().split(/\s+/)[0] || '';
+      const fence = fenceMatch[2];
+      const info = (fenceMatch[3] || '').trim();
+      const lang = info.split(/\s+/)[0] || '';
       const buf: string[] = [];
       i += 1;
-      while (i < lines.length && !lines[i].startsWith(fence)) {
+      while (i < lines.length && !lines[i].trim().startsWith(fence)) {
         buf.push(lines[i]);
         i += 1;
       }
@@ -126,8 +243,8 @@ function renderMarkdownToHtml(source: string): string {
       out.push(`<pre><code class="language-${escapeHtml(lang)}">${escapeHtml(buf.join('\n'))}</code></pre>`);
       continue;
     }
-    // Headings (h1..h6, including empty heading prefix like "# " while typing)
-    const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
+    // Headings (h1..h6)
+    const headingMatch = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
       out.push(`<h${level}>${renderInlineMarkdown(headingMatch[2])}</h${level}>`);
@@ -135,23 +252,25 @@ function renderMarkdownToHtml(source: string): string {
       continue;
     }
     // Horizontal rule
-    if (/^(\*{3,}|-{3,}|_{3,})\s*$/.test(line.trim())) {
+    if (isHrLine(line)) {
       out.push('<hr />');
       i += 1;
       continue;
     }
-    // Blockquote / GFM Callout ([!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION])
-    if (line.trim().startsWith('>')) {
+    // Blockquote / GFM callout ([!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION])
+    if (trimmed.startsWith('>')) {
       const buf: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith('>')) {
         buf.push(lines[i].trim().replace(/^>\s?/, ''));
         i += 1;
       }
-      const firstMatch = buf[0]?.trim().match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$/i);
+      const firstMatch = buf[0]?.trim().match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
       if (firstMatch) {
         const calloutType = firstMatch[1].toLowerCase();
-        const label = firstMatch[1].charAt(0).toUpperCase() + firstMatch[1].slice(1).toLowerCase();
-        const body = buf.slice(1).map(renderInlineMarkdown).join('<br />');
+        const defaultLabels: Record<string, string> = { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' };
+        const label = firstMatch[2]?.trim() || defaultLabels[calloutType];
+        const bodyLines = [...(firstMatch[2]?.trim() ? [] : []), ...buf.slice(1)];
+        const body = bodyLines.map(renderInlineMarkdown).join('<br />');
         out.push(`<blockquote class="ax-studio-callout is-${calloutType}"><div class="ax-studio-callout-title">${escapeHtml(label)}</div><div>${body}</div></blockquote>`);
       } else {
         out.push(`<blockquote>${buf.map(renderInlineMarkdown).join('<br />')}</blockquote>`);
@@ -159,18 +278,19 @@ function renderMarkdownToHtml(source: string): string {
       continue;
     }
     // GFM Table
-    if (line.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i + 1])) {
-      const parseCells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
-      const headers = parseCells(line);
+    if (isTableStart(i)) {
+      const headers = parseTableRow(line);
+      const separators = parseTableRow(lines[i + 1]);
+      const aligns = headers.map((_, idx) => tableAlign(separators[idx] ?? ''));
       i += 2;
       const bodyRows: string[][] = [];
       while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
-        bodyRows.push(parseCells(lines[i]));
+        bodyRows.push(parseTableRow(lines[i]));
         i += 1;
       }
-      const headHtml = headers.map(c => `<th>${renderInlineMarkdown(c)}</th>`).join('');
-      const bodyHtml = bodyRows.map(r => `<tr>${headers.map((_, idx) => `<td>${renderInlineMarkdown(r[idx] ?? '')}</td>`).join('')}</tr>`).join('');
-      out.push(`<table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`);
+      const headHtml = headers.map((cell, idx) => `<th${alignClass(aligns[idx])}>${renderInlineMarkdown(cell)}</th>`).join('');
+      const bodyHtml = bodyRows.map(row => `<tr>${headers.map((_, idx) => `<td${alignClass(aligns[idx])}>${renderInlineMarkdown(row[idx] ?? '')}</td>`).join('')}</tr>`).join('');
+      out.push(`<div class="ax-studio-table-wrap"><table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`);
       continue;
     }
     // Unordered / task list
@@ -178,10 +298,10 @@ function renderMarkdownToHtml(source: string): string {
       const items: string[] = [];
       while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
         const raw = lines[i].replace(/^\s*[-*+]\s+/, '');
-        const task = raw.match(/^\[(x|X| )\]\s+(.*)$/);
+        const task = raw.match(/^\[(x|X| )\]\s*(.*)$/);
         if (task) {
           const checked = task[1].toLowerCase() === 'x';
-          items.push(`<li class="ax-studio-task-item">${checked ? '☑' : '☐'} ${renderInlineMarkdown(task[2])}</li>`);
+          items.push(`<li class="ax-studio-task-item"><span class="ax-studio-task-box${checked ? ' is-checked' : ''}" aria-hidden="true"></span><span>${renderInlineMarkdown(task[2])}</span></li>`);
         } else {
           items.push(`<li>${renderInlineMarkdown(raw)}</li>`);
         }
@@ -192,32 +312,24 @@ function renderMarkdownToHtml(source: string): string {
     }
     // Ordered list
     if (/^\s*\d+\.\s+/.test(line)) {
+      const startMatch = line.match(/^\s*(\d+)\./);
+      const start = startMatch ? Number(startMatch[1]) : 1;
       const items: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
         items.push(`<li>${renderInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ''))}</li>`);
         i += 1;
       }
-      out.push(`<ol>${items.join('')}</ol>`);
+      out.push(`<ol${start > 1 ? ` start="${start}"` : ''}>${items.join('')}</ol>`);
       continue;
     }
     // Paragraph (always consume at least one line to guarantee loop termination)
-    const para: string[] = [];
-    while (
-      i < lines.length
-      && lines[i].trim()
-      && (para.length === 0 || (
-        !lines[i].trim().startsWith('$$')
-        && !lines[i].startsWith('```')
-        && !/^#{1,6}\s+/.test(lines[i])
-        && !lines[i].trim().startsWith('>')
-        && !/^\s*[-*+]\s+/.test(lines[i])
-        && !/^\s*\d+\.\s+/.test(lines[i])
-      ))
-    ) {
+    const para: string[] = [lines[i]];
+    i += 1;
+    while (i < lines.length && !startsBlock(i)) {
       para.push(lines[i]);
       i += 1;
     }
-    out.push(`<p>${para.map(renderInlineMarkdown).join('<br />')}</p>`);
+    out.push(`<p>${para.map(part => renderInlineMarkdown(part)).join('<br />')}</p>`);
   }
 
   return DOMPurify.sanitize(out.join('\n'), { ADD_ATTR: ['target', 'rel'] });
@@ -228,13 +340,17 @@ function renderLatexPaperToHtml(source: string): string {
   let text = source.replace(/\r\n/g, '\n');
 
   // Extract theorem/proof/lemma environments into clean cards
+  const envLabels: Record<string, [string, string]> = {
+    theorem: ['定理', 'Theorem'], lemma: ['引理', 'Lemma'], proposition: ['命题', 'Proposition'],
+    corollary: ['推论', 'Corollary'], definition: ['定义', 'Definition'], proof: ['证明', 'Proof'],
+  };
   text = text.replace(
     /\\begin\{(theorem|lemma|proposition|corollary|definition|proof)\}([\s\S]*?)\\end\{\1\}/g,
     (_, env: string, body: string) => {
-      const label = env.charAt(0).toUpperCase() + env.slice(1);
+      const pair = envLabels[env] ?? [env, env];
       const inner = renderLatexFragment(body.trim());
       const token = `\u0000ENV${blocks.length}\u0000`;
-      blocks.push(`<div class="ax-studio-latex-theorem"><div class="ax-studio-latex-theorem-title">${escapeHtml(label)}</div>${inner}</div>`);
+      blocks.push(`<div class="ax-studio-latex-theorem is-${env}"><div class="ax-studio-latex-theorem-title">${escapeHtml(t(pair[0], pair[1]))}</div>${inner}</div>`);
       return `\n\n${token}\n\n`;
     },
   );
@@ -398,6 +514,21 @@ export function StudioPageEditor({
   // Kind-specific preview controls
   const [htmlViewport, setHtmlViewport] = useState<HtmlViewport>('full');
   const [iframeNonce, setIframeNonce] = useState(0);
+  // Desktop builds serve live HTML previews from the note-export:// protocol so that the
+  // iframe gets its own CSP (inline scripts run inside the sandbox). `srcdoc` iframes inherit
+  // the app's strict `script-src 'self'` policy, which blocks every inline script in WebView2.
+  const [htmlPreviewUrl, setHtmlPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (kind !== 'html' || viewMode === 'code' || !debouncedSource.trim() || !isTauri()) {
+      setHtmlPreviewUrl(null);
+      return;
+    }
+    let cancelled = false;
+    invoke<string>('studio_preview_register', { html: debouncedSource })
+      .then(url => { if (!cancelled) setHtmlPreviewUrl(url); })
+      .catch(() => { if (!cancelled) setHtmlPreviewUrl(null); });
+    return () => { cancelled = true; };
+  }, [kind, viewMode, debouncedSource]);
   const [svgBg, setSvgBg] = useState<SvgBg>('grid');
   const [svgCam, setSvgCam] = useState({ x: 0, y: 0, zoom: 1 });
   const svgUserZoomedRef = useRef(false);
@@ -784,116 +915,7 @@ export function StudioPageEditor({
   const iframeMaxWidth = htmlViewport === 'mobile' ? '390px' : htmlViewport === 'tablet' ? '768px' : '100%';
   const exportExt = kind === 'data' && parsedData?.mode === 'csv' ? 'csv' : spec.fileExt;
 
-  return (
-    <section className="ax-studio-page" aria-label={t(spec.titleZh, spec.titleEn)}>
-      {navigation && (
-        <div className="ax-studio-breadcrumb-bar">
-          <PageBreadcrumbs
-            page={page}
-            ancestors={relations.ancestors}
-            onNavigate={navigation.onNavigate}
-            onOpenNote={navigation.onOpenNote}
-            onError={cause => onError?.(cause)}
-          />
-        </div>
-      )}
-      {saveFailed && (
-        <div className="ax-studio-error-bar ax-studio-save-banner" role="alert">
-          <span>{t('保存失败：', 'Save failed: ')}{saveFailed}</span>
-          <div className="ax-studio-subbar-actions">
-            <button type="button" className="ax-studio-btn" onClick={() => void retryFailedSave()}>{t('重试保存', 'Retry Save')}</button>
-            <button type="button" className="ax-studio-btn" onClick={() => void discardFailedSave()}>{t('放弃更改', 'Discard Changes')}</button>
-          </div>
-        </div>
-      )}
-      <header className="ax-studio-header">
-        <div className="ax-studio-title-group">
-          <span className="ax-studio-kind-badge">
-            <StudioKindIcon kind={kind} size={12} />
-            <span>{t(spec.menuLabelZh, spec.menuLabelEn)}</span>
-          </span>
-          <input
-            className="ax-studio-title-input"
-            value={title}
-            aria-label={t('页面标题', 'Page Title')}
-            placeholder={t(spec.titleZh, spec.titleEn)}
-            onChange={e => {
-              updateTitle(e.currentTarget.value);
-              scheduleSave();
-            }}
-            onBlur={() => { if (dirtyRef.current) void persistNow(false); }}
-            onKeyDown={e => {
-              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-              if (e.key === 'Enter') { e.currentTarget.blur(); }
-            }}
-          />
-          <span className="ax-studio-save-pill">
-            {saveState === 'saving' ? t('保存中…', 'Saving…') : saveState === 'dirty' ? t('未保存', 'Unsaved') : t('已保存', 'Saved')}
-          </span>
-        </div>
-
-        <div className="ax-studio-toolbar">
-          <div className="ax-studio-segmented" role="group" aria-label={t('视图模式', 'View Mode')}>
-            <button type="button" className={viewMode === 'code' ? 'is-active' : ''} onClick={() => setViewMode('code')}>
-              <Code2 size={13} /><span>{t('代码', 'Code')}</span>
-            </button>
-            <button type="button" className={viewMode === 'split' ? 'is-active' : ''} onClick={() => setViewMode('split')}>
-              <Columns2 size={13} /><span>{t('分屏', 'Split')}</span>
-            </button>
-            <button type="button" className={viewMode === 'preview' ? 'is-active' : ''} onClick={() => setViewMode('preview')}>
-              <Eye size={13} /><span>{t('预览', 'Preview')}</span>
-            </button>
-          </div>
-
-          <button type="button" className="ax-studio-btn" onClick={() => void handleCopy()} title={t('复制源码', 'Copy Source')}>
-            {copied ? <Check size={13} /> : <Copy size={13} />}
-            <span>{copied ? t('已复制', 'Copied') : t('复制', 'Copy')}</span>
-          </button>
-
-          <button type="button" className="ax-studio-btn" onClick={handleExport} title={t('导出文件', 'Export File')}>
-            <Download size={13} />
-            <span>{`.${exportExt}`}</span>
-          </button>
-
-          <Popover align="end" className="ax-studio-btn is-icon ax-studio-more-btn" title={t('更多操作', 'More Actions')} label={<MoreHorizontal size={15} />} width={210}>
-            {close => <>
-              {kind === 'svg' && (
-                <MenuRow icon={Download} onClick={() => { handleExportSvgPng(); close(); }}>
-                  {t('导出高清 PNG (2x)', 'Export PNG (2x)')}
-                </MenuRow>
-              )}
-              <MenuRow icon={Copy} onClick={() => { onDuplicate(); close(); }}>
-                {t('创建副本', 'Duplicate Page')}
-              </MenuRow>
-              <MenuRow icon={RefreshCw} onClick={() => { updateSource(starterStudioSource(kind, isChinese)); scheduleSave(); close(); }}>
-                {t('恢复示例模板', 'Reset to Starter Template')}
-              </MenuRow>
-              <MenuRow icon={Trash2} danger onClick={() => {
-                setConfirmDelete(true);
-                close();
-              }}>
-                {t('移到最近删除', 'Move to Recently Deleted')}
-              </MenuRow>
-            </>}
-          </Popover>
-        </div>
-      </header>
-
-      {navigation && relations.children.length > 0 && (
-        <div className="ax-studio-subpages-bar">
-          <SubpageIndex
-            entries={relations.children}
-            readOnly={false}
-            onCreateChild={navigation.onCreateChild}
-            creating={navigation.creating}
-            onNavigate={navigation.onNavigate}
-            onOpenNote={navigation.onOpenNote}
-          />
-        </div>
-      )}
-
-      <div className="ax-studio-body">
-        {viewMode !== 'preview' && !slideFullscreen && (
+  const codePane = viewMode !== 'preview' && !slideFullscreen && (
           <div className={'ax-studio-code-pane' + (viewMode === 'code' ? ' is-solo' : '')}>
             <div className="ax-studio-subbar">
               <span>{t('源代码', 'Source')} · {spec.codeLanguage.toUpperCase()}</span>
@@ -927,18 +949,17 @@ export function StudioPageEditor({
               />
             </div>
           </div>
-        )}
-
-        {viewMode !== 'code' && (
+        );
+  const previewPane = viewMode !== 'code' && (
           <div className={'ax-studio-preview-pane' + (viewMode === 'preview' || slideFullscreen ? ' is-solo' : '')}>
             <div className="ax-studio-subbar">
               <span>{t('实时渲染预览', 'Live Preview')}</span>
               <div className="ax-studio-subbar-actions">
                 {kind === 'html' && <>
-                  <button type="button" className={'ax-studio-mini-btn' + (htmlViewport === 'full' ? ' is-active' : '')} onClick={() => setHtmlViewport('full')} title={t('桌面视口', 'Desktop')}><Laptop size={12} /></button>
-                  <button type="button" className={'ax-studio-mini-btn' + (htmlViewport === 'tablet' ? ' is-active' : '')} onClick={() => setHtmlViewport('tablet')} title={t('平板视口', 'Tablet')}><Tablet size={12} /></button>
-                  <button type="button" className={'ax-studio-mini-btn' + (htmlViewport === 'mobile' ? ' is-active' : '')} onClick={() => setHtmlViewport('mobile')} title={t('手机视口', 'Mobile')}><Smartphone size={12} /></button>
-                  <button type="button" className="ax-studio-mini-btn" onClick={() => setIframeNonce(n => n + 1)} title={t('重新运行', 'Reload')}><RefreshCw size={12} /></button>
+                  <button type="button" className={'ax-studio-mini-btn' + (htmlViewport === 'full' ? ' is-active' : '')} onClick={() => setHtmlViewport('full')} title={t('桌面视口', 'Desktop')} aria-label={t('桌面视口', 'Desktop')}><Laptop size={12} /><span>{t('桌面', 'Desktop')}</span></button>
+                  <button type="button" className={'ax-studio-mini-btn' + (htmlViewport === 'tablet' ? ' is-active' : '')} onClick={() => setHtmlViewport('tablet')} title={t('平板视口', 'Tablet')} aria-label={t('平板视口', 'Tablet')}><Tablet size={12} /><span>{t('平板', 'Tablet')}</span></button>
+                  <button type="button" className={'ax-studio-mini-btn' + (htmlViewport === 'mobile' ? ' is-active' : '')} onClick={() => setHtmlViewport('mobile')} title={t('手机视口', 'Mobile')} aria-label={t('手机视口', 'Mobile')}><Smartphone size={12} /><span>{t('手机', 'Mobile')}</span></button>
+                  <button type="button" className="ax-studio-mini-btn" onClick={() => setIframeNonce(n => n + 1)} title={t('重新运行', 'Reload')} aria-label={t('重新运行', 'Reload')}><RefreshCw size={12} /><span>{t('刷新', 'Reload')}</span></button>
                 </>}
                 {kind === 'svg' && <>
                   <button type="button" className={'ax-studio-mini-btn' + (svgBg === 'grid' ? ' is-active' : '')} onClick={() => setSvgBg('grid')}>{t('点阵', 'Grid')}</button>
@@ -950,15 +971,15 @@ export function StudioPageEditor({
                     onClick={() => { svgUserZoomedRef.current = true; setSvgCam(c => ({ ...c, zoom: Math.max(0.2, Number((c.zoom / 1.2).toFixed(3))) })); }}
                     title={t('缩小', 'Zoom Out')}
                     aria-label={t('缩小', 'Zoom Out')}
-                  ><Minus size={12} /></button>
-                  <button type="button" className="ax-studio-mini-btn" onClick={() => { svgUserZoomedRef.current = false; fitSvgToStage(true); }} title={t('适应画布', 'Fit to Canvas')}>{Math.round(svgCam.zoom * 100)}%</button>
+                  ><Minus size={12} /><span>{t('缩小', 'Out')}</span></button>
+                  <button type="button" className="ax-studio-mini-btn" onClick={() => { svgUserZoomedRef.current = false; fitSvgToStage(true); }} title={t('适应画布', 'Fit to Canvas')} aria-label={t('适应画布', 'Fit to Canvas')}><span>{Math.round(svgCam.zoom * 100)}%</span><span>{t('适应', 'Fit')}</span></button>
                   <button
                     type="button"
                     className="ax-studio-mini-btn"
                     onClick={() => { svgUserZoomedRef.current = true; setSvgCam(c => ({ ...c, zoom: Math.min(6, Number((c.zoom * 1.2).toFixed(3))) })); }}
                     title={t('放大', 'Zoom In')}
                     aria-label={t('放大', 'Zoom In')}
-                  ><Plus size={12} /></button>
+                  ><Plus size={12} /><span>{t('放大', 'In')}</span></button>
                 </>}
                 {kind === 'slides' && <>
                   <button type="button" className={'ax-studio-mini-btn' + (slideGrid ? ' is-active' : '')} onClick={() => setSlideGrid(g => !g)}><Grid2X2 size={12} /><span>{t('总览', 'Grid')}</span></button>
@@ -972,16 +993,25 @@ export function StudioPageEditor({
 
             {kind === 'html' && (
               <div className={'ax-studio-html-stage' + (htmlViewport !== 'full' ? ' is-framed' : '')}>
-                {debouncedSource.trim() ? (
+                {debouncedSource.trim() ? (isTauri() ? (htmlPreviewUrl ? (
                   <iframe
                     key={iframeNonce}
                     className="ax-studio-html-iframe"
                     style={{ maxWidth: iframeMaxWidth }}
                     title={title || 'HTML Live Preview'}
-                    sandbox="allow-scripts allow-forms allow-popups"
+                    sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                    src={htmlPreviewUrl}
+                  />
+                ) : null) : (
+                  <iframe
+                    key={iframeNonce}
+                    className="ax-studio-html-iframe"
+                    style={{ maxWidth: iframeMaxWidth }}
+                    title={title || 'HTML Live Preview'}
+                    sandbox="allow-scripts allow-forms allow-popups allow-modals"
                     srcDoc={debouncedSource}
                   />
-                ) : (
+                )) : (
                   <div className="ax-studio-empty-preview">
                     <p>{t('源代码为空，输入 HTML 后将在此实时渲染。', 'Source is empty. Type or paste HTML to render a live preview.')}</p>
                     <button
@@ -1066,12 +1096,12 @@ export function StudioPageEditor({
                       <article className="ax-studio-doc-inner" dangerouslySetInnerHTML={{ __html: renderedSlides[safeSlideIndex] ?? '' }} />
                     </div>
                     <div className="ax-studio-slides-nav">
-                      <button type="button" className="ax-studio-mini-btn" disabled={safeSlideIndex <= 0} onClick={() => setSlideIndex(i => Math.max(0, i - 1))}>
-                        <ChevronLeft size={14} />
+                      <button type="button" className="ax-studio-mini-btn" disabled={safeSlideIndex <= 0} aria-label={t('上一页', 'Previous Slide')} title={t('上一页', 'Previous Slide')} onClick={() => setSlideIndex(i => Math.max(0, i - 1))}>
+                        <ChevronLeft size={14} /><span>{t('上一页', 'Prev')}</span>
                       </button>
                       <span>{safeSlideIndex + 1} / {renderedSlides.length}</span>
-                      <button type="button" className="ax-studio-mini-btn" disabled={safeSlideIndex >= renderedSlides.length - 1} onClick={() => setSlideIndex(i => Math.min(renderedSlides.length - 1, i + 1))}>
-                        <ChevronRight size={14} />
+                      <button type="button" className="ax-studio-mini-btn" disabled={safeSlideIndex >= renderedSlides.length - 1} aria-label={t('下一页', 'Next Slide')} title={t('下一页', 'Next Slide')} onClick={() => setSlideIndex(i => Math.min(renderedSlides.length - 1, i + 1))}>
+                        <span>{t('下一页', 'Next')}</span><ChevronRight size={14} />
                       </button>
                     </div>
                   </>
@@ -1108,7 +1138,136 @@ export function StudioPageEditor({
               </div>
             )}
           </div>
-        )}
+        );
+
+  return (
+    <section className="ax-studio-page" aria-label={t(spec.titleZh, spec.titleEn)}>
+      {navigation && (
+        <div className="ax-studio-breadcrumb-bar">
+          <PageBreadcrumbs
+            page={page}
+            ancestors={relations.ancestors}
+            onNavigate={navigation.onNavigate}
+            onOpenNote={navigation.onOpenNote}
+            onError={cause => onError?.(cause)}
+          />
+        </div>
+      )}
+      {saveFailed && (
+        <div className="ax-studio-error-bar ax-studio-save-banner" role="alert">
+          <span>{t('保存失败：', 'Save failed: ')}{saveFailed}</span>
+          <div className="ax-studio-subbar-actions">
+            <button type="button" className="ax-studio-btn" onClick={() => void retryFailedSave()}>{t('重试保存', 'Retry Save')}</button>
+            <button type="button" className="ax-studio-btn" onClick={() => void discardFailedSave()}>{t('放弃更改', 'Discard Changes')}</button>
+          </div>
+        </div>
+      )}
+      <header className="ax-studio-header">
+        <div className="ax-studio-title-group">
+          <span className="ax-studio-kind-badge">
+            <StudioKindIcon kind={kind} size={12} />
+            <span>{t(spec.menuLabelZh, spec.menuLabelEn)}</span>
+          </span>
+          <input
+            className="ax-studio-title-input"
+            value={title}
+            aria-label={t('页面标题', 'Page Title')}
+            placeholder={t(spec.titleZh, spec.titleEn)}
+            onChange={e => {
+              updateTitle(e.currentTarget.value);
+              scheduleSave();
+            }}
+            onBlur={() => { if (dirtyRef.current) void persistNow(false); }}
+            onKeyDown={e => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.key === 'Enter') { e.currentTarget.blur(); }
+            }}
+          />
+          <span className="ax-studio-save-pill">
+            {saveState === 'saving' ? t('保存中…', 'Saving…') : saveState === 'dirty' ? t('未保存', 'Unsaved') : t('已保存', 'Saved')}
+          </span>
+        </div>
+
+        <div className="ax-studio-toolbar">
+          <div className="ax-studio-segmented" role="group" aria-label={t('视图模式', 'View Mode')}>
+            <button type="button" className={viewMode === 'code' ? 'is-active' : ''} onClick={() => setViewMode('code')}>
+              <Code2 size={13} /><span>{t('代码', 'Code')}</span>
+            </button>
+            <button type="button" className={viewMode === 'split' ? 'is-active' : ''} onClick={() => setViewMode('split')}
+              title={t('分屏实时预览（可左右拖动调整宽度）', 'Split live preview (drag divider to resize)')}>
+              <Columns2 size={13} /><span>{t('分屏', 'Split')}</span>
+            </button>
+            <button type="button" className={viewMode === 'preview' ? 'is-active' : ''} onClick={() => setViewMode('preview')}>
+              <Eye size={13} /><span>{t('预览', 'Preview')}</span>
+            </button>
+          </div>
+
+          <button type="button" className="ax-studio-btn" onClick={() => void handleCopy()} title={t('复制源码', 'Copy Source')}>
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            <span>{copied ? t('已复制', 'Copied') : t('复制', 'Copy')}</span>
+          </button>
+
+          <button type="button" className="ax-studio-btn" onClick={handleExport} title={t('导出文件', 'Export File')}>
+            <Download size={13} />
+            <span>{t('导出', 'Export')} .{exportExt}</span>
+          </button>
+
+          <Popover align="end" className="ax-studio-btn is-icon ax-studio-more-btn" title={t('更多操作', 'More Actions')} label={<MoreHorizontal size={15} />} width={210}>
+            {close => <>
+              {kind === 'svg' && (
+                <MenuRow icon={Download} onClick={() => { handleExportSvgPng(); close(); }}>
+                  {t('导出高清 PNG (2x)', 'Export PNG (2x)')}
+                </MenuRow>
+              )}
+              <MenuRow icon={Copy} onClick={() => { onDuplicate(); close(); }}>
+                {t('创建副本', 'Duplicate Page')}
+              </MenuRow>
+              <MenuRow icon={RefreshCw} onClick={() => { updateSource(starterStudioSource(kind, isChinese)); scheduleSave(); close(); }}>
+                {t('恢复示例模板', 'Reset to Starter Template')}
+              </MenuRow>
+              <MenuRow icon={Trash2} danger onClick={() => {
+                setConfirmDelete(true);
+                close();
+              }}>
+                {t('移到最近删除', 'Move to Recently Deleted')}
+              </MenuRow>
+            </>}
+          </Popover>
+        </div>
+      </header>
+
+      {navigation && relations.children.length > 0 && (
+        <div className="ax-studio-subpages-bar">
+          <SubpageIndex
+            entries={relations.children}
+            readOnly={false}
+            onCreateChild={navigation.onCreateChild}
+            creating={navigation.creating}
+            onNavigate={navigation.onNavigate}
+            onOpenNote={navigation.onOpenNote}
+          />
+        </div>
+      )}
+
+      <div className="ax-studio-body">
+        {viewMode === 'split' && !slideFullscreen ? (
+          <ResizableSplitPane
+            storageKey="note.studio.splitWidth.v1"
+            defaultRatio={0.46}
+            minFirst={240}
+            minSecond={260}
+            className="ax-studio-split"
+            firstClassName="ax-studio-split-first"
+            secondClassName="ax-studio-split-second"
+            label={t('调整分屏宽度', 'Resize split view')}
+            hint={t('左右拖动调整源码与预览宽度，双击恢复默认', 'Drag to resize source and preview · double-click to reset')}
+            first={codePane}
+            second={previewPane}
+          />
+        ) : <>
+          {codePane}
+          {previewPane}
+        </>}
       </div>
       {confirmDelete && (
         <Modal

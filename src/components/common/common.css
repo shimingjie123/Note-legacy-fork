@@ -110,6 +110,33 @@ button:disabled { cursor: default; opacity: .45; }
 html.ax-dock-resizing, html.ax-dock-resizing * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
 html.ax-dock-resizing iframe { pointer-events: none !important; }
 
+/* Resizable split workspace (code ↔ live preview, WPS / Feishu style) */
+.ax-split-container { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
+.ax-split-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.ax-split-pane.is-first { flex: 0 0 auto; }
+.ax-split-pane.is-second { flex: 1 1 0%; }
+.ax-split-handle {
+  position: relative; flex: 0 0 9px; width: 9px; margin: 0 -4px; z-index: 12;
+  cursor: col-resize; touch-action: none; outline: none; background: transparent;
+}
+.ax-split-handle::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%);
+  background: var(--ax-divider, rgba(31, 29, 25, 0.1)); transition: background-color .12s ease, width .12s ease;
+}
+.ax-split-handle::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 26px; transform: translate(-50%, -50%);
+  border-radius: 999px; background: transparent; transition: background-color .12s ease;
+}
+.ax-split-handle:is(:hover, :focus-visible, .is-dragging)::before {
+  width: 3px; border-radius: 2px;
+  background: color-mix(in srgb, var(--ax-accent, var(--pad-accent, #e5a900)) 72%, transparent);
+}
+.ax-split-handle:is(:hover, :focus-visible, .is-dragging)::after {
+  background: color-mix(in srgb, var(--ax-accent, var(--pad-accent, #e5a900)) 90%, transparent);
+}
+.ax-split-handle:focus-visible { outline: none; }
+.ax-split-handle.is-dragging::before { background: var(--ax-accent, var(--pad-accent, #e5a900)); }
+
 /* Manual collapse / expand controls shared by the top toolbars */
 .ax-toolbar-collapse {
   display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex: none;

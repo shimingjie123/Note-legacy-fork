@@ -14,7 +14,7 @@ export const NATIVE_EDITOR_MENU_COMMANDS: Readonly<Record<string, EditorCommandN
   "format.title": "title", "format.heading": "heading", "format.subheading": "subheading",
   "format.heading4": "heading4", "format.heading5": "heading5", "format.heading6": "heading6", "format.body": "body",
   "format.monostyled": "monostyled", "format.quote": "quote", "format.bold": "bold", "format.italic": "italic", "format.underline": "underline",
-  "format.strikethrough": "strike", "format.inlineCode": "inlineCode", "format.checklist": "checklist", "format.bulletList": "bullet",
+  "format.strikethrough": "strike", "format.inlineCode": "inlineCode", "format.superscript": "superscript", "format.subscript": "subscript", "format.checklist": "checklist", "format.bulletList": "bullet",
   "format.dashedList": "dashed", "format.numberedList": "numbered", "format.table": "table", "format.sketch": "sketch",
   "format.audio": "audio", "format.latex": "latex", "format.divider": "divider", "format.clearFormatting": "clearFormatting",
   "format.increaseFontSize": "fontIncrease", "format.decreaseFontSize": "fontDecrease", "format.resetFontSize": "fontReset",
@@ -259,6 +259,8 @@ export function runEditorCommand(editor: Editor, command: EditorCommandName, val
     case "underline": return editor.chain().focus().toggleUnderline().run();
     case "strike": case "strikethrough": return editor.chain().focus().toggleStrike().run();
     case "inlineCode": return editor.chain().focus().toggleCode().run();
+    case "superscript": return editor.chain().focus().toggleMark("superscript").run();
+    case "subscript": return editor.chain().focus().toggleMark("subscript").run();
     case "undo": return editor.chain().focus().undo().run();
     case "redo": return editor.chain().focus().redo().run();
     case "checklist": {
@@ -286,7 +288,7 @@ export function runEditorCommand(editor: Editor, command: EditorCommandName, val
     case "clearFormatting": {
       const { empty } = editor.state.selection;
       const schema = editor.state.schema;
-      const clearMarkTypes = ["bold", "italic", "underline", "strike", "code", "noteStyle"]
+      const clearMarkTypes = ["bold", "italic", "underline", "strike", "code", "superscript", "subscript", "noteStyle"]
         .map(name => schema.marks[name]).filter(Boolean);
       const tr = editor.state.tr;
       if (empty) {
@@ -299,7 +301,7 @@ export function runEditorCommand(editor: Editor, command: EditorCommandName, val
         const { from, to } = editor.state.selection;
         for (const markType of clearMarkTypes) tr.removeMark(from, to, markType);
       }
-      if (!tr.docChanged) return editor.chain().focus().unsetMark("bold").unsetMark("italic").unsetMark("underline").unsetMark("strike").unsetMark("code").unsetMark("noteStyle").run();
+      if (!tr.docChanged) return editor.chain().focus().unsetMark("bold").unsetMark("italic").unsetMark("underline").unsetMark("strike").unsetMark("code").unsetMark("superscript").unsetMark("subscript").unsetMark("noteStyle").run();
       tr.setMeta(BREAK_HISTORY_META, true);
       editor.view.dispatch(tr.scrollIntoView());
       editor.commands.focus();

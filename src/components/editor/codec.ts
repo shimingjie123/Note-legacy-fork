@@ -6,6 +6,7 @@ const STYLE_FIELDS = ["highlight", "highlightHex", "textColorHex", "fontSizeDelt
 const BOOLEAN_MARKS = [
   ["isBold", "bold"], ["isItalic", "italic"], ["isUnderline", "underline"],
   ["isStrikethrough", "strike"], ["isInlineCode", "code"],
+  ["isSuperscript", "superscript"], ["isSubscript", "subscript"],
 ] as const;
 
 function runMarks(run: JsonRecord): NonNullable<JSONContent["marks"]> {
@@ -20,6 +21,7 @@ function runMarks(run: JsonRecord): NonNullable<JSONContent["marks"]> {
 
 const KNOWN_RUN_KEYS = new Set([
   "id", "text", "isBold", "isItalic", "isUnderline", "isStrikethrough", "isInlineCode",
+  "isSuperscript", "isSubscript",
   "fontSizeDelta", "highlight", "highlightHex", "textColorHex", "tagName", "mathResult",
   "link", "latexExpression",
 ]);

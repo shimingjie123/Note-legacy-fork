@@ -48,7 +48,7 @@ pub(super) fn normalize(values: &[Value], depth: usize) -> Result<Vec<Value>> {
                     return Err(Error::Message(format!("TextRun.{key} must be a string")));
                 }
             }
-            for key in ["isBold", "isItalic", "isUnderline", "isStrikethrough", "isInlineCode"] {
+            for key in ["isBold", "isItalic", "isUnderline", "isStrikethrough", "isInlineCode", "isSuperscript", "isSubscript"] {
                 if run.get(key).is_some_and(|value| !value.is_null() && !value.is_boolean()) {
                     return Err(Error::Message(format!("TextRun.{key} must be a Boolean")));
                 }
