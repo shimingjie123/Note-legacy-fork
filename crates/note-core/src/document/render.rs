@@ -230,10 +230,17 @@ pub(crate) fn to_html(conn: Option<&Connection>, document: &Value, title: &str) 
             } else if let Some(attachment) = segment.get("attachment") {
                 let id = attachment["attachmentId"].as_str().unwrap_or("");
                 match conn.and_then(|conn| attachment_data(conn, id)) {
-                    Some((uri, name, mime)) if is_image_attachment(&name, &mime) => blocks.push(format!(
-                        "<figure class=\"attachment\"><img src=\"{}\" alt=\"{}\"><figcaption>{}</figcaption></figure>",
-                        escape_html(&uri), escape_html(&name), escape_html(&name)
-                    )),
+                    Some((uri, name, mime)) if is_image_attachment(&name, &mime) => {
+                        let style = match attachment["displayWidth"].as_f64().filter(|value| *value >= 60.0) {
+                            Some(width) => format!(" style=\"width:{}px;max-width:100%;height:auto\"", width.round() as i64),
+                            None if attachment["displaySize"].as_str() == Some("small") => " style=\"max-width:280px;height:auto\"".to_owned(),
+                            None => String::new(),
+                        };
+                        blocks.push(format!(
+                            "<figure class=\"attachment\"><img src=\"{}\" alt=\"{}\"{}><figcaption>{}</figcaption></figure>",
+                            escape_html(&uri), escape_html(&name), style, escape_html(&name)
+                        ));
+                    }
                     Some((_uri, name, _mime)) => blocks.push(format!("<p class=\"attachment\">Attachment: {}</p>", escape_html(&name))),
                     None => blocks.push(format!("<p class=\"attachment\">Attachment: {}</p>",escape_html(id))),
                 }

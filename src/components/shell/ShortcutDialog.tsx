@@ -14,7 +14,8 @@ export function ShortcutDialog({ onClose, closing, onExit }: { onClose: () => vo
     { id: 'navigation', title: t('导航与工作区', 'Navigation'), items: [
       [shortcutLabel('K'), t('全局快速搜索 / 命令面板', 'Global Omni-Search & Commands')],
       [isMac() ? '⌃1' : 'Ctrl+Alt+1', t('切换到 Notes 笔记', 'Switch to Notes')],
-      [shortcutLabel('5'), t('切换到 Pad 节点流图', 'Switch to Pad')],
+      [shortcutLabel('5'), t('切换到流程图', 'Switch to Flowchart')],
+      [shortcutLabel('8'), t('切换到画板', 'Switch to Artboard')],
       [shortcutLabel('4'), t('切换到 Map 拓扑图谱', 'Switch to Map')],
       [shortcutLabel('I', { alt: true }), t('显示/隐藏右侧检查器', 'Toggle Inspector')],
       [shortcutLabel('/'), t('快捷键速查表', 'Shortcut Cheat Sheet')],

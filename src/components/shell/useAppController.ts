@@ -249,18 +249,26 @@ export function useAppController() {
       targetId = text(item.databaseId);
       if (!targetId) throw new Error(isEnglishDocument() ? 'The database item is missing its parent database.' : '数据库记录缺少所属数据库。');
     }
+    let padTarget: WorkspaceSection = 'pad';
+    if ((normalized === 'drawio' || normalized === 'pad') && targetId) {
+      try {
+        const info = record(await request('canvas.get', { id: targetId }));
+        if (storeGeneration.current !== generation) return;
+        if (text(info.padKind) === 'artboard') padTarget = 'artboard';
+      } catch { /* fall back to the flowchart section when the diagram cannot be read yet */ }
+    }
     const target: WorkspaceSection = ['notion', 'folder', 'database', 'item'].includes(normalized) ? 'pages'
-      : normalized === 'drawio' || normalized === 'pad' ? 'pad' : normalized === 'map' ? 'map'
+      : normalized === 'drawio' || normalized === 'pad' ? padTarget : normalized === 'map' ? 'map'
       : normalized === 'attachment' ? 'attachments' : notesActive ? section : 'notes';
     const separator = subId?.indexOf(':') ?? -1;
-    const pageId = target === 'pad' && separator >= 0 ? subId?.slice(0, separator) || undefined : undefined;
-    const childId = target === 'pad' && separator >= 0 ? subId?.slice(separator + 1) || undefined : subId;
+    const pageId = (target === 'pad' || target === 'artboard') && separator >= 0 ? subId?.slice(0, separator) || undefined : undefined;
+    const childId = (target === 'pad' || target === 'artboard') && separator >= 0 ? subId?.slice(separator + 1) || undefined : subId;
     await navigate(target, targetId, normalized === 'notes', { subId: normalized === 'item' ? id : childId, pageId }, sameSection);
     requestAnimationFrame(() => {
       if (storeGeneration.current !== generation || useWorkspaceStore.getState().section !== target) return;
       if (normalized === 'folder') window.dispatchEvent(new CustomEvent('note:folder-home', { detail: { folderId: id } }));
       if (normalized === 'database' || normalized === 'item') window.dispatchEvent(new CustomEvent('note:open-database', { detail: { databaseId: targetId, ...(normalized === 'item' ? { itemId: id } : {}) } }));
-      if (target === 'pad' && subId) window.dispatchEvent(new CustomEvent('note:locate-pad', { detail: { diagramId: id, pageId, cellId: childId } }));
+      if ((target === 'pad' || target === 'artboard') && subId) window.dispatchEvent(new CustomEvent('note:locate-pad', { detail: { diagramId: id, pageId, cellId: childId } }));
       if (normalized === 'notion' && subId) window.dispatchEvent(new CustomEvent('note:locate-page', { detail: { pageId: id, blockId: subId } }));
       if (normalized === 'notes' && subId) window.dispatchEvent(new CustomEvent('note:editor-scroll', { detail: { noteId: id, paragraphId: subId } }));
     });
@@ -471,7 +479,7 @@ export function useAppController() {
     'file.exportPdf': noteActions.exportPdf,
     'file.openInWindow': async () => { if (!sceneActionNote) return false; await openWindow(sceneActionNote.id); },
     'view.list': () => changeView('list'), 'view.gallery': () => changeView('gallery'),
-    'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('pad'), 'view.map': () => changeSection('map'),
+    'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('pad'), 'view.artboard': () => changeSection('artboard'), 'view.map': () => changeSection('map'),
     'view.tags': () => changeSection('tags'), 'view.attachments': () => changeSection('attachments'), 'view.sidebarAttachments': () => changeSection('attachments'), 'view.trash': () => changeSection('trash'),
     'view.sidebar': () => exitFocusOrRun(() => { useWorkspaceStore.getState().toggleSidebar(); }),
     'view.inspector': () => {

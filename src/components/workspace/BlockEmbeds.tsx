@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { registerWorkspaceFlush, withWorkspaceWriteBarrier } from '../../store';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { ArrowUpRight, Copy, FileText, Globe, Image as ImageIcon, Link2, LoaderCircle, Maximize2, Minimize2, Plus, RefreshCw, Table2, Trash2, Workflow } from 'lucide-react';
 import katex from 'katex';
 import { writeClipboardText } from '../common/clipboard';
@@ -36,7 +36,7 @@ export interface BlockContext {
   beforeFlush?: Set<() => void>;
   insideSynced?: boolean;
   pageId: string; pages: BlockPage[]; databases: WorkspaceDatabase[]; allBlocks: PageBlock[]; revealBlockId?: string;
-  onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void; onOpenMap: (id: string) => void; onOpenFlow: (id: string) => void;
+  onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void; onOpenMap: (id: string) => void; onOpenFlow: (id: string, section?: 'pad' | 'artboard') => void;
   createEmbed: (kind: DiagramEmbedKind) => Promise<{ id: string; title: string }>;
   pickImage: (targetId?: string | null, replace?: boolean) => void;
   onError: (error: unknown) => void; onCatalogChange: () => void;
@@ -299,23 +299,105 @@ export function InlineDatabaseBlock(props: BlockEmbedProps) {
       <EntityIcon icon={value.icon} database size={12} />{value.title}</button>)}</div>
   </div>;
 }
+const IMAGE_MIN_WIDTH = 80;
+const IMAGE_DEFAULT_SMALL_WIDTH = 360;
+
 export function ImageBlock({ block, update, readOnly, onRemove }: BlockEmbedProps) {
   const data = block.metadata.imageData ?? '';
   const name = block.metadata.imageName || t('图片', 'Image');
-  const small = block.metadata.imageSize === 'small';
+  const figureRef = useRef<HTMLElement | null>(null);
+  const liveRef = useRef<number | null>(null);
+  const dragRef = useRef<{ startX: number; startWidth: number; maxWidth: number; pointerId: number; moved: boolean } | null>(null);
+  const parsedWidth = Math.round(Number(block.metadata.imageWidth));
+  const savedWidth = Number.isFinite(parsedWidth) && parsedWidth >= IMAGE_MIN_WIDTH ? parsedWidth : null;
+  const fallbackWidth = savedWidth ?? (block.metadata.imageSize === 'small' ? IMAGE_DEFAULT_SMALL_WIDTH : null);
+  const [liveWidth, setLiveWidth] = useState<number | null>(null);
+  useEffect(() => { liveRef.current = null; setLiveWidth(null); }, [savedWidth, block.metadata.imageSize]);
+  const maxWidth = () => Math.max(160, Math.floor(figureRef.current?.parentElement?.clientWidth ?? 680) - 2);
+  const clampWidth = (value: number, ceiling: number) => Math.max(IMAGE_MIN_WIDTH, Math.min(Math.round(value), ceiling));
+  const displayedWidth = liveWidth ?? fallbackWidth;
+  const commitWidth = (next: number | null) => {
+    const ceiling = maxWidth();
+    const metadata = { ...block.metadata };
+    if (next === null) { delete metadata.imageWidth; metadata.imageSize = 'large'; }
+    else {
+      const width = clampWidth(next, ceiling);
+      metadata.imageWidth = String(width);
+      metadata.imageSize = width >= ceiling - 4 ? 'large' : 'small';
+    }
+    update({ ...block, metadata });
+  };
+  const measureStartWidth = (ceiling: number) => {
+    if (displayedWidth !== null) return clampWidth(displayedWidth, ceiling);
+    const rendered = figureRef.current?.querySelector('img')?.getBoundingClientRect().width ?? ceiling;
+    return clampWidth(rendered, ceiling);
+  };
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (readOnly) return;
+    event.preventDefault(); event.stopPropagation();
+    const ceiling = maxWidth();
+    const startWidth = measureStartWidth(ceiling);
+    dragRef.current = { startX: event.clientX, startWidth, maxWidth: ceiling, pointerId: event.pointerId, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    liveRef.current = startWidth; setLiveWidth(startWidth);
+  };
+  const moveResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const next = clampWidth(drag.startWidth + (event.clientX - drag.startX), drag.maxWidth);
+    if (Math.abs(next - drag.startWidth) > 1) drag.moved = true;
+    liveRef.current = next; setLiveWidth(next);
+  };
+  const endResize = (event: ReactPointerEvent<HTMLDivElement>, commit: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* pointer already released */ }
+    if (commit && drag.moved && liveRef.current !== null) commitWidth(liveRef.current);
+    else { liveRef.current = null; setLiveWidth(null); }
+  };
+  const resizeByKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (readOnly) return;
+    const step = event.shiftKey ? 40 : 10;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault(); event.stopPropagation();
+    const ceiling = maxWidth();
+    const base = liveWidth ?? measureStartWidth(ceiling);
+    const next = clampWidth(base + (event.key === 'ArrowRight' ? step : -step), ceiling);
+    liveRef.current = next; setLiveWidth(next); commitWidth(next);
+  };
+  const resetWidth = () => { liveRef.current = null; setLiveWidth(null); commitWidth(null); };
   if (!data.startsWith('data:image/')) return <div className="ax-page-image-block is-empty">
     <ImageIcon size={20} />
     <span>{t('图片不可用，原始块已保留。', 'Image is unavailable; the block is preserved.')}</span>
     {!readOnly && onRemove && <IconButton icon={Trash2} label={t('移除图片块', 'Remove image block')} onClick={onRemove} />}
   </div>;
-  return <figure className={'ax-page-image-block' + (small ? ' is-small' : '')}>
-    <img src={data} alt={name} draggable={false} />
+  const resizing = liveWidth !== null;
+  return <figure ref={figureRef} className={'ax-page-image-block' + (fallbackWidth !== null ? ' is-custom-width' : '') + (resizing ? ' is-resizing' : '')}
+    data-image-width={displayedWidth ? Math.round(displayedWidth) : 'fit'}
+    style={displayedWidth !== null ? { width: `${displayedWidth}px`, maxWidth: '100%' } : undefined}>
+    <div className="ax-image-frame">
+      <img src={data} alt={name} draggable={false} style={displayedWidth !== null || resizing ? { width: '100%' } : undefined} />
+      {!readOnly && <>
+        <div className="ax-image-resize-handle is-edge" role="slider" tabIndex={0} aria-label={t('拖动调整图片宽度', 'Drag to resize image width')}
+          aria-orientation="horizontal" aria-valuemin={IMAGE_MIN_WIDTH}
+          aria-valuenow={displayedWidth !== null ? Math.round(displayedWidth) : undefined}
+          title={t('拖动调整图片大小（双击恢复适应宽度）', 'Drag to resize (double-click to fit width)')}
+          onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={event => endResize(event, true)}
+          onPointerCancel={event => endResize(event, false)} onDoubleClick={resetWidth} onKeyDown={resizeByKey} />
+        <div className="ax-image-resize-handle is-corner" aria-hidden="true" role="presentation"
+          onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={event => endResize(event, true)}
+          onPointerCancel={event => endResize(event, false)} onDoubleClick={resetWidth}><span /></div>
+        {resizing && <span className="ax-image-resize-badge" role="status">{Math.round(liveWidth)} px</span>}
+      </>}
+    </div>
     {!readOnly && <figcaption>
       <span>{name}</span>
-      <button type="button" title={small ? t('恢复大图', 'Use large size') : t('缩小显示', 'Use small size')}
-        aria-label={small ? t('恢复大图', 'Use large size') : t('缩小显示', 'Use small size')}
-        onClick={() => update({ ...block, metadata: { ...block.metadata, imageSize: small ? 'large' : 'small' } })}>
-        {small ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
+      <span className="ax-image-width-label">{displayedWidth !== null ? `${Math.round(displayedWidth)} px` : t('适应宽度', 'Fit width')}</span>
+      <button type="button" title={displayedWidth !== null ? t('恢复适应宽度', 'Fit full width') : t('缩小图片', 'Use small size')}
+        aria-label={displayedWidth !== null ? t('恢复适应宽度', 'Fit full width') : t('缩小图片', 'Use small size')}
+        onClick={() => displayedWidth !== null ? resetWidth() : commitWidth(IMAGE_DEFAULT_SMALL_WIDTH)}>
+        {displayedWidth !== null ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
       </button>
       {onRemove && <button type="button" title={t('移除图片', 'Remove image')} aria-label={t('移除图片', 'Remove image')} onClick={onRemove}><Trash2 size={13} /></button>}
     </figcaption>}

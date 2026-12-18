@@ -10,7 +10,7 @@ export interface PadDiagram {
   folderId?: string | null;
   padFolderId?: string | null;
   parentDiagramId?: string | null;
-  padKind?: 'drawio' | 'code';
+  padKind?: 'drawio' | 'code' | 'artboard';
   diagramType?: string | null;
   codeSource?: string | null;
   icon?: string;
@@ -149,6 +149,8 @@ export type Translate = (chinese: string, english: string) => string;
 
 export interface PadWorkspaceProps {
   selectedId?: string | null;
+  /** Which pad family this workspace owns: flowcharts (pad), artboards, or every kind (legacy/code). */
+  kind?: 'flowchart' | 'artboard' | 'all';
   onSelect?: (id: string | null) => void;
   onOpenNote?: (id: string, origin?: NodeFlowOrigin) => void;
   onSplitVisibilityChange?: (visible: boolean) => void;

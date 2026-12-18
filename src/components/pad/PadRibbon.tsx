@@ -291,11 +291,13 @@ export function PadRibbon(props: PadRibbonProps) {
   const routing = selection.edgeRouting ?? 'orthogonal';
   const fontFamily = selection.fontFamily ?? 'Microsoft YaHei';
   const fontSize = selection.fontSize ?? 13;
+  const canvasMode = diagram?.padKind === 'artboard';
+  const docLabel = (zhCanvas: string, enCanvas: string, zhFlow: string, enFlow: string) => t(canvasMode ? zhCanvas : zhFlow, canvasMode ? enCanvas : enFlow);
 
   return <header className="pad-workspace-header pad-wps-header">
     <div className="pad-wps-title-row">
       <div className="pad-wps-title-group">
-        {renaming ? <input className="pad-header-title-input" autoFocus aria-label={t('节点流图名称', 'Node Flow title')} value={titleDraft} onFocus={(event) => event.target.select()}
+        {renaming ? <input className="pad-header-title-input" autoFocus aria-label={docLabel('画板名称', 'Artboard title', '节点流图名称', 'Node Flow title')} value={titleDraft} onFocus={(event) => event.target.select()}
           onChange={(event) => { draft.current.title = event.target.value; setTitleDraft(event.target.value); }}
           onBlur={() => { void commitRename().catch(controller.report); }}
           onKeyDown={(event) => {
@@ -304,10 +306,10 @@ export function PadRibbon(props: PadRibbonProps) {
             if (event.key === 'Enter') { event.preventDefault(); void commitRename().catch(controller.report); }
             else if (event.key === 'Escape') { event.preventDefault(); draft.current.active = false; setRenaming(false); }
           }} />
-          : <h2 title={diagram?.title} onDoubleClick={startRename}>{diagram?.title || t('节点流图', 'Node Flow')}</h2>}
+          : <h2 title={diagram?.title} onDoubleClick={startRename}>{diagram?.title || docLabel('画板', 'Artboard', '流程图', 'Flowchart')}</h2>}
         {state.saving && <span className="pad-saving" role="status">{t('保存中…', 'Saving…')}</span>}
       </div>
-      <div className="pad-wps-tabs" role="tablist" aria-label={t('节点流图功能区', 'Node Flow Ribbon')}>
+      <div className="pad-wps-tabs" role="tablist" aria-label={docLabel('画板功能区', 'Artboard Ribbon', '流程图功能区', 'Flowchart Ribbon')}>
         {tabs.map(item => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key}
           className={'pad-wps-tab' + (tab === item.key ? ' is-active' : '')}
           onClick={() => { setTab(item.key); if (ribbonCollapsed) setRibbonCollapsed(false); }}
@@ -330,10 +332,10 @@ export function PadRibbon(props: PadRibbonProps) {
           title={t('笔记分屏', 'Split Note Pane')} aria-pressed={noteVisible} onClick={onNote}><PanelRight size={14} strokeWidth={1.75} /><span>{t('笔记分屏', 'Notes')}</span></button>
         <button type="button" className={`pad-wps-side-btn ${codeVisible ? 'is-active' : ''}`} disabled={!diagram || unavailable}
           title={t('画布代码 (DSL)', 'Canvas Code (DSL)')} aria-pressed={codeVisible} onClick={onCode}><Code2 size={14} strokeWidth={1.75} /><span>{t('画布代码', 'Code')}</span></button>
-        <PadMenu title={t('更多节点流图操作', 'More Node Flow Actions')} className="pad-wps-more"
+        <PadMenu title={docLabel('更多画板操作', 'More Artboard Actions', '更多流程图操作', 'More Flowchart Actions')} className="pad-wps-more"
           label={<><EllipsisSymbol size={14.5} /><span>{t('更多', 'More')}</span></>}>{(close) => <>
-            <PadMenuItem icon={<Plus size={14} />} onClick={() => { close(); onCreate(); }}>{t('新建节点流图', 'New Node Flow')}</PadMenuItem>
-            <PadMenuItem icon={<Upload size={14} />} onClick={() => { close(); onImport(); }}>{t('导入节点流图…', 'Import Node Flow…')}</PadMenuItem>
+            <PadMenuItem icon={<Plus size={14} />} onClick={() => { close(); onCreate(); }}>{docLabel('新建画板', 'New Artboard', '新建流程图', 'New Flowchart')}</PadMenuItem>
+            <PadMenuItem icon={<Upload size={14} />} disabled={canvasMode} onClick={() => { close(); onImport(); }}>{t('导入流程图…', 'Import Flowchart…')}</PadMenuItem>
             <PadMenuItem icon={<Pencil size={14} />} disabled={!diagram || unavailable} onClick={() => { close(); onRename(); }}>{t('重命名…', 'Rename…')}</PadMenuItem>
             <PadMenuDivider />
             <PadMenuItem icon={<Undo2 size={14} />} shortcut={`${shortcut}Z`} disabled={disabled} onClick={() => { close(); command('undo'); }}>{t('撤销', 'Undo')}</PadMenuItem>
@@ -346,7 +348,7 @@ export function PadRibbon(props: PadRibbonProps) {
             <PadMenuItem icon={<Grid2X2 size={14} />} checked={state.showGrid} disabled={disabled} onClick={() => { close(); run('setGridPreferences', [!state.showGrid, 10]); }}>{state.showGrid ? t('隐藏网格', 'Hide Grid') : t('显示网格', 'Show Grid')}</PadMenuItem>
             <PadMenuDivider />
             <div className="pad-menu-section">{t('导出', 'Export')}</div>
-            <PadMenuItem disabled={disabled} onClick={() => { close(); command('exportDrawio'); }}>{t('节点流图 (.drawio)…', 'Node Flow (.drawio)…')}</PadMenuItem>
+            <PadMenuItem disabled={disabled} onClick={() => { close(); command('exportDrawio'); }}>{docLabel('画板 (.drawio)…', 'Artboard (.drawio)…', '流程图 (.drawio)…', 'Flowchart (.drawio)…')}</PadMenuItem>
             <PadMenuItem disabled={disabled} onClick={() => { close(); command('exportSvg'); }}>SVG…</PadMenuItem>
             <PadMenuItem disabled={disabled} onClick={() => { close(); command('exportPdf'); }}>PDF…</PadMenuItem>
             <PadMenuItem disabled={disabled} onClick={() => { close(); run('exportRasterPng', [2, false]); }}>PNG…</PadMenuItem>
@@ -448,7 +450,7 @@ export function PadRibbon(props: PadRibbonProps) {
           <RibbonButton icon={<span className="pad-rb-glyph"><StencilGlyph kind="callout" /></span>} label={t('便签', 'Note')} title={t('插入高亮批注便签', 'Insert Callout Note')} disabled={disabled} onClick={() => shape('callout')} />
         </RibbonGroup>
         <RibbonGroup caption={t('模板与内容', 'Templates & Content')}>
-          <RibbonButton icon={<SquarePlus size={17} />} label={t('模板', 'Templates')} title={t('从模板新建节点流图', 'Create from Template')} disabled={disabled} onClick={onTemplates} />
+          <RibbonButton icon={<SquarePlus size={17} />} label={t('模板', 'Templates')} title={canvasMode ? t('模板仅适用于流程图', 'Templates are available for flowcharts') : t('从模板新建流程图', 'Create from Template')} disabled={disabled || canvasMode} onClick={onTemplates} />
           <RibbonButton icon={<PanelLeft size={17} />} label={t('图形库', 'Shape Library')} title={t('显示或隐藏左侧图形库', 'Show or Hide Shape Library')} active={shapeDockOpen} disabled={disabled} onClick={onToggleShapeDock} />
           <RibbonButton icon={<Code2 size={17} />} label={t('画布代码', 'Canvas Code')} title={t('打开画布代码面板', 'Open Canvas Code Panel')} active={codeVisible} disabled={disabled} onClick={onCode} />
         </RibbonGroup>

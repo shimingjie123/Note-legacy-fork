@@ -302,7 +302,7 @@ export function handleLibraryTreeKeyDown<R extends LibraryTreeRow>(params: {
 
 /** Restores keyboard focus onto the surviving sibling or tree container after delete confirmation closes. */
 export function useRestoreDeleteFocus(params: {
-  section: 'map' | 'pad';
+  section: 'map' | 'pad' | 'artboard';
   deleting: unknown;
   pendingTargetIdRef: RefObject<string | null | undefined>;
   treeRef: RefObject<HTMLElement | null>;

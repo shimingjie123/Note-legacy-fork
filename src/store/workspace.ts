@@ -147,10 +147,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     ...context, section, id: id === undefined ? state.selectedBySection[section] : id,
   })),
   openNoteFromNodeFlow: (noteId, origin) => set((state) => {
-    if (state.section !== 'pad' || state.selectedId !== origin.diagramId) return state;
+    if ((state.section !== 'pad' && state.section !== 'artboard') || state.selectedId !== origin.diagramId) return state;
     const target: WorkspaceNavigationTarget = { section: 'notes', id: noteId };
     const entries = state.navigationHistory.slice(0, state.historyIndex);
-    entries.push({ section: 'pad', id: origin.diagramId, subId: origin.cellId, pageId: origin.pageId, nodeFlowOrigin: origin });
+    entries.push({ section: state.section, id: origin.diagramId, subId: origin.cellId, pageId: origin.pageId, nodeFlowOrigin: origin });
     return { ...selectionPatch(state, target), ...visitNavigation(historyState(entries, entries.length - 1), target) };
   }),
   returnToNodeFlowOrigin: () => set((state) => historyPosition(state, nodeFlowReturnIndex(state))),

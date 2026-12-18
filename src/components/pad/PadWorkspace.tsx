@@ -55,7 +55,8 @@ export function PadWorkspace(props: PadWorkspaceProps = {}) {
   return <PadWorkspaceSession key={generation} {...props}/>;
 }
 
-function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibilityChange, onActionNoteChange, isActive, getTemplateFolderId }: PadWorkspaceProps) {
+function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibilityChange, onActionNoteChange, isActive, getTemplateFolderId, kind = 'all' }: PadWorkspaceProps) {
+  const artboardMode = kind === 'artboard';
   const storeVersion = useRef(padStoreVersion()).current;
   const environment = usePadEnvironment();
   const { t, shortcut, dark, language } = environment;
@@ -91,7 +92,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     return () => epoch === visibilityEpoch.current && storeVersion === padStoreVersion();
   };
   const [controller] = useState(() => new PadController({
-    language, dark, isActive: active, onChanged: refresh, onOpenNote: jumpToNote,
+    language, dark, isActive: active, kind, onChanged: refresh, onOpenNote: jumpToNote,
     onExport: (payload) => savePadFile(stringValue(payload.filename, 'canvas.drawio'), stringValue(payload.data), stringValue(payload.mimeType, 'application/xml'), payload.isBase64 === true, exportLease()),
     onExportPdf: async (payload) => {
       const current = exportLease();
@@ -99,7 +100,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
       await savePadFile(file.filename, file.data, file.mimeType, file.isBase64, current);
     },
   }));
-  controller.options = { ...controller.options, language, dark, isActive: active, onOpenNote: jumpToNote, onChanged: refresh };
+  controller.options = { ...controller.options, language, dark, isActive: active, kind, onOpenNote: jumpToNote, onChanged: refresh };
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const drafts = useRef<PadCodeDrafts>(new Map());
   const [codeVisible, setCodeVisible] = useState(false);
@@ -322,7 +323,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     return () => window.clearTimeout(timer);
   }, [codeVisible, noteVisible, active, state.visualReady, state.diagram?.id, state.frameRevision, controller]);
 
-  const createDiagram = () => setDialog({ title: t('新建节点流图', 'New Node Flow'), initialValue: t('未命名节点流图', 'Untitled Node Flow'), submitLabel: t('创建', 'Create'), submit: async (title) => { const diagram = await controller.create(title); choose(diagram.id); } });
+  const createDiagram = () => setDialog({ title: artboardMode ? t('新建画板', 'New Artboard') : t('新建节点流图', 'New Node Flow'), initialValue: artboardMode ? t('未命名画板', 'Untitled Artboard') : t('未命名节点流图', 'Untitled Node Flow'), submitLabel: t('创建', 'Create'), submit: async (title) => { const diagram = await controller.create(title); choose(diagram.id); } });
   const rename = () => { if (state.diagram) setDialog({ title: t('重命名节点流图', 'Rename Node Flow'), initialValue: state.diagram.title, submitLabel: t('保存', 'Save'), submit: (title) => controller.update({ title }) }); };
   usePadCommands(controller, active, createDiagram, toggleSplit);
   const selectedTarget = (): PadBindingTarget | null => {
@@ -726,7 +727,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
             {steps.length > 0 && <div className="pad-walkthrough"><button type="button" disabled={stepIndex === 0} aria-label={t('上一步', 'Previous step')} onClick={() => walkTo(stepIndex - 1)}><ChevronLeft size={15}/></button><span>{stepIndex + 1} / {steps.length}</span><strong>{steps[stepIndex].noteId && isPrivateNote(controller.notes.get(steps[stepIndex].noteId!) ?? { id: '', title: '', isLocked: true }) ? t('已锁定笔记', 'Locked Note') : steps[stepIndex].plainTitle}</strong><button type="button" disabled={stepIndex === steps.length - 1} aria-label={t('下一步', 'Next step')} onClick={() => walkTo(stepIndex + 1)}><ChevronRight size={15}/></button><button type="button" aria-label={t('退出演示', 'Exit walkthrough')} onClick={() => setSteps([])}><X size={15}/></button></div>}
           </>}
         </div>
-        {!state.diagram && <div className="pad-empty-state"><Shapes size={42} strokeWidth={1.1}/><h2>{t('节点流图', 'Node Flow')}</h2><p>{t('把想法连成一张图，让每个节点连接笔记。', 'Connect ideas on a canvas and bind each node to a note.')}</p><button type="button" className="pad-primary-button" onClick={createDiagram}><Plus size={14}/>{t('新建节点流图', 'New Node Flow')}</button><button type="button" className="pad-text-button" onClick={chooseImport}>{t('导入 .drawio 文件', 'Import a .drawio file')}</button></div>}
+        {!state.diagram && <div className="pad-empty-state"><Shapes size={42} strokeWidth={1.1}/><h2>{artboardMode ? t('画板', 'Artboard') : t('流程图', 'Flowchart')}</h2><p>{artboardMode ? t('自由绘制框图、草图与示意图，随手记下想法。', 'Sketch diagrams, drafts and visual notes freely.') : t('把想法连成一张图，让每个节点连接笔记。', 'Connect ideas on a canvas and bind each node to a note.')}</p><button type="button" className="pad-primary-button" onClick={createDiagram}><Plus size={14}/>{artboardMode ? t('新建画板', 'New Artboard') : t('新建流程图', 'New Flowchart')}</button>{!artboardMode && <button type="button" className="pad-text-button" onClick={chooseImport}>{t('导入 .drawio 文件', 'Import a .drawio file')}</button>}</div>}
         {(noteVisible || floating) && state.diagram && !unavailable && <>
           <ResizableSplit visible={noteVisible} narrow={narrow} minimum={320} maximum={splitMaximum} savedWidth={split.splitWidth}
             handleClass="pad-split-handle" paneClass="pad-split-pane" label={t('调整笔记宽度', 'Resize note pane')}

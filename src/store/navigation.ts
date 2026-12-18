@@ -99,6 +99,7 @@ export function emptySectionSelections(): Record<WorkspaceSection, string | null
     notes: null,
     code: null,
     pad: null,
+    artboard: null,
     map: null,
     pages: null,
     tags: null,

@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Files, FilePlus2, FileText, Folder, House, ListTree, MoreHorizontal, Pin, Plus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Files, FilePlus2, FileText, Folder, House, ListTree, MoreHorizontal, PanelRightClose, Plus } from 'lucide-react';
 import { PageBadge } from '../common/PageBadge';
 export { PageBadge } from '../common/PageBadge';
 import type { TreeNode } from '../../types/tree';
@@ -169,26 +169,45 @@ export function SubpageIndex({ entries, readOnly, onCreateChild, creating, ...ro
     })}</div>
   </section>;
 }
-export function PageOutline({ headings, activeId, pinned, onPin, onJump, metrics, hasCover }: {
+/** Docked right-hand table of contents for block documents (Feishu-style outline). */
+export function PageOutline({ headings, activeId, collapsed, onToggle, onJump, metrics }: {
   headings: { id: string; level: number; title: string }[]; activeId: string | null;
-  pinned: boolean; onPin: () => void; onJump: (id: string) => void; metrics: ReturnType<typeof pageMetrics>; hasCover: boolean;
+  collapsed: boolean; onToggle: () => void; onJump: (id: string) => void; metrics: ReturnType<typeof pageMetrics>;
 }) {
-  if (!headings.length) return null;
-  const current = headings.find(item => item.id === activeId)?.id ?? headings[0].id;
-  return <aside className={'ax-page-outline' + (hasCover ? ' has-cover' : '')}>
-    <button className="ax-outline-ticks" aria-label={t('展开目录大纲', 'Open Outline')} title={t('目录大纲', 'Outline')} onClick={onPin}>
-      {headings.length === 1
-        ? <ListTree size={13} aria-hidden="true" />
-        : headings.map(item => <i key={item.id} className={item.id === current ? 'is-active' : ''} style={{ width: Math.max(6, 18 - (Math.min(item.level, 6) - 1) * 2.4) }} />)}
+  const current = headings.find(item => item.id === activeId)?.id ?? headings[0]?.id ?? null;
+  const activeRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [current, collapsed]);
+  if (collapsed) return <aside className="ax-page-outline is-collapsed" aria-label={t('目录导航', 'Outline')}>
+    <button type="button" className="ax-outline-expand" onClick={onToggle} title={t('展开目录导航', 'Expand Outline')} aria-label={t('展开目录导航', 'Expand Outline')} aria-expanded={false}>
+      <ListTree size={15} aria-hidden="true" /><span>{t('目录', 'Outline')}</span>
     </button>
-    <div className="ax-outline-card">
-      <header><ListTree size={14} />{t('目录大纲', 'Outline')}<IconButton icon={Pin} active={pinned}
-        label={pinned ? t('取消固定大纲', 'Unpin Outline') : t('固定展开大纲', 'Pin Outline Open')} onClick={onPin} /></header>
-      <div>{headings.map(item => <button key={item.id} className={item.id === current ? 'is-active' : ''}
-        aria-current={item.id === current ? 'location' : undefined}
-        style={{ paddingInlineStart: 10 + (Math.min(item.level, 6) - 1) * 10 }} onClick={() => onJump(item.id)}>{item.title}</button>)}</div>
-      <footer>{metrics.words} {t('字', metrics.words === 1 ? 'word' : 'words')} · {t('约 ' + metrics.minutes + ' 分钟阅读', metrics.minutes + ' min read')}
-        {metrics.todos > 0 && <span>{metrics.done}/{metrics.todos} ✓</span>}</footer>
-    </div>
+  </aside>;
+  return <aside className="ax-page-outline" aria-label={t('目录导航', 'Outline')}>
+    <header className="ax-outline-head">
+      <span><ListTree size={14} aria-hidden="true" />{t('目录', 'Outline')}</span>
+      <button type="button" className="ax-outline-collapse" onClick={onToggle} title={t('收起目录导航', 'Collapse Outline')} aria-label={t('收起目录导航', 'Collapse Outline')} aria-expanded={true}>
+        <PanelRightClose size={14} aria-hidden="true" />
+      </button>
+    </header>
+    {headings.length > 0 ? <nav className="ax-outline-list" aria-label={t('页面目录', 'Page outline')}>
+      {headings.map(item => {
+        const active = item.id === current;
+        return <button key={item.id} type="button" ref={active ? activeRef : undefined}
+          className={'ax-outline-item level-' + Math.min(item.level, 6) + (active ? ' is-active' : '')}
+          aria-current={active ? 'location' : undefined} title={item.title}
+          style={{ paddingInlineStart: 12 + (Math.min(item.level, 6) - 1) * 12 }}
+          onClick={() => onJump(item.id)}>{item.title}</button>;
+      })}
+    </nav> : <div className="ax-outline-empty">
+      <ListTree size={22} strokeWidth={1.3} aria-hidden="true" />
+      <strong>{t('暂无标题', 'No headings yet')}</strong>
+      <span>{t('为正文添加标题后，目录会自动生成。', 'Add headings to the page and the outline builds itself.')}</span>
+    </div>}
+    {headings.length > 0 && <footer className="ax-outline-foot">
+      <span>{metrics.words} {t('字', metrics.words === 1 ? 'word' : 'words')} · {t('约 ' + metrics.minutes + ' 分钟', metrics.minutes + ' min')}</span>
+      {metrics.todos > 0 && <span>{metrics.done}/{metrics.todos} ✓</span>}
+    </footer>}
   </aside>;
 }

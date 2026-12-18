@@ -50,7 +50,6 @@
 .ax-workspace [data-cover="graphite"],.ax-workspace [data-cover="gray"] {background-image:var(--cover-graphite)}
 .ax-workspace .ax-block-page {position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;container-type:inline-size;background:var(--page-canvas);color:var(--page-ink);--body-size:calc(16px * var(--page-zoom,1));--page-gutter:46px;--page-reserve:0px}
 .ax-workspace .ax-block-page.is-read-only {--page-gutter:0px}
-.ax-workspace .ax-block-page.outline-pinned {--page-reserve:236px}
 .ax-workspace .ax-page-scroll {position:relative;overflow:auto;flex:1;min-height:0;container-type:inline-size}
 .ax-workspace .ax-page-cover {height:176px;position:relative;background-size:cover;background-position:center}
 .ax-workspace .ax-page-cover > div {position:absolute;right:18px;bottom:12px;opacity:0}
@@ -62,7 +61,6 @@
 .ax-workspace .ax-page-document > .ax-block-stack > .ax-block-row:not(.block-inlineDatabase) {padding-inline:2px}
 .ax-workspace .ax-page-document.has-cover {padding-top:28px}
 .ax-workspace .ax-page-document.has-cover.has-icon {padding-top:0}
-.ax-workspace .outline-pinned .ax-page-document {max-width:none}
 .ax-workspace .ax-page-hero {position:relative;z-index:4;margin-bottom:14px}
 .ax-workspace .ax-page-hero-icon {display:flex;width:66px;height:66px;border-radius:8px;line-height:1;margin-bottom:9px;padding:0}
 .ax-workspace .has-cover .ax-page-hero-icon {position:relative;margin-top:-38px;width:78px;height:78px;margin-bottom:8px}
@@ -301,12 +299,26 @@
 .ax-workspace .ax-synced-block .ax-block-gutter {left:-21px;max-width:20px}
 .ax-workspace .ax-synced-block .ax-block-gutter > .ax-icon-button {display:none}
 .ax-workspace .ax-inline-database {position:relative;display:flex;flex-direction:column;height:440px;max-width:100%;overflow:hidden;border:.75px solid var(--page-border);border-radius:9px;margin-block:4px;background:var(--ws-canvas)}
-.ax-workspace .ax-page-image-block {margin:10px 0;padding:0;max-width:100%;border-radius:11px;overflow:hidden;background:var(--page-elevated);border:.75px solid var(--page-border)}
-.ax-workspace .ax-page-image-block > img {display:block;max-width:100%;height:auto;margin:0 auto;border-radius:10px 10px 0 0}
-.ax-workspace .ax-page-image-block > figcaption {display:flex;align-items:center;gap:6px;padding:6px 10px;border-top:.7px solid var(--page-border);font-size:11.5px;color:var(--page-muted)}
-.ax-workspace .ax-page-image-block > figcaption > span {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ax-workspace .ax-page-image-block {position:relative;margin:10px 0;padding:0;max-width:100%;border-radius:11px;background:var(--page-elevated);border:.75px solid var(--page-border);overflow:visible}
+.ax-workspace .ax-page-image-block > .ax-image-frame {position:relative;border-radius:10px 10px 0 0;overflow:hidden;background:color-mix(in srgb,var(--page-elevated) 80%,transparent)}
+.ax-workspace .ax-page-image-block > .ax-image-frame > img {display:block;max-width:100%;height:auto;margin:0 auto;border-radius:10px 10px 0 0;user-select:none;-webkit-user-drag:none}
+.ax-workspace .ax-page-image-block > figcaption {display:flex;align-items:center;gap:6px;padding:6px 10px;border-top:.7px solid var(--page-border);border-radius:0 0 11px 11px;font-size:11.5px;color:var(--page-muted);background:var(--page-elevated)}
+.ax-workspace .ax-page-image-block > figcaption > span:first-child {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ax-workspace .ax-page-image-block .ax-image-width-label {flex:none;font-size:11px;font-variant-numeric:tabular-nums;padding:1px 6px;border-radius:100px;background:var(--page-hover);color:var(--page-muted)}
 .ax-workspace .ax-page-image-block > figcaption > button {display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--page-muted)}
 .ax-workspace .ax-page-image-block > figcaption > button:hover {background:var(--page-hover);color:var(--page-ink)}
+.ax-workspace .ax-page-image-block.is-resizing .ax-image-frame {outline:2px solid var(--ws-accent, #3370ff);outline-offset:-2px}
+.ax-workspace .ax-page-image-block.is-custom-width > .ax-image-frame > img {border-radius:10px 10px 0 0}
+.ax-workspace .ax-image-resize-handle {position:absolute;z-index:3;touch-action:none;opacity:0;transition:opacity .12s ease-out}
+.ax-workspace .ax-page-image-block:hover .ax-image-resize-handle,.ax-workspace .ax-page-image-block:focus-within .ax-image-resize-handle,
+.ax-workspace .ax-page-image-block.is-resizing .ax-image-resize-handle {opacity:1}
+.ax-workspace .ax-image-resize-handle.is-edge {top:50%;right:0;width:22px;height:46px;transform:translateY(-50%);cursor:ew-resize;display:flex;align-items:center;justify-content:center;border-radius:8px 0 0 8px;background:color-mix(in srgb,var(--page-canvas) 82%,transparent);box-shadow:0 0 0 .75px var(--page-border),0 2px 8px #0002;outline:none}
+.ax-workspace .ax-image-resize-handle.is-edge::before {content:"";width:3px;height:18px;border-radius:3px;background:var(--page-muted);box-shadow:4px 0 0 color-mix(in srgb,var(--page-muted) 55%,transparent)}
+.ax-workspace .ax-image-resize-handle.is-edge:hover,.ax-workspace .ax-image-resize-handle.is-edge:focus-visible {background:var(--ws-accent, #3370ff);box-shadow:none}
+.ax-workspace .ax-image-resize-handle.is-edge:hover::before,.ax-workspace .ax-image-resize-handle.is-edge:focus-visible::before {background:#fff;box-shadow:4px 0 0 #fff9}
+.ax-workspace .ax-image-resize-handle.is-corner {right:5px;bottom:5px;width:16px;height:16px;cursor:nwse-resize;display:grid;place-items:center;border-radius:5px;background:var(--ws-accent, #3370ff);box-shadow:0 1px 4px #0003}
+.ax-workspace .ax-image-resize-handle.is-corner > span {width:7px;height:7px;border-right:1.8px solid #fff;border-bottom:1.8px solid #fff;transform:translate(-1px,-1px)}
+.ax-workspace .ax-image-resize-badge {position:absolute;right:10px;top:10px;z-index:4;padding:3px 8px;border-radius:100px;background:#1f2329e6;color:#fff;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
 .ax-workspace .ax-page-image-block.is-small {max-width:min(360px,100%)}
 .ax-workspace .ax-page-image-block.is-empty {display:flex;align-items:center;gap:8px;padding:14px;color:var(--page-muted);font-size:12.5px}
 .ax-workspace .ax-page-image-block.is-empty > span {flex:1}

@@ -184,6 +184,7 @@ export function buildAppMenu(t: T, state: AppMenuState): MenuGroup[] {
     item('view.pages', t('页面与数据库', 'Pages & Databases'), 'Ctrl+7', { checked: state.section === 'pages' }),
     item('view.code', t('代码页面 · 实时渲染与代码绘图', 'Code Pages · Live Preview & Diagrams'), 'Ctrl+6', { checked: state.section === 'code' }),
     item('view.pad', t('流程图 · 节点流画布', 'Flowchart · Node Canvas'), 'Ctrl+5', { checked: state.section === 'pad' }),
+    item('view.artboard', t('画板 · 自由绘图画布', 'Artboard · Free Canvas'), 'Ctrl+8', { checked: state.section === 'artboard' }),
     item('view.map', t('思维导图 · 图谱', 'Mind Map · Topology'), 'Ctrl+4', { checked: state.section === 'map' }),
     sep(),
     item('view.zoomIn', t('放大', 'Zoom In'), 'Ctrl+='),

@@ -432,6 +432,7 @@ fn view_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry
         ("", "", "", None),
         ("view.pages", "页面与数据库", "Pages & Databases", Some("CmdOrCtrl+7")),
         ("view.pad", "Pad · 节点流图", "Pad · Node Flow", Some("CmdOrCtrl+5")),
+        ("view.artboard", "画板 · 自由绘图", "Artboard · Free Canvas", Some("CmdOrCtrl+8")),
         ("view.map", "Map · 笔记拓扑", "Map · Note Topology", Some("CmdOrCtrl+4")),
         ("", "", "", None),
         ("view.zoomIn", "放大", "Zoom In", Some("CmdOrCtrl+=")),
@@ -615,7 +616,7 @@ fn is_global_command(id: &str) -> bool {
             | "help.welcome" | "help.shortcuts" | "help.loadShowcase"
             | "edit.link" | "edit.searchNotes" | "edit.searchEverything"
             | "view.list" | "view.gallery" | "view.attachments" | "view.sidebarAttachments"
-            | "view.pages" | "view.pad" | "view.map" | "view.notes" | "view.tags" | "view.trash"
+            | "view.pages" | "view.pad" | "view.artboard" | "view.map" | "view.notes" | "view.tags" | "view.trash"
             | "view.language.system" | "view.language.zhHans" | "view.language.en"
     )
 }
@@ -776,7 +777,7 @@ mod tests {
             "file.closeLocked", "app.settings", "window.quickNote", "help.welcome",
             "help.shortcuts", "help.loadShowcase", "edit.link", "edit.searchNotes",
             "edit.searchEverything", "view.list", "view.gallery", "view.attachments",
-            "view.sidebarAttachments", "view.pages", "view.pad", "view.map",
+            "view.sidebarAttachments", "view.pages", "view.pad", "view.artboard", "view.map",
             "view.notes", "view.tags", "view.trash", "view.language.system",
             "view.language.zhHans", "view.language.en",
         ] {

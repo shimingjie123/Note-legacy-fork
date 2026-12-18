@@ -6,10 +6,11 @@ export const padApi = {
   list: () => request<PadDiagram[]>('canvas.list'),
   get: (id: string) => request<PadDiagram>('canvas.get', { id }),
   // Core supplies DrawioDiagram.blankXML and the native square.on.circle identity.
-  create: (title: string, padFolderId?: string | null, folderId?: string | null, parentDiagramId?: string | null) =>
+  create: (title: string, padFolderId?: string | null, folderId?: string | null, parentDiagramId?: string | null, padKind?: 'drawio' | 'artboard') =>
     request<PadDiagram>('canvas.create', {
       title, padFolderId, folderId,
       ...(parentDiagramId ? { parentDiagramId } : {}),
+      ...(padKind === 'artboard' ? { padKind: 'artboard' } : {}),
       autoBindNewNodes: false, syncEdgesToNoteLinks: false,
     }),
   createCodeDiagram: (

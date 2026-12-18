@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { Check, Copy, Database, ExternalLink, File, Link2, Maximize2, Minimize2, Network, Shapes, Sigma, SlidersHorizontal, Trash2, Workflow } from "lucide-react";
 import { revealAttachment } from "../../api/attachment-output";
@@ -59,17 +60,76 @@ function useAttachment(id: string, resolve: NoteEditorProps["resolveAttachment"]
   return { source: source?.id === id ? source : null, loading, failure };
 }
 
+const IMAGE_MIN_WIDTH = 60;
+const IMAGE_SMALL_WIDTH = 280;
+
 function MediaBlock(props: BlockSegmentProps) {
   const t = useLanguage();
   const { kind, data } = readSegment(props.segment);
   const id = text(data.attachmentId);
   const { source, loading, failure } = useAttachment(id, props.resolveAttachment, props.onError);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const liveRef = useRef<number | null>(null);
+  const dragRef = useRef<{ startX: number; startWidth: number; maxWidth: number; pointerId: number; moved: boolean } | null>(null);
+  const parsedWidth = Math.round(Number(data.displayWidth));
+  const savedWidth = Number.isFinite(parsedWidth) && parsedWidth >= IMAGE_MIN_WIDTH ? parsedWidth : null;
+  const [liveWidth, setLiveWidth] = useState<number | null>(null);
+  useEffect(() => { liveRef.current = null; setLiveWidth(null); }, [savedWidth, data.displaySize]);
   if (kind === "audio") return <AudioBlock noteId={props.noteId} data={data} source={source} sourceLoading={loading} sourceError={failure} readOnly={props.readOnly}
     onChange={props.onChange} onCreateAttachment={props.onCreateAttachment} onError={props.onError}
     autoRequest={props.autoTranscription} onAutoTranscribe={props.onAutoTranscribe} onAutoConsumed={props.onAutoConsumed} />;
-  const small = data.displaySize === "small";
+  const legacySmall = data.displaySize === "small" && savedWidth === null;
   const isImage = source?.mimeType?.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg|avif|heic)$/i.test(source?.name ?? "");
   const isVideo = source?.mimeType?.startsWith("video/");
+  const fallbackWidth = savedWidth ?? (legacySmall && isImage ? IMAGE_SMALL_WIDTH : null);
+  const displayedWidth = isImage ? (liveWidth ?? fallbackWidth) : null;
+  const small = displayedWidth === null && legacySmall;
+  const maxWidth = () => Math.max(160, Math.floor(containerRef.current?.parentElement?.clientWidth ?? 680) - 2);
+  const clampWidth = (value: number, ceiling: number) => Math.max(IMAGE_MIN_WIDTH, Math.min(Math.round(value), ceiling));
+  const commitWidth = (next: number | null) => {
+    const ceiling = maxWidth();
+    const width = next === null ? null : clampWidth(next, ceiling);
+    props.onChange({ displayWidth: width ?? undefined, displaySize: "large" });
+  };
+  const measureStartWidth = (ceiling: number) => {
+    if (displayedWidth !== null) return clampWidth(displayedWidth, ceiling);
+    const rendered = containerRef.current?.querySelector("img")?.getBoundingClientRect().width ?? ceiling;
+    return clampWidth(rendered, ceiling);
+  };
+  const startResize = (event: ReactPointerEvent<HTMLElement>) => {
+    if (props.readOnly || !isImage) return;
+    event.preventDefault(); event.stopPropagation();
+    const ceiling = maxWidth();
+    const startWidth = measureStartWidth(ceiling);
+    dragRef.current = { startX: event.clientX, startWidth, maxWidth: ceiling, pointerId: event.pointerId, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    liveRef.current = startWidth; setLiveWidth(startWidth);
+  };
+  const moveResize = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const next = clampWidth(drag.startWidth + (event.clientX - drag.startX), drag.maxWidth);
+    if (Math.abs(next - drag.startWidth) > 1) drag.moved = true;
+    liveRef.current = next; setLiveWidth(next);
+  };
+  const endResize = (event: ReactPointerEvent<HTMLElement>, commit: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* pointer already released */ }
+    if (commit && drag.moved && liveRef.current !== null) commitWidth(liveRef.current);
+    else { liveRef.current = null; setLiveWidth(null); }
+  };
+  const resetWidth = () => { liveRef.current = null; setLiveWidth(null); commitWidth(null); };
+  const resizeByKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (props.readOnly || !isImage) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault(); event.stopPropagation();
+    const ceiling = maxWidth();
+    const base = liveWidth ?? measureStartWidth(ceiling);
+    const next = clampWidth(base + (event.key === "ArrowRight" ? (event.shiftKey ? 40 : 10) : -(event.shiftKey ? 40 : 10)), ceiling);
+    liveRef.current = next; setLiveWidth(next); commitWidth(next);
+  };
   const openAttachment = async () => {
     if (!source) return;
     if (id && isTauri()) {
@@ -94,13 +154,27 @@ function MediaBlock(props: BlockSegmentProps) {
     }
     window.open(source.url, "_blank", "noopener,noreferrer");
   };
-  return <div className={"ax-editor-attachment" + (small ? " is-small" : "")}>
-    {source && isImage && <button type="button" className="ax-editor-attachment-preview-trigger" tabIndex={-1} onClick={() => void openAttachment()}><img src={source.url} alt={source.name || t("图片附件", "Image Attachment")} loading="lazy" /></button>}
+  const resizing = liveWidth !== null && isImage;
+  return <div ref={containerRef} className={"ax-editor-attachment" + (small ? " is-small" : "") + (displayedWidth !== null ? " is-custom-width" : "") + (resizing ? " is-resizing" : "")}
+    style={displayedWidth !== null ? { width: `${displayedWidth}px`, maxWidth: "100%" } : undefined}>
+    {source && isImage && <div className="ax-editor-attachment-image">
+      <button type="button" className="ax-editor-attachment-preview-trigger" tabIndex={-1} onClick={() => void openAttachment()}><img src={source.url} alt={source.name || t("图片附件", "Image Attachment")} loading="lazy" style={displayedWidth !== null || resizing ? { width: "100%" } : undefined} /></button>
+      {!props.readOnly && <>
+        <button type="button" className="ax-editor-image-handle is-edge" aria-label={t("拖动调整图片宽度", "Drag to resize image width")} title={t("拖动调整图片大小（双击恢复适应宽度）", "Drag to resize (double-click to fit width)")}
+          onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={event => endResize(event, true)} onPointerCancel={event => endResize(event, false)} onDoubleClick={resetWidth} onKeyDown={resizeByKey} />
+        <span className="ax-editor-image-handle is-corner" aria-hidden="true" onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={event => endResize(event, true)} onPointerCancel={event => endResize(event, false)} onDoubleClick={resetWidth}><i /></span>
+        {resizing && <span className="ax-editor-image-badge" role="status">{Math.round(liveWidth)} px</span>}
+      </>}
+    </div>}
     {source && isVideo && <video src={source.url} controls preload="metadata" />}
     <div className="ax-editor-media-heading"><FileTypeIcon filename={source?.name ?? ""} mimeType={source?.mimeType ?? ""} kind={kind === "audio" ? "audio" : ""} size={18} badge={false} /><strong><FileName name={source?.name || t("附件", "Attachment")} /></strong>
+      {displayedWidth !== null && <span className="ax-editor-image-width-label">{Math.round(displayedWidth)} px</span>}
       {source && <button type="button" className="ax-editor-icon-button" onClick={() => void openAttachment()} aria-label={t("打开附件", "Open Attachment")} title={t("打开附件", "Open Attachment")}><ExternalLink size={14} /></button>}
-      {!props.readOnly && <button type="button" title={small ? t("以大图显示", "View as Large") : t("以小图显示", "View as Small")} aria-label={small ? t("以大图显示", "View as Large") : t("以小图显示", "View as Small")}
-        onClick={() => props.onChange({ displaySize: small ? "large" : "small" })}>{small ? <Maximize2 size={13} /> : <Minimize2 size={13} />}</button>}
+      {!props.readOnly && (isImage
+        ? <button type="button" title={displayedWidth !== null ? t("恢复适应宽度", "Fit full width") : t("缩小图片", "Use small size")} aria-label={displayedWidth !== null ? t("恢复适应宽度", "Fit full width") : t("缩小图片", "Use small size")}
+            onClick={() => displayedWidth !== null ? resetWidth() : commitWidth(IMAGE_SMALL_WIDTH)}>{displayedWidth !== null ? <Maximize2 size={13} /> : <Minimize2 size={13} />}</button>
+        : <button type="button" title={small ? t("以大图显示", "View as Large") : t("以小图显示", "View as Small")} aria-label={small ? t("以大图显示", "View as Large") : t("以小图显示", "View as Small")}
+            onClick={() => props.onChange({ displaySize: small ? "large" : "small" })}>{small ? <Maximize2 size={13} /> : <Minimize2 size={13} />}</button>)}
     </div>
     {!source && <p className="ax-editor-muted">{loading ? t("正在载入附件…", "Loading attachment…") : failure || t("附件暂不可预览", "Attachment preview unavailable")}</p>}
   </div>;

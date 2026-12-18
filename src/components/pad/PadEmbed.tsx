@@ -18,7 +18,7 @@ export interface PadEmbedProps {
   height?: number;
   variant?: 'flowchart' | 'canvas';
   readOnly?: boolean;
-  onOpen?: (diagramId: string) => void;
+  onOpen?: (diagramId: string, section?: 'pad' | 'artboard') => void;
   onChange?: (diagramId: string, caption: string) => void;
   onDelete?: () => void;
 }
@@ -53,9 +53,12 @@ function PadEmbedContent({ diagramId, caption, revision: suppliedRevision, heigh
   const svgCacheRef = useRef<{ key: string; xml: string; svg: string } | null>(null);
   const loadChoices = useCallback(() => {
     void padApi.list().then((value) => {
-      if (storeVersion === padStoreVersion()) setChoices(value.map(({ id, title }) => ({ id, title })));
+      if (storeVersion === padStoreVersion()) {
+        const families = value.filter((entry) => variant === 'canvas' ? (entry.padKind === 'artboard' || (entry.padKind ?? 'drawio') === 'drawio' && entry.id === diagramId) : (entry.padKind ?? 'drawio') === 'drawio');
+        setChoices(families.map(({ id, title }) => ({ id, title })));
+      }
     }).catch(() => { if (storeVersion === padStoreVersion()) setChoices([]); });
-  }, [storeVersion]);
+  }, [storeVersion, variant, diagramId]);
   useLayoutEffect(() => {
     let cancelled = false;
     const current = () => !cancelled && storeVersion === padStoreVersion();
@@ -94,9 +97,10 @@ function PadEmbedContent({ diagramId, caption, revision: suppliedRevision, heigh
   const empty = !initialLoading && !error && !!diagram && diagram.nodeCount === 0 && diagram.edgeCount === 0;
   const open = () => {
     if (storeVersion !== padStoreVersion()) return;
-    if (onOpen) { onOpen(diagramId); return; }
+    const targetSection = diagram?.padKind === 'artboard' ? 'artboard' : 'pad';
+    if (onOpen) { onOpen(diagramId, targetSection); return; }
     void withWorkspaceWriteBarrier(() => {
-      assertPadStore(storeVersion); useWorkspaceStore.getState().navigateTo('pad', diagramId);
+      assertPadStore(storeVersion); useWorkspaceStore.getState().navigateTo(targetSection, diagramId);
     }).catch((reason: unknown) => setError(errorMessage(reason)));
   };
   const isCanvas = variant === 'canvas';

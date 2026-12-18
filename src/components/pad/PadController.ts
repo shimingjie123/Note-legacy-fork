@@ -52,6 +52,8 @@ export interface PadControllerOptions {
   language: 'en' | 'zh';
   dark: boolean;
   isActive: boolean;
+  /** Restricts the catalog (and new diagrams) to one pad family; 'all' keeps every kind. */
+  kind?: 'flowchart' | 'artboard' | 'all';
   splitVisible?: boolean;
   onOpenNote: (id: string, shape?: PadFloatingNoteTarget) => void;
   onChanged: () => void;
@@ -299,7 +301,11 @@ export class PadController {
   async refreshCatalog(): Promise<PadDiagram[]> {
     this.assertActive();
     const generation = ++this.catalogGeneration;
-    const catalog = await padApi.list();
+    const listed = await padApi.list();
+    const kind = this.options.kind ?? 'all';
+    const catalog = kind === 'all' ? listed
+      : kind === 'artboard' ? listed.filter((diagram) => diagram.padKind === 'artboard')
+      : listed.filter((diagram) => (diagram.padKind ?? 'drawio') === 'drawio');
     if (generation === this.catalogGeneration) this.patch({ catalog });
     return catalog;
   }
@@ -449,7 +455,9 @@ export class PadController {
   async create(title: string): Promise<PadDiagram> {
     await flushWorkspaceChanges();
     this.assertActive();
-    const diagram = await padApi.create(title);
+    const diagram = this.options.kind === 'artboard'
+      ? await padApi.create(title, null, null, null, 'artboard')
+      : await padApi.create(title);
     await this.refreshCatalog();
     await this.open(diagram.id);
     this.options.onChanged();

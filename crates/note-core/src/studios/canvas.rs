@@ -183,6 +183,7 @@ pub(super) fn save_for(conn:&Connection,p:&Value,creating:bool,client:Client)->R
     let pad_kind = match value["padKind"].as_str() {
         None | Some("drawio") => "drawio",
         Some("code") => "code",
+        Some("artboard") => "artboard",
         Some(other) => return Err(Error::Message(format!("Invalid padKind: {other}"))),
     };
     value["padKind"] = json!(pad_kind);

@@ -135,11 +135,11 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
     }
     if (kind === "canvas") {
       const title = (note.title.trim() || t('无标题', 'Untitled')) + ' · ' + t('画板', 'Canvas');
-      const value = record(await request('canvas.create', { autoBindNewNodes: false, syncEdgesToNoteLinks: false, title, folderId: note.folderId }));
+      const value = record(await request('canvas.create', { autoBindNewNodes: false, syncEdgesToNoteLinks: false, title, folderId: note.folderId, padKind: 'artboard' }));
       onChanged(); useWorkspaceStore.getState().refresh();
       return { drawioDiagram: { id: crypto.randomUUID().toUpperCase(), diagramId: text(value.id), caption: title, mode: "canvas" } };
     }
-    const value = record(await request('canvas.create', { autoBindNewNodes: false, syncEdgesToNoteLinks: false, title: note.title || t('无标题画板', 'Untitled Pad'), folderId: note.folderId }));
+    const value = record(await request('canvas.create', { autoBindNewNodes: false, syncEdgesToNoteLinks: false, title: note.title || t('无标题流程图', 'Untitled Flowchart'), folderId: note.folderId }));
     onChanged();
     return { drawioDiagram: { id: crypto.randomUUID().toUpperCase(), diagramId: text(value.id) } };
   };
