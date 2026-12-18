@@ -325,6 +325,41 @@ mod tests {
     }
 
     #[test]
+    fn default_branch_topics_keep_a_box_in_every_theme() {
+        // Regression: depth >= 2 topics used to be remapped to underline-only for
+        // several themes, so newly added branch topics rendered as bare text.
+        for theme in ["warm", "paper", "classic", "monochrome", "academic", "frost", "graphite", "ocean", "midnight"] {
+            let mut sheet = Sheet::blank_mind_map("Branches", "Root");
+            sheet.theme = theme.into();
+            let mut child = Topic::new("Branch");
+            let leaf = Topic::new("Leaf");
+            let child_id = child.id.clone();
+            let leaf_id = leaf.id.clone();
+            child.children.push(leaf);
+            sheet.root.children.push(child);
+            let layout = compute_sheet_layout(&sheet, false);
+            let branch = layout.nodes.iter().find(|node| node.id == child_id).unwrap();
+            let leaf = layout.nodes.iter().find(|node| node.id == leaf_id).unwrap();
+            assert_ne!(branch.shape, "underline", "{theme}: depth-1 topic lost its box");
+            assert_ne!(leaf.shape, "underline", "{theme}: depth-2 topic lost its box");
+
+            // An explicit underline choice is still honoured at any depth.
+            let mut sheet = Sheet::blank_mind_map("Underline", "Root");
+            sheet.theme = theme.into();
+            let mut child = Topic::new("Branch");
+            let mut leaf = Topic::new("Leaf");
+            leaf.style.shape = "underline".into();
+            let child_id = child.id.clone();
+            let leaf_id = leaf.id.clone();
+            child.children.push(leaf);
+            sheet.root.children.push(child);
+            let layout = compute_sheet_layout(&sheet, false);
+            assert_eq!(layout.nodes.iter().find(|node| node.id == child_id).unwrap().shape, "rounded");
+            assert_eq!(layout.nodes.iter().find(|node| node.id == leaf_id).unwrap().shape, "underline");
+        }
+    }
+
+    #[test]
     fn measured_branch_titles_round_before_padding_and_ignore_label_length() {
         // Independent 15 pt system-font frames captured from the native CLI.
         for (title, depth, details, expected) in [

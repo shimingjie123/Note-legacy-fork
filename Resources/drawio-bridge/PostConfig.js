@@ -503,6 +503,7 @@ window.ICON_SERVICE_PATH = null;
     chromeStyle: 'freeformClean',
     toolMode: 'select',
     advancedShapesOpen: false,
+    dockUnderlay: { merged: false, width: 224, top: 0 },
     showGrid: true,
     gridSize: 10,
     noteMetadataMap: {},
@@ -820,12 +821,24 @@ window.ICON_SERVICE_PATH = null;
         '  margin: 0 !important;',
         '  border: none !important;',
         '}',
+        'body[data-note-chrome="freeformClean"][data-note-shapes-drawer="open"].geEditor {',
+        '  grid-template-columns: var(--note-sidebar-w, 224px) 0 1fr 0 !important;',
+        '}',
         'body[data-note-chrome="freeformClean"][data-note-shapes-drawer="open"].geEditor > .geSidebarContainer:not(.geFormatContainer) {',
-        '  width: 224px !important;',
+        '  width: var(--note-sidebar-w, 224px) !important;',
         '  top: 0 !important;',
         '  bottom: 0 !important;',
         '  border-right: 1px solid light-dark(rgba(28, 28, 30, 0.09), rgba(255, 255, 255, 0.09)) !important;',
         '  background-color: light-dark(#F9F8F5, #202022) !important;',
+        '}',
+        '/* Single-column merged mode: the host React dock covers the top of this column,',
+        '   so push the native search + stencil palettes below it and share its width. */',
+        'body[data-note-chrome="freeformClean"][data-note-dock-merged="true"][data-note-shapes-drawer="open"].geEditor > .geSidebarContainer:not(.geFormatContainer) {',
+        '  padding-top: var(--note-dock-top, 0px) !important;',
+        '  box-sizing: border-box !important;',
+        '}',
+        'body[data-note-chrome="freeformClean"][data-note-dock-merged="true"][data-note-shapes-drawer="open"].geEditor > .geSidebarContainer:not(.geFormatContainer) > div:first-child {',
+        '  box-sizing: border-box !important;',
         '}',
         'body[data-note-chrome="freeformClean"][data-note-shapes-drawer="open"].geEditor > .geHsplit {',
         '  display: none !important;',
@@ -967,6 +980,7 @@ window.ICON_SERVICE_PATH = null;
           document.body.classList.remove('geCompactMode');
         }
       }
+      this._applyDockUnderlayVars();
       if (this.ui) {
         try {
           if (valid === 'freeformClean') {
@@ -4281,6 +4295,43 @@ window.ICON_SERVICE_PATH = null;
 
     toggleAdvancedShapesDrawer: function () {
       return this.setAdvancedShapesDrawerVisible(!this.advancedShapesOpen);
+    },
+
+    /**
+     * Host dock geometry for the single-column merged stencil library.
+     * merged=true means the React dock sits directly above the native sidebar
+     * (top inset = dock chrome height, sidebar width = dock width).
+     */
+    setDockUnderlay: function (options) {
+      options = options || {};
+      var merged = Boolean(options.merged);
+      var width = Number(options.width);
+      if (!isFinite(width) || width <= 0) width = 224;
+      width = Math.max(120, Math.min(720, Math.round(width)));
+      var top = Number(options.top);
+      if (!isFinite(top) || top < 0) top = 0;
+      top = Math.round(Math.min(4000, top));
+      this.dockUnderlay = { merged: merged, width: width, top: merged ? top : 0 };
+      this._applyDockUnderlayVars();
+      return true;
+    },
+
+    _applyDockUnderlayVars: function () {
+      var underlay = this.dockUnderlay || { merged: false, width: 224, top: 0 };
+      var root = document.documentElement;
+      if (root && root.style && root.style.setProperty) {
+        try {
+          root.style.setProperty('--note-sidebar-w', (underlay.merged ? underlay.width : 224) + 'px');
+          root.style.setProperty('--note-dock-top', (underlay.merged ? underlay.top : 0) + 'px');
+        } catch (_e) {}
+      }
+      if (document.body) {
+        if (underlay.merged) {
+          document.body.setAttribute('data-note-dock-merged', 'true');
+        } else {
+          document.body.removeAttribute('data-note-dock-merged');
+        }
+      }
     },
 
     fitCanvas: function () {

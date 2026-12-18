@@ -760,7 +760,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
         // Title text (hidden while inline textarea is open for this node)
         if (editingTopicId !== node.id) {
           ctx.shadowColor = 'transparent';
-          const weight = node.bold || node.depth === 0 ? 600 : 500;
+          const weight = node.bold ? 600 : 500;
           const fontSize = Math.max(11, node.fontSize || (node.depth === 0 ? 15 : 13));
           ctx.font = `${node.italic ? 'italic ' : ''}${weight} ${fontSize}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
           ctx.fillStyle = node.effectiveText || (darkCanvas ? '#F5F2EB' : '#1F1D19');

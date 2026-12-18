@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, FileText, Link2, LoaderCircle, LockKeyhole, Plus, RefreshCw, Shapes, Unlink, X } from 'lucide-react';
 import { renderVectorPdf } from '../../api';
 import { useResource } from '../common/useResource';
-import { isDrawioIdentifierDropEvent } from '../../api/drawio';
+import { isDrawioIdentifierDropEvent, postDrawioDockUnderlay } from '../../api/drawio';
 import type { NoteVisibilityInvalidation } from '../../api/visibility-events';
 import { assertPadStore, padRequest as request, padStoreVersion } from './padStore';
 import { useWorkspaceStore } from '../../store';
@@ -155,6 +155,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
   const [steps, setSteps] = useState<WalkStep[]>([]);
   const [stepIndex, setStepIndex] = useState(0);
   const root = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -539,6 +540,51 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
 
   const fatalError = isFatalPadError(state);
 
+  // Single-column stencil library: when the dock and the full draw.io library are
+  // both open, the native sidebar is docked directly beneath the dock's top panel
+  // instead of forming a second column. Forward live width + top-panel height so
+  // the embedded frame can line its sidebar up (and follow dock drags/tab swaps).
+  const drawerMerged = shapeDockOpen && state.advancedShapesOpen && !unavailable && Boolean(state.diagram) && !narrow;
+  useLayoutEffect(() => {
+    const stageEl = stage.current;
+    if (!stageEl) return;
+    const findFrame = () => canvas.current?.querySelector<HTMLIFrameElement>('iframe.pad-drawio-frame') ?? null;
+    if (!drawerMerged) {
+      stageEl.style.removeProperty('--pad-dock-w');
+      postDrawioDockUnderlay(findFrame(), { merged: false, width: 0, top: 0 });
+      return;
+    }
+    const panel = stageEl.querySelector<HTMLElement>(':scope > .pad-shape-dock');
+    const head = panel?.querySelector<HTMLElement>('.pad-shape-dock-head') ?? null;
+    const dockBody = panel?.querySelector<HTMLElement>('.pad-shape-dock-body') ?? null;
+    if (!panel || !head || !dockBody) return;
+    let raf = 0;
+    let last = { width: 0, top: 0, sent: false };
+    const measure = () => {
+      raf = 0;
+      const width = Math.round(panel.getBoundingClientRect().width);
+      const top = Math.round(head.getBoundingClientRect().height + dockBody.getBoundingClientRect().height);
+      stageEl.style.setProperty('--pad-dock-w', `${width}px`);
+      if (last.sent && width === last.width && top === last.top) return;
+      last = { width, top, sent: true };
+      postDrawioDockUnderlay(findFrame(), { merged: true, width, top });
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    measure();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(panel);
+    observer.observe(head);
+    observer.observe(dockBody);
+    const frameEl = findFrame();
+    const resend = () => { last = { width: 0, top: 0, sent: false }; schedule(); };
+    frameEl?.addEventListener('load', resend);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      observer.disconnect();
+      frameEl?.removeEventListener('load', resend);
+    };
+  }, [drawerMerged, state.frameRevision, state.visualReady, frameKey, narrow]);
+
   if (isCodeDiagram && state.diagram) {
     const saveCodeConflictCopy = async () => {
       const override = codeDraftActionsRef.current?.getDraft();
@@ -613,8 +659,8 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     {bannerError && <div className="pad-error-banner" data-fatal={fatalError || undefined} role="alert"><span>{bannerError}</span><button type="button" onClick={() => { const retryTarget = chosenId; guard(async () => { if (state.privacyPending) { controller.retryVisibility(); } else if (!state.engineReady) { controller.patch({ error: '', failure: null }); setFrameKey((value) => value + 1); } else { try { const outcome = await controller.retry(retryTarget); if (outcome === 'stale' || latestChoice.current !== retryTarget) return; if (outcome === 'missing') { choose(controller.getSnapshot().catalog[0]?.id ?? null); } } catch (reason) { if (latestChoice.current === retryTarget) throw reason; } } }); }}><RefreshCw size={13}/>{t('重试', 'Retry')}</button>{!state.privacyPending && isPadConflict(bannerFailure) && <button type="button" onClick={() => guard(async () => { const copy = await controller.saveConflictCopy(); choose(copy.id); })}>{t('将画布草稿保存为副本', 'Save canvas draft as a copy')}</button>}{!fatalError && !state.writeFailure && <button type="button" aria-label={t('关闭提示', 'Dismiss')} onClick={() => controller.patch({ error: '', failure: null })}><X size={13}/></button>}</div>}
     {state.privacyPending && <div className="pad-privacy-notice" role="status"><LockKeyhole size={16}/><span>{t('正在重新确认笔记的访问权限…', 'Checking access to linked notes…')}</span></div>}
     <div ref={body} className="pad-workspace-body" inert={state.privacyPending} style={{ opacity: state.privacyPending ? 0 : undefined }}>
-      <div className="pad-stage">
-        {state.diagram && !unavailable && shapeDockOpen && <PadShapeDock t={t} run={run} advancedShapesOpen={state.advancedShapesOpen} onClose={toggleShapeDock} disabled={!state.visualReady || state.loading || Boolean(fatalError)}/>}
+      <div ref={stage} className={`pad-stage${drawerMerged ? ' is-drawer-merged' : ''}`}>
+        {state.diagram && !unavailable && shapeDockOpen && <PadShapeDock t={t} run={run} advancedShapesOpen={state.advancedShapesOpen} merged={drawerMerged} onClose={() => { if (state.advancedShapesOpen) run('setAdvancedShapesDrawerVisible', [false]); toggleShapeDock(); }} disabled={!state.visualReady || state.loading || Boolean(fatalError)}/>}
         <div ref={canvas} className="pad-canvas-area" style={{ visibility: state.diagram ? 'visible' : 'hidden' }}>
           {unavailable ? <div className="pad-loading-cover" role="alert"><LockKeyhole size={20}/><span>{state.diagram?.xmlUnavailableForPrivacy
             ? t('无法安全显示此画布。原始内容已保留，当前不可编辑。', 'This canvas cannot be displayed safely. The original is preserved and editing is disabled.')

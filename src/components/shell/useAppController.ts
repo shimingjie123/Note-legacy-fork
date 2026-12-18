@@ -336,7 +336,7 @@ export function useAppController() {
       let entity: Record<string, unknown>;
       if (kind === 'notes' || kind === 'pages') {
         const context = destination.current;
-        entity = record(await request('tree.create', { kind: kind === 'pages' ? 'notion' : 'notes', ...context, ...(kind === 'notes' ? { document: { schemaVersion: 1, segments: [makeRichText('', preferences.value.newNoteStartsWith)] } } : {}) }));
+        entity = record(await request('tree.create', { kind: kind === 'pages' ? 'notion' : 'notes', ...context, ...(kind === 'notes' ? { document: { schemaVersion: 1, segments: [makeRichText('', preferences.value.newNoteStartsWith)] }, language: isEnglishDocument() ? 'en' : 'zhHans' } : {}) }));
       } else if (kind === 'pad') {
         entity = record(await request('canvas.create', { autoBindNewNodes: false, syncEdgesToNoteLinks: false }));
       } else entity = record(await request('topology.create', {}));

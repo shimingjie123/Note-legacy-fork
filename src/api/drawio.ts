@@ -83,6 +83,27 @@ export interface DrawioBridge {
   dispose(): void;
 }
 
+/** Geometry handshake from the React dock to the draw.io freeform sidebar. */
+export interface DrawioDockUnderlay {
+  merged: boolean;
+  width: number;
+  top: number;
+}
+
+/**
+ * Fire-and-forget layout hint: tells the embedded draw.io page that the host
+ * dock covers the top of the native stencil column (single-column merged mode).
+ * Uses a dedicated channel so live resize frames never pile up pending RPCs.
+ */
+export function postDrawioDockUnderlay(frame: HTMLIFrameElement | null | undefined, payload: DrawioDockUnderlay): void {
+  const target = frame?.contentWindow;
+  if (!target) return;
+  try {
+    const origin = new URL(frame!.src, window.location.href).origin;
+    target.postMessage({ channel: 'note-drawio-layout', payload }, origin === 'null' ? '*' : origin);
+  } catch { /* frame is navigating or detached; the next layout pass retries */ }
+}
+
 interface PendingCall {
   resolve(value: unknown): void;
   reject(error: Error): void;

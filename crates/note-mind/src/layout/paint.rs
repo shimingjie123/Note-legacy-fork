@@ -112,18 +112,9 @@ pub(super) fn render_node(
         ("rounded", true, _, "ocean" | "lavender" | "sunset" | "candy" | "neon") => "pill",
         ("rounded", true, _, "monochrome") => "rect",
         ("rounded", false, 1, "candy") => "pill",
-        (
-            "rounded",
-            false,
-            d,
-            "classic" | "paper" | "monochrome" | "academic" | "frost" | "graphite",
-        ) if d > 1 => {
-            if n.cell.is_some() {
-                "none"
-            } else {
-                "underline"
-            }
-        }
+        // Branch topics keep a visible box for every theme unless the user explicitly picks
+        // "underline" / "none". The old depth-based underline fallback made freshly added
+        // subtopics look like bare text in the classic/paper themes.
         _ => &s.shape,
     };
     let fill_opacity = s.fill_opacity.unwrap_or(1.0).clamp(0.0, 1.0);

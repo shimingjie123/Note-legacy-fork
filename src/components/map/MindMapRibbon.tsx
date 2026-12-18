@@ -175,9 +175,14 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
     : imagePlacement === 'bottom' ? t('图片居下', 'Image Bottom')
       : imagePlacement === 'left' ? t('图片居左', 'Image Left') : t('图片居上', 'Image Top');
   const nextImagePlacement = (): MindTopicImagePlacement => imagePlacement === 'top' ? 'right' : imagePlacement === 'right' ? 'bottom' : imagePlacement === 'bottom' ? 'left' : 'top';
+  const currentShape = style.shape ?? 'rounded';
+  const currentShapeInfo = SHAPES.find(item => item.value === currentShape);
+  const shapeLabel = currentShapeInfo ? t(currentShapeInfo.zh, currentShapeInfo.en) : t('形状', 'Shape');
   const isBold = style.bold ?? (!!topic && (isRoot || depth <= 1));
   const alignment = style.textAlignment ?? 'center';
-  const tapered = Boolean(style.tapered ?? sheet.taperedDefault);
+  // Mirrors the Rust branch router: taperedDefault only applies to depth-1 branches
+  // (parent is the root); deeper branches are tapered only when explicitly opted in.
+  const tapered = Boolean(style.tapered ?? (sheet.taperedDefault && depth === 1));
   const numbering = options.numbering ? (sheet.numberingStyle || '1') : '';
 
   const tabs: { key: TabKey; zh: string; en: string }[] = [
@@ -252,12 +257,15 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
       const key = menu.key;
       if (key === 'shape') {
         return <MapPopover anchor={menu.anchor} onClose={closeMenu} label={t('节点形状', 'Topic Shape')}>
-          <div className="mind-rb-menu mind-rb-menu-grid">
+          <div className="mind-rb-menu mind-rb-shape-menu">
             {SHAPES.map(item => (
-              <button key={item.value} type="button" className={'mind-rb-menu-item' + ((style.shape ?? 'rounded') === item.value ? ' is-active' : '')}
+              <button key={item.value} type="button" className={'mind-rb-menu-item' + (currentShape === item.value ? ' is-active' : '')}
                 onClick={() => setStyle({ shape: item.value })}>
-                <span>{t(item.zh, item.en)}</span>
-                {(style.shape ?? 'rounded') === item.value && <Check size={13} />}
+                <span className="mind-rb-shape-row">
+                  <span className="mind-rb-shape-preview" aria-hidden="true"><ShapePreview shape={item.value} /></span>
+                  <span>{t(item.zh, item.en)}</span>
+                </span>
+                {currentShape === item.value && <Check size={13} />}
               </button>
             ))}
           </div>
@@ -394,6 +402,12 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
       </RibbonGroup>}
       {tab === 'home' && <RibbonSeparator />}
       {tab === 'home' && <RibbonGroup>
+        {pickerTrigger('shape', <Shapes size={17} />, shapeLabel, t('节点形状（方框 / 矩形 / 胶囊 / 椭圆 / 下划线…）', 'Topic Shape (box, rectangle, pill, ellipse, underline…)'))}
+        {paletteTrigger('fill', <PaintBucket size={17} />, t('填充', 'Fill'), t('节点背景填充色', 'Topic Fill Color'))}
+        {paletteTrigger('border', <SquareDashed size={17} />, t('边框', 'Border'), t('节点边框颜色', 'Topic Border Color'))}
+      </RibbonGroup>}
+      {tab === 'home' && <RibbonSeparator />}
+      {tab === 'home' && <RibbonGroup>
         {topicActions}
         <RibbonButton icon={<SquareDashed size={17} />} label={t('外框', 'Boundary')} title={t('切换外框（Boundary）', 'Toggle Boundary')}
           disabled={!editable || busy} onClick={() => topic && onAddBoundary(topic.id)} />
@@ -413,7 +427,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
 
       {tab === 'style' && <RibbonGroup>
         {paletteTrigger('fill', <PaintBucket size={17} />, t('节点填充', 'Fill'), t('节点背景填充色', 'Topic Fill Color'))}
-        {pickerTrigger('shape', <Shapes size={17} />, t('形状', 'Shape'), t('节点形状', 'Topic Shape'))}
+        {pickerTrigger('shape', <Shapes size={17} />, shapeLabel, t('节点形状（方框 / 矩形 / 胶囊 / 椭圆 / 下划线…）', 'Topic Shape (box, rectangle, pill, ellipse, underline…)'))}
         {paletteTrigger('border', <SquareDashed size={17} />, t('边框颜色', 'Border'), t('节点边框颜色', 'Topic Border Color'))}
         {pickerTrigger('borderWidth', <Minus size={17} />, style.borderWidth !== undefined ? `${style.borderWidth}px` : t('边框粗细', 'Border Width'), t('节点边框粗细', 'Border Width'))}
         {pickerTrigger('borderDash', <MoreHorizontal size={17} />, t('边框线型', 'Border Style'), t('节点边框线型', 'Border Style'))}
@@ -426,8 +440,8 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
         {paletteTrigger('branchColor', <GitBranch size={17} />, t('连线颜色', 'Branch Color'), t('分支连线与边框颜色', 'Branch Color'))}
         {pickerTrigger('lineWidth', <Minus size={17} />, style.lineWidth !== undefined ? `${style.lineWidth}px` : t('连线粗细', 'Branch Width'), t('分支连线粗细', 'Branch Line Width'))}
         {pickerTrigger('branchDash', <MoreHorizontal size={17} />, t('连线线型', 'Branch Style'), t('分支连线线型', 'Branch Line Style'))}
-        <RibbonButton icon={<GitBranch size={17} />} label={t('渐细分支', 'Tapered')} title={t('渐细有机分支', 'Tapered Branches')}
-          active={editable ? tapered : undefined} disabled={!editable} onClick={() => setStyle({ tapered: !tapered })} />
+        <RibbonButton icon={<GitBranch size={17} />} label={t('渐细分支', 'Tapered')} title={isRoot ? t('中心主题没有上级分支', 'The central topic has no incoming branch') : t('渐细有机分支（一级分支默认开启）', 'Tapered organic branch (on by default for level 1)')}
+          active={editable && !isRoot ? tapered : undefined} disabled={!editable || isRoot} onClick={() => setStyle({ tapered: !tapered })} />
       </RibbonGroup>}
       {tab === 'style' && <RibbonSeparator />}
       {tab === 'style' && <RibbonGroup>
@@ -541,5 +555,20 @@ function LayoutGridIcon() {
   return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
     <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </svg>;
+}
+
+/** Mini outline preview for each topic shape offered by the shape picker. */
+function ShapePreview({ shape }: { shape: string }) {
+  const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinejoin: 'round' as const };
+  return <svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true">
+    {shape === 'rounded' && <rect x="3" y="3" width="24" height="12" rx="4" {...stroke} />}
+    {shape === 'rectangle' && <rect x="3" y="3" width="24" height="12" rx="0.8" {...stroke} />}
+    {shape === 'pill' && <rect x="2" y="3" width="26" height="12" rx="6" {...stroke} />}
+    {shape === 'ellipse' && <ellipse cx="15" cy="9" rx="12" ry="6.2" {...stroke} />}
+    {shape === 'diamond' && <path d="M15 2 L28 9 L15 16 L2 9 Z" {...stroke} />}
+    {shape === 'hexagon' && <path d="M8 3 H22 L28 9 L22 15 H8 L2 9 Z" {...stroke} />}
+    {shape === 'underline' && <path d="M4 14 H26" {...stroke} strokeLinecap="round" />}
+    {shape === 'none' && <path d="M4 14 H26" fill="none" stroke="currentColor" strokeWidth="1.1" strokeDasharray="2 3" strokeLinecap="round" opacity="0.55" />}
   </svg>;
 }

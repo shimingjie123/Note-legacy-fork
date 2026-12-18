@@ -15,12 +15,14 @@ interface PadShapeDockProps {
   t: Translate;
   run: (method: DrawioMethod, args?: unknown[]) => void;
   advancedShapesOpen: boolean;
+  /** True when the native draw.io stencil sidebar is docked in this same column right below the panel. */
+  merged?: boolean;
   onClose: () => void;
   disabled?: boolean;
 }
 
 /** WPS-style docked left panel: 图形库 / 我的组件. */
-export function PadShapeDock({ t, run, advancedShapesOpen, onClose, disabled = false }: PadShapeDockProps) {
+export function PadShapeDock({ t, run, advancedShapesOpen, merged = false, onClose, disabled = false }: PadShapeDockProps) {
   const [tab, setTab] = useState<'library' | 'mine'>('library');
   const [recent, setRecent] = useState<string[]>(() => readRecentPadShapes());
   useEffect(() => {
@@ -79,7 +81,9 @@ export function PadShapeDock({ t, run, advancedShapesOpen, onClose, disabled = f
           <div className="pad-stencil-divider" />
           <button type="button" className="pad-stencil-drawer" role="switch" aria-checked={advancedShapesOpen} onClick={() => run('toggleAdvancedShapesDrawer')}>
             <PanelLeftOpen size={15} strokeWidth={2.1} aria-hidden="true" />
-            <span><strong>{drawerLabel}</strong><small>{t('按需显示 UML / AWS / K8s / 电路元件库', 'Show UML, AWS, K8s & engineering stencils')}</small></span>
+            <span><strong>{drawerLabel}</strong><small>{merged && advancedShapesOpen
+              ? t('已停靠在下方 · 搜索并展开全部元件', 'Docked below · search & browse all stencils')
+              : t('按需显示 UML / AWS / K8s / 电路元件库', 'Show UML, AWS, K8s & engineering stencils')}</small></span>
             <i aria-hidden="true" />
           </button>
         </div>

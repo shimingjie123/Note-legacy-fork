@@ -234,12 +234,14 @@ export function MindMapWorkspace({
 
   const mutateSheet = useCallback((recipe: (prev: MindSheet) => MindSheet, options?: { detached?: DetachedNote }) => {
     return state.mutate(doc => {
-      const base = doc.mindmap && doc.mindmap.root ? doc.mindmap : createDefaultMindSheet(doc.title, isChinese);
+      // Maps created without a persisted sheet render `fallbackSheet`; reuse that exact instance so the
+      // first edit keeps the same topic ids (otherwise the current selection and inline edit are lost).
+      const base = doc.mindmap && doc.mindmap.root ? doc.mindmap : fallbackSheet;
       const nextSheet = recipe(base);
       if (nextSheet === base) return doc;
       return { ...doc, mapKind: 'mindmap', mindmap: nextSheet };
     }, options);
-  }, [state, isChinese]);
+  }, [state, fallbackSheet]);
 
   const selectedTopic = useMemo(
     () => (selectedTopicId ? findTopic(sheet.root, selectedTopicId) : null),
@@ -468,7 +470,7 @@ export function MindMapWorkspace({
       const wasRedacted = Boolean(topic.isRedacted);
       const fallbackUnboundTitle = t('已解除绑定的主题', 'Unbound Topic');
       await state.mutate(doc => {
-        const base = doc.mindmap && doc.mindmap.root ? doc.mindmap : createDefaultMindSheet(doc.title, isChinese);
+        const base = doc.mindmap && doc.mindmap.root ? doc.mindmap : fallbackSheet;
         // Inspect projection ONLY for target topicId when catalog is ready; never persist projected copies of untouched topics.
         const projectedTarget = catalogReady && doc.mindmap?.root
           ? findTopic(projectMap(doc, notes).mindmap?.root ?? doc.mindmap.root, topicId)
@@ -1059,10 +1061,10 @@ export function MindMapWorkspace({
         </label>
         <label className="mind-toggle-row">
           <span>{t('彩虹分支配色', 'Rainbow Branches')}</span>
-          <input type="checkbox" checked={Boolean(sheet.options?.rainbowBranches)}
+          <input type="checkbox" checked={Boolean(sheet.options?.rainbow ?? true)}
             onChange={e => run(mutateSheet(prev => ({
               ...prev,
-              options: { ...prev.options, rainbowBranches: e.target.checked },
+              options: { ...resolveMindOptions(prev.options), rainbow: e.target.checked },
             })))} />
         </label>
       </MapPopover>

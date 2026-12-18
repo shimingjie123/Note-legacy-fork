@@ -113,7 +113,7 @@ function SubpageIndex({ noteId, revision, readOnly, zoomScale, active = true, on
           schemaVersion: 1, segments: [makeRichText('', preferences(await request('settings.get')).newNoteStartsWith)],
         } : undefined;
         if (owner !== generation.current || !writable.current) return;
-        return request<{ id: string }>('tree.create', { kind, parent: { id: noteId, kind: 'notes' }, document });
+        return request<{ id: string }>('tree.create', { kind, parent: { id: noteId, kind: 'notes' }, document, ...(kind === 'notes' ? { language: t('zhHans', 'en') } : {}) });
       });
       if (generation.current !== owner || !created) return;
       if (!created.id) throw new Error(t('创建子页的响应缺少 ID。', 'The new subpage has no ID.'));

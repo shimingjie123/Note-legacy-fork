@@ -416,6 +416,53 @@
   box-shadow: 6px 0 20px rgb(0 0 0 / 12%);
 }
 .pad-workspace.pad-dock-overlay .pad-canvas-area { margin-left: 0; }
+
+/* Single-column merged stencil library: while 专业完整元件库 is on, the native
+   draw.io sidebar continues directly beneath this dock's top panel (instead of
+   taking a second column next to it). The iframe slides under the dock column
+   and only the opaque top panel captures pointer events. --pad-dock-w is kept
+   in sync with the live dock width by PadWorkspace. */
+.pad-stage.is-drawer-merged { --pad-dock-w: 236px; }
+.pad-stage.is-drawer-merged .pad-canvas-area { margin-left: calc(-1 * var(--pad-dock-w)); }
+.pad-stage.is-drawer-merged .pad-shape-dock {
+  position: relative;
+  z-index: 5;
+  background: transparent;
+  pointer-events: none;
+}
+.pad-stage.is-drawer-merged .pad-shape-dock-head {
+  pointer-events: auto;
+  background: var(--pad-panel);
+}
+.pad-stage.is-drawer-merged .pad-shape-dock-body {
+  flex: 0 1 auto;
+  max-height: min(46%, 440px);
+  pointer-events: auto;
+  background: var(--pad-panel);
+  border-bottom: .5px solid var(--pad-line);
+  overscroll-behavior: contain;
+}
+/* Narrow/overlay stage: the dock already floats over the left edge of the
+   iframe, so the iframe stays put and the native column lines up underneath. */
+.pad-workspace.pad-dock-overlay .pad-stage.is-drawer-merged .pad-canvas-area { margin-left: 0; }
+.pad-workspace.pad-dock-overlay .pad-stage.is-drawer-merged .pad-shape-dock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 6;
+  background: transparent;
+  box-shadow: none;
+}
+.pad-workspace.pad-dock-overlay .pad-stage.is-drawer-merged > .ax-dock-resizer {
+  position: absolute;
+  left: var(--pad-dock-w);
+  top: 0;
+  bottom: 0;
+  margin: 0 0 0 -4px;
+  z-index: 8;
+}
+.pad-workspace.pad-narrow .pad-stage.is-drawer-merged .pad-canvas-area { margin-left: 0; }
 @media (max-width: 860px) {
   .pad-wps-side .pad-view-controls { display: none; }
 }

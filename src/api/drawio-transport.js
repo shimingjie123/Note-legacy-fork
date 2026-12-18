@@ -173,7 +173,19 @@
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent || window.parent === window) return;
     var message = event.data;
-    if (!message || message.channel !== 'note-drawio-command' ||
+    if (!message || typeof message !== 'object') return;
+    if (message.channel === 'note-drawio-layout') {
+      // Host dock geometry update (single-column merged stencil library). Pure
+      // presentation: safe during composition and before the diagram loads.
+      if (expectedOrigin && expectedOrigin !== 'null' && event.origin !== expectedOrigin) return;
+      if (event.origin && event.origin !== 'null') parentOrigin = event.origin;
+      var layoutBridge = window.NoteDrawioBridge;
+      if (layoutBridge && typeof layoutBridge.setDockUnderlay === 'function') {
+        try { layoutBridge.setDockUnderlay(message.payload || {}); } catch (_layoutError) {}
+      }
+      return;
+    }
+    if (message.channel !== 'note-drawio-command' ||
         typeof message.requestId !== 'string' || typeof message.method !== 'string') return;
     if (expectedOrigin && expectedOrigin !== 'null' && event.origin !== expectedOrigin) return;
     if (event.origin && event.origin !== 'null') parentOrigin = event.origin;

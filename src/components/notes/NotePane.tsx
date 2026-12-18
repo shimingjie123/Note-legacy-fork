@@ -24,6 +24,7 @@ import type { AppPreferences, NoteRecord } from '../common/models';
 import { request } from '../../api';
 import type { LibraryData } from '../sidebar/model';
 import { defaultConfig, selectView } from '../workspace/domain';
+import { createDefaultMindSheet } from '../map/mindmapTypes';
 
 type NoteLibrary = Pick<LibraryData, 'notes' | 'folders'>;
 
@@ -126,6 +127,8 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
       const title = (note.title.trim() || t('无标题', 'Untitled')) + ' · ' + t('思维导图', 'Mind Map');
       const value = record(await request('topology.create', {
         title, folderId: null, mapKind: 'mindmap', nodes: [], edges: [],
+        // Persist the same default sheet the workspace renders, so the first edit keeps topic ids.
+        mindmap: createDefaultMindSheet(title, t('中文', 'EN') === '中文'),
       }));
       onChanged(); useWorkspaceStore.getState().refresh();
       return { mindMap: { id: crypto.randomUUID().toUpperCase(), mapId: text(value.id), caption: title } };
