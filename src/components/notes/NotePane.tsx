@@ -23,6 +23,7 @@ import { message, record, text } from '../common/models';
 import type { AppPreferences, NoteRecord } from '../common/models';
 import { request } from '../../api';
 import type { LibraryData } from '../sidebar/model';
+import { defaultConfig, selectView } from '../workspace/domain';
 
 type NoteLibrary = Pick<LibraryData, 'notes' | 'folders'>;
 
@@ -109,9 +110,25 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
   const insertBlock = async (kind: ExternalBlockKind, options?: { preferredViewType?: string }) => {
     if (kind === 'attachment' || kind === 'audio') return null;
     if (kind === 'database') {
-      const value = record(await request('workspace.database.create', { title: t('无标题数据库', 'Untitled Database'), defaultView: options?.preferredViewType ?? 'list', folderId: note.folderId }));
+      const config = defaultConfig();
+      const viewType = options?.preferredViewType ?? 'table';
+      const view = config.viewTabs.find(tab => tab.viewType === viewType);
+      if (!view) throw new Error(t('不支持的数据库视图：', 'Unsupported database view: ') + viewType);
+      const value = record(await request('workspace.database.create', {
+        title: t('无标题多维表格', 'Untitled Base'), folderId: note.folderId ?? null,
+        defaultView: view.viewType === 'timeline' ? 'table' : view.viewType,
+        advancedConfig: selectView(config, view.id),
+      }));
       onChanged();
-      return { database: { id: crypto.randomUUID().toUpperCase(), databaseId: text(value.id), preferredViewType: options?.preferredViewType ?? 'list' } };
+      return { database: { id: crypto.randomUUID().toUpperCase(), databaseId: text(value.id), preferredViewType: view.viewType } };
+    }
+    if (kind === 'mindMap') {
+      const title = (note.title.trim() || t('无标题', 'Untitled')) + ' · ' + t('思维导图', 'Mind Map');
+      const value = record(await request('topology.create', {
+        title, folderId: null, mapKind: 'mindmap', nodes: [], edges: [],
+      }));
+      onChanged(); useWorkspaceStore.getState().refresh();
+      return { mindMap: { id: crypto.randomUUID().toUpperCase(), mapId: text(value.id), caption: title } };
     }
     const value = record(await request('canvas.create', { autoBindNewNodes: false, syncEdgesToNoteLinks: false, title: note.title || t('无标题画板', 'Untitled Pad'), folderId: note.folderId }));
     onChanged();
@@ -166,7 +183,7 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
         })}
       </div>}
       {mainScene && <NoteSubpages noteId={note.id} revision={revision} readOnly={note.isDeleted || readOnlyMode} zoomScale={preferences.zoomScale} active={active} onOpen={onOpen} onChanged={onChanged} onError={onError} />}
-      <NoteEditor noteId={note.id} document={note.document} scrollTargetId={scrollTargetId} readOnly={note.isDeleted || readOnlyMode} fontSize={preferences.defaultFontSize} zoom={preferences.zoomScale} enableMarkdownShortcuts={preferences.enableMarkdownShortcuts} enableMathNotes={preferences.enableMathNotes} sortCheckedItemsToBottom={preferences.sortCheckedItemsToBottom} onChange={onChange} onOpenNote={(id, subId) => onOpen(id, 'notes', subId)} onError={onError} availableNotes={availableNotes} availableTags={tags} taskCategories={taskCategories} onCreateTaskCategory={async (name, icon, colorHex) => { const category = record(await request('task.category.create', { name, icon, colorHex })); const id = text(category.id); if (!id) throw new Error(t('任务分类响应缺少有效 ID。', 'The task category response has no valid ID.')); onChanged(); categories.reload(); return { id, name: text(category.name), icon: text(category.icon), colorHex: text(category.colorHex) }; }} onSelectTag={onSelectTag} onCreateNote={async (title) => { const value = record(await request('note.create', { title, document: { schemaVersion: 1, segments: [makeRichText(title, preferences.newNoteStartsWith)] }, folderId: note.folderId })); onChanged(); return text(value.id) || null; }} onCreateAttachment={(file) => createAttachment(note.id, file)} resolveAttachment={resolveAttachment} onOpenEmbed={(kind, id) => onOpen(id, kind === 'drawioDiagram' ? 'drawio' : 'database')} onRequestInsertBlock={insertBlock} renderEmbed={(context) => <NoteEmbed context={context} revision={revision} onOpen={onOpen} />} />
+      <NoteEditor noteId={note.id} document={note.document} scrollTargetId={scrollTargetId} readOnly={note.isDeleted || readOnlyMode} fontSize={preferences.defaultFontSize} zoom={preferences.zoomScale} enableMarkdownShortcuts={preferences.enableMarkdownShortcuts} enableMathNotes={preferences.enableMathNotes} sortCheckedItemsToBottom={preferences.sortCheckedItemsToBottom} onChange={onChange} onOpenNote={(id, subId) => onOpen(id, 'notes', subId)} onError={onError} availableNotes={availableNotes} availableTags={tags} taskCategories={taskCategories} onCreateTaskCategory={async (name, icon, colorHex) => { const category = record(await request('task.category.create', { name, icon, colorHex })); const id = text(category.id); if (!id) throw new Error(t('任务分类响应缺少有效 ID。', 'The task category response has no valid ID.')); onChanged(); categories.reload(); return { id, name: text(category.name), icon: text(category.icon), colorHex: text(category.colorHex) }; }} onSelectTag={onSelectTag} onCreateNote={async (title) => { const value = record(await request('note.create', { title, document: { schemaVersion: 1, segments: [makeRichText(title, preferences.newNoteStartsWith)] }, folderId: note.folderId })); onChanged(); return text(value.id) || null; }} onCreateAttachment={(file) => createAttachment(note.id, file)} resolveAttachment={resolveAttachment} onOpenEmbed={(kind, id) => onOpen(id, kind === 'drawioDiagram' ? 'drawio' : kind === 'mindMap' ? 'map' : 'database')} onRequestInsertBlock={insertBlock} renderEmbed={(context) => <NoteEmbed context={context} revision={revision} onOpen={onOpen} />} />
     </div>
     {mainScene && (preferences.showWordCountBar || focus || preferences.zoomScale !== 1) &&
       <NoteStatsStrip note={note} saveState={saveState} onSelectTag={onSelectTag} zoomScale={preferences.zoomScale} onError={onError} />}

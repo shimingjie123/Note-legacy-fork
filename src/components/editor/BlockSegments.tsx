@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { Check, Copy, Database, ExternalLink, File, Link2, Maximize2, Minimize2, Sigma, SlidersHorizontal, Trash2, Workflow } from "lucide-react";
+import { Check, Copy, Database, ExternalLink, File, Link2, Maximize2, Minimize2, Network, Sigma, SlidersHorizontal, Trash2, Workflow } from "lucide-react";
 import { revealAttachment } from "../../api/attachment-output";
 import { AudioBlock } from "./AudioBlock";
 import { MathPreview } from "./MathView";
@@ -191,19 +191,20 @@ export function BlockSegment(props: BlockSegmentProps) {
           onChange={event => props.onChange({ url: event.target.value }, true)} />
       </div>;
     }
-    case "database": case "drawioDiagram": {
-      const id = text(data[kind === "database" ? "databaseId" : "diagramId"]);
+    case "database": case "drawioDiagram": case "mindMap": {
+      const id = text(data[kind === "database" ? "databaseId" : kind === "drawioDiagram" ? "diagramId" : "mapId"]);
       const supplied = props.renderEmbed?.({ kind, id, segment: props.segment, readOnly: props.readOnly, onChange: props.onReplace });
       if (supplied !== undefined && supplied !== null) return <div className="ax-editor-live-embed">{supplied}</div>;
-      const Icon = kind === "database" ? Database : Workflow;
+      const Icon = kind === "database" ? Database : kind === "mindMap" ? Network : Workflow;
+      const fallbackTitle = kind === "database" ? t("数据库", "Database") : kind === "mindMap" ? t("思维导图", "Mind Map") : t("节点流图", "Node Flow");
       return <div className="ax-editor-embedded-block">
-        <div className="ax-editor-media-heading"><Icon size={19} /><strong>{kind === "database" ? t("数据库", "Database") : text(data.caption, t("节点流图", "Node Flow"))}</strong>
+        <div className="ax-editor-media-heading"><Icon size={19} /><strong>{text(data.caption, fallbackTitle)}</strong>
           {props.onOpenEmbed && <button type="button" onClick={() => props.onOpenEmbed?.(kind, id)}><ExternalLink size={13} />{t("打开", "Open")}</button>}
         </div>
-        {kind === "drawioDiagram" && !props.readOnly && <input aria-label={t("节点流图说明", "Node Flow Caption")} placeholder={t("添加说明…", "Add a caption…")} value={text(data.caption)}
+        {(kind === "drawioDiagram" || kind === "mindMap") && !props.readOnly && <input aria-label={t("说明", "Caption")} placeholder={t("添加说明…", "Add a caption…")} value={text(data.caption)}
           onChange={event => props.onChange({ caption: event.target.value }, true)} />}
         {kind === "database" && <div className="ax-editor-view-options" aria-label={t("数据库视图", "Database Views")}>
-          {([["table", t("表格", "Table")], ["board", t("看板", "Board")], ["list", t("列表", "List")], ["calendar", t("日历", "Calendar")], ["gallery", t("画廊", "Gallery")]] as const).map(([view, label]) =>
+          {([["table", t("表格", "Table")], ["board", t("看板", "Board")], ["timeline", t("甘特图", "Timeline")], ["gallery", t("画册", "Gallery")], ["calendar", t("日历", "Calendar")], ["list", t("列表", "List")]] as const).map(([view, label]) =>
             <button type="button" key={view} disabled={props.readOnly} aria-pressed={text(data.preferredViewType, "table") === view}
               onClick={() => props.onChange({ preferredViewType: view })}>{label}</button>)}
         </div>}

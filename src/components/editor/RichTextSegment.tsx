@@ -6,7 +6,7 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, RemoveMarkStep } from "@tiptap/pm/transform";
-import { CalendarClock, CheckCheck, Clipboard, Columns3, Copy, Link2, ListChecks, Mic, Minus, Paperclip, PenTool, Plus, Scissors, Sigma, Square, Table2, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarRange, CheckCheck, Clipboard, Columns3, Copy, LayoutGrid, Link2, ListChecks, Mic, Minus, Network, Paperclip, PenTool, Plus, Scissors, Sigma, Square, Table2, Trash2, Workflow } from "lucide-react";
 import { withWorkspaceWriteBarrier } from "../../store";
 import { canonicalEditorTextColor } from "../../styles/theme";
 import { InlineFormatColorMenu } from "../common/InlineFormatColorMenu";
@@ -884,8 +884,12 @@ export function RichTextSegment(props: RichTextSegmentProps) {
         { id: "ins-divider", label: t("分割线", "Divider"), icon: <Minus size={13} />, onSelect: () => latest.current.onCommand("divider", undefined, editor) },
         { id: "ins-link", label: t("添加链接…", "Add Link…"), icon: <Link2 size={13} />, onSelect: () => latest.current.onCommand("link", undefined, editor) },
         { type: "separator" },
-        { id: "ins-db", label: t("数据库", "Database"), icon: <Table2 size={13} />, onSelect: () => latest.current.onCommand("database", "table", editor) },
-        { id: "ins-board", label: t("看板", "Kanban Board"), icon: <Columns3 size={13} />, onSelect: () => latest.current.onCommand("database", "board", editor) },
+        { id: "ins-mindmap", label: t("思维导图", "Mind Map"), icon: <Network size={13} />, onSelect: () => latest.current.onCommand("mindMap", undefined, editor) },
+        { id: "ins-flowchart", label: t("流程图", "Flowchart"), icon: <Workflow size={13} />, onSelect: () => latest.current.onCommand("drawioDiagram", undefined, editor) },
+        { id: "ins-db", label: t("多维表格 · 表格", "Bitable · Table"), icon: <Table2 size={13} />, onSelect: () => latest.current.onCommand("database", "table", editor) },
+        { id: "ins-board", label: t("多维表格 · 看板", "Bitable · Board"), icon: <Columns3 size={13} />, onSelect: () => latest.current.onCommand("database", "board", editor) },
+        { id: "ins-timeline", label: t("多维表格 · 甘特图", "Bitable · Timeline"), icon: <CalendarRange size={13} />, onSelect: () => latest.current.onCommand("database", "timeline", editor) },
+        { id: "ins-gallery", label: t("多维表格 · 画册", "Bitable · Gallery"), icon: <LayoutGrid size={13} />, onSelect: () => latest.current.onCommand("database", "gallery", editor) },
       ],
     },
     { type: "separator" },

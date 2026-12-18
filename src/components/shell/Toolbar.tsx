@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { ChevronDown, ChevronLeft, CircleEllipsis, CircleX, ListChecks, Plus, Search, SquarePen, Table2, Paperclip, Link, PenTool, Mic, Sigma, Minus, List, Columns3, Workflow, Grid2X2, Undo2, Lock, LockOpen } from 'lucide-react';
+import { ChevronDown, ChevronLeft, CircleEllipsis, CircleX, Plus, Search, SquarePen, Workflow, Grid2X2, Undo2, Lock, LockOpen } from 'lucide-react';
 import { usePersistedFlag } from '../common/usePersistedFlag';
 import { SidebarLeftSymbol } from '../sidebar/ui';
 import { IconButton } from '../common/IconButton';
@@ -10,6 +10,7 @@ import { shortcutLabel } from '../../api';
 import { isMac, modifierLabel } from '../common/models';
 import { useLanguage } from '../common/useLanguage';
 import type { EditorCommandName } from '../editor/types';
+import { buildInsertItems } from '../editor/insertMenu';
 
 interface Props {
   sidebarVisible: boolean; inspectorVisible: boolean; canEdit: boolean; showEditorTools: boolean; canGoBack: boolean;
@@ -71,23 +72,10 @@ export function Toolbar({
     return () => observer.disconnect();
   }, [canGoBack, showEditorTools, showInspectorToggle, showNewNote, scale, collapsed]);
   const insert: MenuItem[] = [
-    { id: 'media', section: t('内容与媒体', 'Content & Media') },
-    { id: 'table', label: t('表格', 'Table'), icon: <Table2 size={12.5} />, shortcut: shortcutLabel('T', { alt: true }), onSelect: () => onEditorCommand('table') },
-    { id: 'attachment', label: t('添加附件…', 'Attach File…'), icon: <Paperclip size={12.5} />, onSelect: () => onEditorCommand('attachment') },
-    { id: 'link', label: t('添加链接…', 'Add Link…'), icon: <Link size={12.5} />, shortcut: shortcutLabel('K', { alt: true }), onSelect: () => onEditorCommand('link') },
-    { id: 'sketch', label: t('手绘草图', 'Sketch'), icon: <PenTool size={12.5} />, onSelect: () => onEditorCommand('sketch') },
-    { id: 'audio', label: t('语音录制', 'Audio Recording'), icon: <Mic size={12.5} />, onSelect: () => onEditorCommand('audio') },
-    { id: 'latex', label: t('LaTeX 公式', 'LaTeX Equation'), icon: <Sigma size={12.5} />, onSelect: () => onEditorCommand('latex') },
-    { id: 'divider', label: t('分隔线', 'Divider'), icon: <Minus size={12.5} />, onSelect: () => onEditorCommand('divider') },
-    { id: 'd1', separator: true }, { id: 'tasks', section: t('任务与数据库', 'Tasks & Databases') },
-    { id: 'checklist', label: t('待办事项', 'Checklist'), icon: <ListChecks size={12.5} className="ax-toolbar-insert-accent" />, shortcut: shortcutLabel('L', { shift: true }), onSelect: () => onEditorCommand('checklist') },
-    { id: 'db-list', label: t('嵌入列表数据库', 'Inline List Database'), icon: <List size={12.5} />, shortcut: '/list', onSelect: () => onEditorCommand('database', 'list') },
-    { id: 'db-board', label: t('嵌入看板视图', 'Inline Board View'), icon: <Columns3 size={12.5} />, shortcut: '/board', onSelect: () => onEditorCommand('database', 'board') },
-    { id: 'db-table', label: t('嵌入数据表', 'Inline Table Database'), icon: <Table2 size={12.5} />, shortcut: '/database', onSelect: () => onEditorCommand('database', 'table') },
-    { id: 'd2', separator: true }, { id: 'pad', section: t('Pad 与跨空间联动', 'Pad & Studios') },
-    { id: 'diagram', label: t('嵌入节点流图', 'Embed Node Flow'), icon: <Workflow size={12.5} />, shortcut: '/pad', onSelect: () => onEditorCommand('drawioDiagram') },
+    ...buildInsertItems(t, (command, value) => onEditorCommand(command, value)),
+    { id: 'd-page', separator: true }, { id: 'page-tools', section: t('页面', 'Page') },
     { id: 'convert-page', label: t('转为块页面…', 'Convert to Block Page…'), icon: <Grid2X2 size={12.5} />, disabled: !canConvertToPage, onSelect: onConvertToPage },
-    { id: 'compile-pad', label: t('编译为 Pad 节点流图…', 'Compile to Pad Diagram…'), icon: <Workflow size={12.5} />, disabled: !canEdit, onSelect: onCompileToPad },
+    { id: 'compile-pad', label: t('编译为 Pad 流程图…', 'Compile to Pad Flowchart…'), icon: <Workflow size={12.5} />, disabled: !canEdit, onSelect: onCompileToPad },
   ];
   const searchLabel = searchLayout.size === 'full' ? t('搜索笔记、画板与图谱…', 'Search notes, Pad & Map…')
     : searchLayout.size === 'compact' ? t('搜索…', 'Search…') : t('搜索', 'Search');
@@ -140,8 +128,8 @@ export function Toolbar({
         </IconButton>
         <Dropdown className="ax-toolbar-labeled" label={t('插入', 'Insert')} disabled={!canEdit}
           trigger={<><Plus size={17} strokeWidth={1.7} /><span className="ax-toolbar-label" aria-hidden="true">{t('插入', 'Insert')}</span></>} items={insert}
-          help={t('插入待办、数据库、表格、附件、链接、手绘、语音、公式或节点流图', 'Insert checklist, database, table, attachment, link, sketch, audio, math, or Node Flow')}
-          minWidth={288} maxWidth={340} maxHeight={640} resignFirstResponderOnOpen={false} />
+          help={t('插入多维表格、思维导图、流程图、公式、附件等内容', 'Insert bitable views, mind maps, flowcharts, equations, attachments and more')}
+          minWidth={300} maxWidth={360} maxHeight={680} resignFirstResponderOnOpen={false} />
       </>}
       {showInspectorToggle && <IconButton className="ax-toolbar-inspector ax-toolbar-labeled" label={t('切换右侧检查器', 'Toggle Inspector') + ' (' + shortcutLabel('I', { alt: true }) + ')'}
         active={inspectorVisible} onClick={onInspector}><SidebarLeftSymbol size={17} strokeWidth={inspectorVisible ? 1.85 : 1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('检查器', 'Inspector')}</span></IconButton>}

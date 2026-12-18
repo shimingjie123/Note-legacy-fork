@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 export type JsonRecord = Record<string, unknown>;
-export type SegmentKind = "richText" | "table" | "attachment" | "sketch" | "audio" | "bookmark" | "divider" | "database" | "drawioDiagram" | "latex";
-export type ExternalBlockKind = "attachment" | "audio" | "database" | "drawioDiagram";
+export type SegmentKind = "richText" | "table" | "attachment" | "sketch" | "audio" | "bookmark" | "divider" | "database" | "drawioDiagram" | "mindMap" | "latex";
+export type ExternalBlockKind = "attachment" | "audio" | "database" | "drawioDiagram" | "mindMap";
 export type ParagraphStyle = "title" | "heading" | "subheading" | "heading4" | "heading5" | "heading6" | "body" | "monostyled" | "blockQuote" | "checklist" | "bulletList" | "dashedList" | "numberedList";
 export interface NoteReference { id: string; title: string; folderName?: string }
 export interface FormatAnchor { element: HTMLButtonElement; onOpenChange: (open: boolean) => void }
@@ -10,7 +10,7 @@ export interface TaskCategoryReference { id: string; name: string; colorHex?: st
 export interface AttachmentReference { id?: string; url: string; name?: string; mimeType?: string }
 export interface CreatedAttachment { id: string; url?: string; name?: string; mimeType?: string }
 export interface EmbedContext {
-  kind: "database" | "drawioDiagram";
+  kind: "database" | "drawioDiagram" | "mindMap";
   id: string;
   segment: unknown;
   readOnly: boolean;
@@ -36,7 +36,7 @@ export interface NoteEditorProps {
   onCreateNote?: (title: string) => string | null | Promise<string | null>;
   onCreateAttachment?: (file: File) => Promise<CreatedAttachment>;
   resolveAttachment?: (id: string) => Promise<AttachmentReference | null>;
-  onOpenEmbed?: (kind: "database" | "drawioDiagram", id: string) => void;
+  onOpenEmbed?: (kind: "database" | "drawioDiagram" | "mindMap", id: string) => void;
   renderEmbed?: (context: EmbedContext) => ReactNode;
   /** Runs inside the editor workspace write barrier; create the entity without nesting another barrier. */
   onRequestInsertBlock?: (kind: ExternalBlockKind, options?: { preferredViewType?: string }) => unknown | null | Promise<unknown | null>;
@@ -51,7 +51,7 @@ export type EditorCommandName =
   | "title" | "heading" | "subheading" | "heading4" | "heading5" | "heading6" | "body" | "monostyled" | "quote"
   | "checklist" | "bullet" | "dashed" | "numbered" | "indent" | "outdent"
   | "table" | "link" | "divider" | "latex" | "sketch" | "audio" | "attachment"
-  | "database" | "drawioDiagram" | "find" | "undo" | "redo" | "focus"
+  | "database" | "drawioDiagram" | "mindMap" | "find" | "undo" | "redo" | "focus"
   | "highlight" | "textColor" | "textColorPreview" | "clearFormatting" | "alignLeft" | "alignCenter" | "alignRight"
   | "fontIncrease" | "fontDecrease" | "fontReset" | "checkAll" | "uncheckAll" | "deleteChecked"
   | "collapseAll" | "expandAll" | "moveLineUp" | "moveLineDown" | "task" | "format";

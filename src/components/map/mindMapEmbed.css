@@ -1,0 +1,45 @@
+.ax-mindmap-embed {
+  margin: 12px 0;
+  border: .75px solid var(--ax-divider);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ax-text) 2%, var(--ax-editor-bg));
+  overflow: hidden;
+}
+.ax-mindmap-embed-head {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 12px;
+  border-bottom: .75px solid var(--ax-divider);
+  background: color-mix(in srgb, var(--ax-text) 2.5%, var(--ax-editor-bg));
+}
+.ax-mindmap-embed-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 28px; height: 28px; border-radius: 8px;
+  color: var(--ax-accent-ink, var(--ax-accent));
+  background: color-mix(in srgb, var(--ax-accent) 14%, transparent);
+}
+.ax-mindmap-embed-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ax-mindmap-embed-title strong { font-size: 13px; font-weight: 600; color: var(--ax-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-mindmap-embed-title small { font-size: 11px; color: var(--ax-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-mindmap-embed-iconbtn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 28px; height: 28px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--ax-text-secondary); cursor: pointer;
+}
+.ax-mindmap-embed-iconbtn:hover { background: var(--ax-hover); color: var(--ax-text); }
+.ax-mindmap-embed-open {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  height: 28px; padding: 0 10px; border: .75px solid var(--ax-divider); border-radius: 7px;
+  background: var(--ax-editor-bg); color: var(--ax-text); font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.ax-mindmap-embed-open:hover { background: var(--ax-hover); border-color: color-mix(in srgb, var(--ax-accent) 45%, var(--ax-divider)); color: var(--ax-accent-ink, var(--ax-accent)); }
+.ax-mindmap-embed-canvas { position: relative; min-height: 280px; max-height: 440px; overflow: auto; padding: 14px; cursor: default; }
+.ax-mindmap-embed-svg { display: flex; align-items: center; justify-content: center; min-height: 250px; }
+.ax-mindmap-embed-svg svg { display: block; max-width: 100%; height: auto; margin: auto; }
+.ax-mindmap-embed-state {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 250px;
+  color: var(--ax-text-secondary); font-size: 12px;
+}
+.ax-mindmap-embed-state.is-error { flex-direction: column; color: #c0392b; text-align: center; padding: 16px; }
+.ax-mindmap-embed-state button { padding: 4px 10px; border: .75px solid var(--ax-divider); border-radius: 6px; background: var(--ax-editor-bg); color: var(--ax-text); cursor: pointer; }
+.ax-mindmap-embed-mask { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--ax-editor-bg) 65%, transparent); }
+.ax-editor-live-embed > .ax-mindmap-embed { margin: 0; }

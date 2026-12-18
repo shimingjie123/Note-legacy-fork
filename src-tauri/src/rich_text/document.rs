@@ -149,6 +149,12 @@ pub(crate) fn export_spans(note: &Value) -> Result<Vec<ExportSpan>, String> {
                     .unwrap_or("Note Pad Diagram");
                 spans.push(ExportSpan::body(format!("[Note Pad: {caption}]\n")));
             }
+            "mindMap" => {
+                let caption = data.get("caption").and_then(Value::as_str)
+                    .map(str::trim).filter(|text| !text.is_empty())
+                    .unwrap_or("Note Mind Map");
+                spans.push(ExportSpan::body(format!("[Note Mind Map: {caption}]\n")));
+            }
             "attachment" | "sketch" | "database" => {}
             other => return Err(format!("Unsupported document segment in RTF export: {other}")),
         }

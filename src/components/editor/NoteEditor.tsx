@@ -21,7 +21,7 @@ import { useAudioRequests } from "./useAudioRequests";
 import { useEditorRegistry } from "./useEditorRegistry";
 import type { DecodedDocument } from "./model";
 import type { TaskTarget } from "./extensions";
-import type { EditorCommandDetail, EditorCommandName, EditorScrollDetail, NoteEditorProps } from "./types";
+import type { EditorCommandDetail, EditorCommandName, EditorScrollDetail, ExternalBlockKind, NoteEditorProps } from "./types";
 import "./editor.css";
 
 interface Panel { kind: "link"; editor: Editor; anchor: DOMRect }
@@ -248,7 +248,7 @@ function NoteEditorSession(props: NoteEditorProps) {
     } catch (failure) { report(failure instanceof Error ? failure.message : String(failure)); }
     finally { target?.dispose(); }
   };
-  const insertExternal = async (kind: "database" | "drawioDiagram", value: unknown) => {
+  const insertExternal = async (kind: ExternalBlockKind, value: unknown) => {
     const handler = latest.current.onRequestInsertBlock;
     if (!handler) { report(t("关联工作区不可用。", "The linked workspace is unavailable.")); return; }
     const target = rememberInsertion(activeEditor());
@@ -291,7 +291,7 @@ function NoteEditorSession(props: NoteEditorProps) {
       }
       return true;
     }
-    if (name === "database" || name === "drawioDiagram") { void insertExternal(name, value); return true; }
+    if (name === "database" || name === "drawioDiagram" || name === "mindMap") { void insertExternal(name, value); return true; }
     if (!editor) return false;
     if (name === "format") return true;
     if (name === "link") {

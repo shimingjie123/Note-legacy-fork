@@ -5,6 +5,7 @@ import { text } from '../common/models';
 
 const PadEmbed = lazy(() => import('../pad').then(m => ({ default: m.PadEmbed })));
 const DatabaseEmbed = lazy(() => import('../workspace').then(m => ({ default: m.DatabaseEmbed })));
+const MindMapEmbed = lazy(() => import('../map').then(m => ({ default: m.MindMapEmbed })));
 
 interface Props {
   context: EmbedContext;
@@ -17,6 +18,11 @@ export function NoteEmbed({ context, revision, onOpen }: Props) {
   if (context.kind === 'database') return <Suspense><DatabaseEmbed databaseId={context.id}
     readOnly={context.readOnly} onOpenNote={(id) => onOpen(id, 'notes')}
     onOpenDatabase={(id) => onOpen(id, 'database')} /></Suspense>;
+  if (context.kind === 'mindMap') {
+    const segment = readSegment(context.segment);
+    return <Suspense><MindMapEmbed mapId={context.id} caption={text(segment.data.caption)} readOnly={context.readOnly}
+      revision={revision} onOpen={(id) => onOpen(id, 'map')} /></Suspense>;
+  }
   const segment = readSegment(context.segment);
   return <Suspense><PadEmbed diagramId={context.id} caption={text(segment.data.caption)} revision={revision}
     readOnly={context.readOnly} onOpen={(id) => onOpen(id, 'drawio')}

@@ -13,6 +13,7 @@ import { makeRichText } from '../editor/model';
 import { PadEmbed } from './PadEmbed';
 import { PadNoteUnlockForm } from './PadNoteUnlockForm';
 import { DatabaseEmbed } from '../workspace';
+import { MindMapEmbed } from '../map/MindMapEmbed';
 import { defaultConfig, selectView } from '../workspace/domain';
 import { useWorkspaceStore } from '../../store';
 import { assertPadStore, padRequest as request, padStoreVersion, trackPadTask } from './padStore';
@@ -391,10 +392,13 @@ function PadNoteSession({ noteId, detached, revision, summary, t, availableNotes
           assertReadable();
           savedCallback.current(); return created.id;
         }}
-        onOpenEmbed={(kind, id) => navigate(() => useWorkspaceStore.getState().navigateTo(kind === 'drawioDiagram' ? 'pad' : 'pages', id))}
+        onOpenEmbed={(kind, id) => navigate(() => useWorkspaceStore.getState().navigateTo(kind === 'drawioDiagram' ? 'pad' : kind === 'mindMap' ? 'map' : 'pages', id))}
         renderEmbed={(context) => context.kind === 'drawioDiagram' ? <PadEmbed diagramId={context.id} revision={revision} readOnly={context.readOnly}
           caption={stringValue(record(record(context.segment).drawioDiagram).caption)}
           onChange={(id, caption) => context.onChange({ ...record(context.segment), drawioDiagram: { ...record(record(context.segment).drawioDiagram), diagramId: id, caption } })}/>
+          : context.kind === 'mindMap' ? <MindMapEmbed mapId={context.id} revision={revision} readOnly={context.readOnly}
+            caption={stringValue(record(record(context.segment).mindMap).caption)}
+            onOpen={(id) => navigate(() => { assertReadable(); useWorkspaceStore.getState().navigateTo('map', id); })}/>
           : <DatabaseEmbed databaseId={context.id} revision={revision} readOnly={context.readOnly} onOpenNote={onOpenNote}
             onOpenDatabase={(id) => navigate(() => { assertReadable(); useWorkspaceStore.getState().navigateTo('pages', id); })}/>}
         onRequestInsertBlock={async (kind, options) => {
@@ -412,6 +416,13 @@ function PadNoteSession({ noteId, detached, revision, summary, t, availableNotes
             }));
             assertReadable();
             savedCallback.current(); return { database: { id: crypto.randomUUID().toUpperCase(), databaseId: stringValue(database.id), preferredViewType: preferred.viewType } };
+          }
+          if (kind === 'mindMap') {
+            const title = (note.title.trim() || t('无标题', 'Untitled')) + ' · ' + t('思维导图', 'Mind Map');
+            const created = record(await request('topology.create', { title, folderId: null, mapKind: 'mindmap', nodes: [], edges: [] }));
+            assertReadable();
+            savedCallback.current(); useWorkspaceStore.getState().refresh();
+            return { mindMap: { id: crypto.randomUUID().toUpperCase(), mapId: stringValue(created.id), caption: stringValue(created.title, title) } };
           }
           const diagram = await padApi.create(note.title || t('未命名画板', 'Untitled Pad'), null, note.folderId ?? null);
           assertReadable();

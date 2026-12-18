@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AudioLines, CircleCheck, Code2, Columns3, Command, FileText, FolderCog, Grid2X2, Hash, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Link2, List, ListChecks, ListOrdered, Minus, PenLine, PlusCircle, Quote, Sigma, SquareMinus, Table2, Workflow } from "lucide-react";
+import { AudioLines, CalendarRange, CircleCheck, Code2, Columns3, Command, FileText, FolderCog, Grid2X2, Hash, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, LayoutGrid, Link2, List, ListChecks, ListOrdered, Minus, Network, PenLine, PlusCircle, Quote, Sigma, SquareMinus, Table2, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { FloatingPanel } from "./FloatingPanel";
 import { useLanguage } from "../common/useLanguage";
@@ -24,11 +24,14 @@ export const SLASH_ITEMS: readonly SlashItem[] = [
   { key: "audio", label: "语音录音", labelEn: "Audio", description: "语音录制与自动转写", descriptionEn: "Voice recording & transcript", command: "audio", keywords: "voice record", icon: AudioLines },
   { key: "code", label: "代码块", labelEn: "Code Block", description: "等宽语法高亮代码块", descriptionEn: "Monostyled syntax-highlighted code", command: "monostyled", keywords: "mono", icon: Code2 },
   { key: "latex", label: "LaTeX 公式", labelEn: "LaTeX Equation", description: "独立展示数学公式块 ($$...$$)", descriptionEn: "Display math formula block ($$...$$)", command: "latex", keywords: "tex math formula", icon: Sigma },
-  { key: "pad", label: "节点流图", labelEn: "Node Flow", description: "嵌入实时同步的节点流图块", descriptionEn: "Embed a live synced Node Flow diagram block", command: "drawioDiagram", keywords: "drawio diagram flow flowchart 流程图", icon: Workflow },
+  { key: "mindmap", label: "思维导图", labelEn: "Mind Map", description: "嵌入可实时同步的思维导图，双击可进入完整脑图编辑", descriptionEn: "Embed a live mind map; open the full editor from the preview", command: "mindMap", keywords: "mindmap map xmind 思维导图 脑图 导图", icon: Network },
+  { key: "flowchart", label: "流程图", labelEn: "Flowchart", description: "嵌入实时同步的流程图（节点流图）", descriptionEn: "Embed a live synced flowchart / Node Flow diagram", command: "drawioDiagram", keywords: "drawio diagram flow flowchart pad 流程图 节点流图", icon: Workflow },
   { key: "quote", label: "引用块", labelEn: "Block Quote", description: "带强调竖线的缩进引用", descriptionEn: "Indented accented quote", command: "quote", keywords: "blockquote", icon: Quote },
   { key: "divider", label: "分割线", labelEn: "Divider", description: "水平视觉分割线", descriptionEn: "Horizontal visual separator", command: "divider", keywords: "hr line", icon: SquareMinus },
-  { key: "database", label: "数据库", labelEn: "Database", description: "嵌入结构化数据库视图块", descriptionEn: "Embed a structured database block", command: "database", keywords: "db", icon: Grid2X2 },
-  { key: "board", label: "看板", labelEn: "Kanban Board", description: "嵌入任务看板视图", descriptionEn: "Embed a board view of tasks", command: "database", value: "board", keywords: "kanban", icon: Columns3 },
+  { key: "database", label: "多维表格 · 表格视图", labelEn: "Bitable · Table", description: "嵌入可切换视图的结构化多维表格", descriptionEn: "Embed a structured multi-view bitable", command: "database", value: "table", keywords: "db database table bitable 多维表格 数据库 表格", icon: Grid2X2 },
+  { key: "board", label: "多维表格 · 看板视图", labelEn: "Bitable · Board", description: "嵌入任务看板视图", descriptionEn: "Embed a Kanban board view", command: "database", value: "board", keywords: "kanban board 看板", icon: Columns3 },
+  { key: "timeline", label: "多维表格 · 甘特图", labelEn: "Bitable · Timeline", description: "嵌入时间线 / 甘特图视图", descriptionEn: "Embed a timeline / Gantt view", command: "database", value: "timeline", keywords: "timeline gantt 甘特图 时间线", icon: CalendarRange },
+  { key: "gallery", label: "多维表格 · 画册视图", labelEn: "Bitable · Gallery", description: "嵌入卡片画册视图", descriptionEn: "Embed a gallery card view", command: "database", value: "gallery", keywords: "gallery cards 画册 画廊", icon: LayoutGrid },
   { key: "link", label: "链接", labelEn: "Link", description: "链接到笔记或网页", descriptionEn: "Link to a note or webpage", command: "link", keywords: "url wiki", icon: Link2 },
 ];
 export function matchingSlashItems(query: string): readonly SlashItem[] {

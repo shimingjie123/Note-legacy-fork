@@ -310,9 +310,9 @@ export function MapNotePane({ node, notes, revision, translate: t, masked, onClo
     const draft = recovery?.document ?? pending.current?.document ?? document;
     void copyMapText(JSON.stringify(draft, null, 2) ?? '').catch((cause: unknown) => setError(errorText(cause)));
   };
-  const openEmbed = (kind: 'database' | 'drawioDiagram', targetId: string) => {
+  const openEmbed = (kind: 'database' | 'drawioDiagram' | 'mindMap', targetId: string) => {
     if (!store.current()) return;
-    void flushWorkspaceChanges().then(() => { store.assert(); useWorkspaceStore.getState().navigateTo(kind === 'database' ? 'pages' : 'pad', targetId); })
+    void flushWorkspaceChanges().then(() => { store.assert(); useWorkspaceStore.getState().navigateTo(kind === 'database' ? 'pages' : kind === 'mindMap' ? 'map' : 'pad', targetId); })
       .catch((cause: unknown) => { if (store.current()) setError(errorText(cause)); });
   };
   const insertExternalBlock = async (kind: ExternalBlockKind, options?: { preferredViewType?: string }): Promise<unknown | null> => {
@@ -331,6 +331,12 @@ export function MapNotePane({ node, notes, revision, translate: t, masked, onClo
       });
       useWorkspaceStore.getState().refresh();
       return { database: { id: crypto.randomUUID().toUpperCase(), databaseId: created.id, preferredViewType: view.viewType } };
+    }
+    if (kind === 'mindMap') {
+      const title = (note.title.trim() || t('无标题', 'Untitled')) + ' · ' + t('思维导图', 'Mind Map');
+      const created = await mapApi.create(title, null, { mapKind: 'mindmap' });
+      useWorkspaceStore.getState().refresh();
+      return { mindMap: { id: crypto.randomUUID().toUpperCase(), mapId: created.id, caption: created.title || title } };
     }
     const created = await request<{ id: string }>('canvas.create', {
       title: note.title || t('未命名画板', 'Untitled Pad'), folderId: note.folderId ?? null,
