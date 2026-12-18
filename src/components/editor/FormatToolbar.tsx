@@ -37,7 +37,7 @@ interface ToolButtonProps {
 function ToolButton({ label, ariaLabel, title, pressed, disabled, dataFormat, dataStyle, className, onClick, children }: ToolButtonProps) {
   return <button type="button"
     className={"ax-format-item" + (className ? " " + className : "")}
-    title={title ?? label} aria-label={ariaLabel ?? label}
+    title={title ?? ariaLabel ?? label} aria-label={ariaLabel ?? label}
     aria-pressed={pressed === undefined ? undefined : pressed} disabled={disabled}
     data-format={dataFormat} data-style={dataStyle}
     onClick={onClick}>
@@ -67,6 +67,8 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
   const paragraph = usable ? usable.getAttributes("noteParagraph") : {};
   const marks = usable ? usable.getAttributes("noteStyle") : {};
   const color = canonicalEditorTextColor(marks.textColorHex);
+  const canUndo = !!usable && usable.can().chain().undo().run();
+  const canRedo = !!usable && usable.can().chain().redo().run();
   // Glyph + short Chinese caption for every heading / body style.
   const formats: [EditorCommandName, string, string, string][] = [
     ["title", "H1", t("一级标题", "Heading 1"), t("一级", "H1")],
@@ -92,57 +94,64 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
     ["alignLeft", AlignLeft, t("左对齐", "Align Left"), "leading"], ["alignCenter", AlignCenter, t("居中对齐", "Align Center"), "center"],
     ["alignRight", AlignRight, t("右对齐", "Align Right"), "trailing"],
   ] as const;
+  // Short visible captions keep the ribbon compact (WPS/Feishu style); full names stay in title/aria-label.
   const lists = [
-    ["checklist", ListChecks, t("清单", "Checklist"), "checklist", shortcutLabel("L", { shift: true })],
-    ["bullet", List, t("项目符号列表", "Bulleted List"), "bulletList", ""],
-    ["dashed", Minus, t("短划线列表", "Dashed List"), "dashedList", ""],
-    ["numbered", ListOrdered, t("编号列表", "Numbered List"), "numberedList", ""],
-    ["quote", Quote, t("引用块", "Block Quote"), "blockQuote", shortcutLabel("'")],
+    ["checklist", ListChecks, t("清单", "List"), t("清单", "Checklist"), "checklist", shortcutLabel("L", { shift: true })],
+    ["bullet", List, t("项目符号", "Bullets"), t("项目符号列表", "Bulleted List"), "bulletList", ""],
+    ["dashed", Minus, t("短划线", "Dashed"), t("短划线列表", "Dashed List"), "dashedList", ""],
+    ["numbered", ListOrdered, t("编号", "Numbered"), t("编号列表", "Numbered List"), "numberedList", ""],
+    ["quote", Quote, t("引用", "Quote"), t("引用块", "Block Quote"), "blockQuote", shortcutLabel("'")],
   ] as const;
-  return <div className="ax-format-toolbar" role="toolbar" aria-label={t("文本格式", "Text Formatting")}
+  return <div className="ax-format-toolbar ax-note-format-toolbar" role="toolbar" aria-label={t("文本格式", "Text Formatting")}
     onMouseDown={event => {
       if (event.target instanceof Element && event.target.closest("button")) event.preventDefault();
     }}>
-    <div className="ax-format-group">
-      <ToolButton label={t("撤销", "Undo")} title={t("撤销", "Undo") + " (" + shortcutLabel("Z") + ")"}
-        onClick={() => onCommand("undo")}><Undo2 size={17} /></ToolButton>
-      <ToolButton label={t("重做", "Redo")} title={t("重做", "Redo") + " (" + shortcutLabel("Z", { shift: true }) + ")"}
-        onClick={() => onCommand("redo")}><Redo2 size={17} /></ToolButton>
+    <div className="ax-format-main">
+      <div className="ax-format-group">
+        <ToolButton label={t("撤销", "Undo")} title={t("撤销", "Undo") + " (" + shortcutLabel("Z") + ")"}
+          disabled={!canUndo} onClick={() => onCommand("undo")}><Undo2 size={17} /></ToolButton>
+        <ToolButton label={t("重做", "Redo")} title={t("重做", "Redo") + " (" + shortcutLabel("Z", { shift: true }) + ")"}
+          disabled={!canRedo} onClick={() => onCommand("redo")}><Redo2 size={17} /></ToolButton>
+      </div>
+      <span className="ax-format-sep" aria-hidden="true" />
+      <div className="ax-format-group ax-format-styles">
+        {formats.map(([command, glyph, title, caption]) => <ToolButton key={command} className="ax-format-style"
+          label={caption} ariaLabel={title} title={title} dataStyle={command} pressed={paragraph.style === command}
+          onClick={() => onCommand(command)}>{glyph}</ToolButton>)}
+      </div>
+      <span className="ax-format-sep" aria-hidden="true" />
+      <div className="ax-format-group">
+        {inline.map(([command, letter, label, shortcut]) => <ToolButton key={command} dataFormat={command}
+          label={label} title={shortcut ? label + " (" + shortcut + ")" : label} pressed={!!usable?.isActive(command)}
+          onClick={() => onCommand(command)}>{letter}</ToolButton>)}
+        <ToolButton dataFormat="inlineCode" label={t("代码", "Code")} ariaLabel={t("行内代码", "Inline Code")}
+          title={t("行内代码", "Inline Code") + " (" + shortcutLabel("E") + ")"}
+          pressed={!!usable?.isActive("code")} onClick={() => onCommand("inlineCode")}><CodeXml size={16} /></ToolButton>
+        {scripts.map(([command, glyph, label]) => <ToolButton key={command} dataFormat={command} label={label} title={label}
+          pressed={!!usable?.isActive(command)} onClick={() => onCommand(command)}>{glyph}</ToolButton>)}
+        <span className="ax-format-sep ax-format-sep-tight" aria-hidden="true" />
+        <ToolButton className="ax-format-eraser" label={t("清除格式", "Clear")} ariaLabel={t("清除格式", "Clear Formatting")}
+          title={t("清除格式", "Clear Formatting")} onClick={() => onCommand("clearFormatting")}><Eraser size={16} /></ToolButton>
+      </div>
+      <span className="ax-format-sep" aria-hidden="true" />
+      <div className="ax-format-group">
+        {alignment.map(([command, Icon, label, value]) => <ToolButton key={command} label={label} title={label}
+          pressed={paragraph.alignment === value} onClick={() => onCommand(command)}><Icon size={16} /></ToolButton>)}
+      </div>
+      <span className="ax-format-sep" aria-hidden="true" />
+      <div className="ax-format-group">
+        {lists.map(([command, Icon, caption, label, style, shortcut]) => <ToolButton key={command} label={caption} ariaLabel={label}
+          title={shortcut ? label + " (" + shortcut + ")" : label} pressed={paragraph.style === style}
+          onClick={() => { if (command !== "checklist" || paragraph.style !== style) onCommand(command); }}><Icon size={16} /></ToolButton>)}
+        <ToolButton label={t("减少缩进", "Outdent")} ariaLabel={t("减少缩进", "Decrease Indent")} title={t("减少缩进", "Decrease Indent") + " (" + shortcutLabel("[") + ")"}
+          onClick={() => onCommand("outdent")}><IndentDecrease size={16} /></ToolButton>
+        <ToolButton label={t("增加缩进", "Indent")} ariaLabel={t("增加缩进", "Increase Indent")} title={t("增加缩进", "Increase Indent") + " (" + shortcutLabel("]") + ")"}
+          onClick={() => onCommand("indent")}><IndentIncrease size={16} /></ToolButton>
+      </div>
     </div>
-    <span className="ax-format-sep" aria-hidden="true" />
-    <div className="ax-format-group ax-format-styles">
-      {formats.map(([command, glyph, title, caption]) => <ToolButton key={command} className="ax-format-style"
-        label={caption} ariaLabel={title} title={title} dataStyle={command} pressed={paragraph.style === command}
-        onClick={() => onCommand(command)}>{glyph}</ToolButton>)}
-    </div>
-    <span className="ax-format-sep" aria-hidden="true" />
-    <div className="ax-format-group">
-      {inline.map(([command, letter, label, shortcut]) => <ToolButton key={command} dataFormat={command}
-        label={label} title={shortcut ? label + " (" + shortcut + ")" : label} pressed={!!usable?.isActive(command)}
-        onClick={() => onCommand(command)}>{letter}</ToolButton>)}
-      <ToolButton dataFormat="inlineCode" label={t("行内代码", "Code")} title={t("行内代码", "Inline Code") + " (" + shortcutLabel("E") + ")"}
-        pressed={!!usable?.isActive("code")} onClick={() => onCommand("inlineCode")}><CodeXml size={16} /></ToolButton>
-      {scripts.map(([command, glyph, label]) => <ToolButton key={command} dataFormat={command} label={label} title={label}
-        pressed={!!usable?.isActive(command)} onClick={() => onCommand(command)}>{glyph}</ToolButton>)}
-    </div>
-    <span className="ax-format-sep" aria-hidden="true" />
-    <div className="ax-format-group">
-      {alignment.map(([command, Icon, label, value]) => <ToolButton key={command} label={label} title={label}
-        pressed={paragraph.alignment === value} onClick={() => onCommand(command)}><Icon size={16} /></ToolButton>)}
-    </div>
-    <span className="ax-format-sep" aria-hidden="true" />
-    <div className="ax-format-group">
-      {lists.map(([command, Icon, label, style, shortcut]) => <ToolButton key={command} label={label}
-        title={shortcut ? label + " (" + shortcut + ")" : label} pressed={paragraph.style === style}
-        onClick={() => { if (command !== "checklist" || paragraph.style !== style) onCommand(command); }}><Icon size={16} /></ToolButton>)}
-      <ToolButton label={t("减少缩进", "Outdent")} ariaLabel={t("减少缩进", "Decrease Indent")} title={t("减少缩进", "Decrease Indent") + " (" + shortcutLabel("[") + ")"}
-        onClick={() => onCommand("outdent")}><IndentDecrease size={16} /></ToolButton>
-      <ToolButton label={t("增加缩进", "Indent")} ariaLabel={t("增加缩进", "Increase Indent")} title={t("增加缩进", "Increase Indent") + " (" + shortcutLabel("]") + ")"}
-        onClick={() => onCommand("indent")}><IndentIncrease size={16} /></ToolButton>
-    </div>
-    <span className="ax-format-sep" aria-hidden="true" />
-    <div className="ax-format-group ax-format-colors">
-      <div className="ax-format-swatch-block" role="group" aria-label={t("文字颜色", "Text Color")}>
+    <div className="ax-format-colors" role="group" aria-label={t("颜色与高亮", "Colors & Highlight")}>
+      <div className="ax-format-color-row" role="group" aria-label={t("文字颜色", "Text Color")}>
+        <span className="ax-format-color-label" aria-hidden="true">{t("文字颜色", "Color")}</span>
         <div className="ax-format-swatches">
           <button type="button" className="ax-format-swatch ax-format-default-color" title={t("默认（重置）", "Default (Reset)")}
             aria-label={t("默认（重置）", "Default (Reset)")} aria-pressed={!color} onClick={() => onCommand("textColor", null)}>A</button>
@@ -156,7 +165,6 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
               setPickerAnchor(open => open ? null : { x: Math.max(8, Math.min(rect.left - 190, window.innerWidth - 248)), y: rect.bottom + 8 });
             }}><Palette size={13} /></button>
         </div>
-        <span className="ax-format-swatch-caption" aria-hidden="true">{t("文字颜色", "Text Color")}</span>
       </div>
       {pickerAnchor && usable && <UniversalColorPicker
         anchor={pickerAnchor}
@@ -169,16 +177,14 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary }: Props) {
         onReset={() => onCommand("textColor", null)}
         onClose={() => { setPickerAnchor(null); onHistoryBoundary?.(); }}
       />}
-      <div className="ax-format-swatch-block" role="group" aria-label={t("高亮", "Highlight")}>
+      <div className="ax-format-color-row" role="group" aria-label={t("高亮", "Highlight")}>
+        <span className="ax-format-color-label" aria-hidden="true">{t("高亮", "Highlight")}</span>
         <div className="ax-format-swatches ax-format-highlights">
           {Object.entries(HIGHLIGHTS).map(([name, value]) => <button type="button" key={name} className="ax-format-swatch" title={t("高亮", "Highlight") + " · " + highlightNames[name]}
             aria-label={highlightNames[name]} style={{ background: value }} aria-pressed={marks.highlight === name}
             onClick={() => onCommand("highlight", marks.highlight === name ? null : name)} />)}
         </div>
-        <span className="ax-format-swatch-caption" aria-hidden="true">{t("高亮", "Highlight")}</span>
       </div>
-      <ToolButton className="ax-format-eraser" label={t("清除格式", "Clear")} title={t("清除格式", "Clear Formatting")}
-        onClick={() => onCommand("clearFormatting")}><Eraser size={16} /></ToolButton>
     </div>
   </div>;
 }

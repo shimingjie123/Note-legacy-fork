@@ -34,17 +34,20 @@ export function Toolbar({
   const scale = Math.min(1.12, Math.max(.95, Number.isFinite(zoomScale) ? zoomScale : 1));
   const [collapsed, setCollapsed] = usePersistedFlag('note.ui.mainToolbarCollapsed', false);
   const [searchLayout, setSearchLayout] = useState({ size: 'full' as SearchSize, minWidth: 218, maxWidth: 268 });
+  // Keep the centered search pill from overlapping the labeled actions on narrow windows.
+  const [searchShift, setSearchShift] = useState(0);
   useLayoutEffect(() => {
     const root = toolbar.current, left = navigation.current, right = actions.current;
     if (!root || !left || !right) return;
     const measure = () => {
       const style = getComputedStyle(root);
+      const rootWidth = root.clientWidth;
       const padding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
       const gap = Number.parseFloat(style.columnGap) || 0;
       const leftInset = Number.parseFloat(style.paddingLeft) + left.offsetWidth;
       const rightInset = Number.parseFloat(style.paddingRight) + right.offsetWidth;
       const occupied = window.innerWidth <= 600 ? padding : 2 * Math.max(leftInset, rightInset) + gap * 2;
-      const available = Math.max(0, root.clientWidth - occupied);
+      const available = Math.max(0, rootWidth - occupied);
       const size: SearchSize = available >= Math.round(218 * scale) ? 'full'
         : available >= Math.round(146 * scale) ? 'compact' : 'minimal';
       const minimum = Math.round((size === 'full' ? 218 : size === 'compact' ? 146 : 84) * scale);
@@ -52,6 +55,15 @@ export function Toolbar({
       const maxWidth = Math.min(maximum, Math.max(minimum, Math.floor(available)));
       setSearchLayout(previous => previous.size === size && previous.minWidth === minimum && previous.maxWidth === maxWidth
         ? previous : { size, minWidth: minimum, maxWidth });
+      // The pill is centered when there is room; on narrow windows nudge it left so it clears the action buttons.
+      const centeredLeft = rootWidth / 2 - minimum / 2;
+      const clearance = Math.max(gap, 8) + 8;
+      const allowedLeft = leftInset + clearance;
+      const allowedRight = rootWidth - rightInset - clearance;
+      let shift = centeredLeft + minimum > allowedRight ? allowedRight - (centeredLeft + minimum) : 0;
+      if (centeredLeft + shift < allowedLeft) shift = allowedLeft - centeredLeft;
+      shift = Math.round(shift);
+      setSearchShift(previous => previous === shift ? previous : shift);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -103,7 +115,7 @@ export function Toolbar({
         active={!!nodeFlowLabel} disabled={!canGoBack} onClick={onBack}>{nodeFlowLabel ? <Undo2 size={16.5} strokeWidth={1.85} /> : <ChevronLeft size={17} strokeWidth={1.6} />}</IconButton>}
       <span className="ax-toolbar-window-title" data-tauri-drag-region>Note</span>
     </div>
-    <div className="ax-toolbar-search-slot">
+    <div className="ax-toolbar-search-slot" style={searchShift ? { transform: `translateX(calc(-50% + ${searchShift}px))` } : undefined}>
       <div data-size={searchLayout.size} className={'ax-toolbar-search' + (searchOpen ? ' is-active' : '') + (searchQuery ? ' has-query' : '')}
         style={{ minWidth: searchLayout.minWidth, maxWidth: searchLayout.maxWidth, height: Math.round(28 * scale), '--ax-search-scale': scale } as CSSProperties}>
         <button type="button" className="ax-toolbar-search-trigger" onClick={onSearch} title={searchHint}
@@ -116,21 +128,24 @@ export function Toolbar({
       </div>
     </div>
     <div ref={actions} className="ax-toolbar-actions">
-      {showNewNote && <IconButton label={t('新建笔记', 'New Note') + ' (' + modifier + 'N)'} onClick={onNew}><SquarePen size={16.5} strokeWidth={1.5} /></IconButton>}
+      {showNewNote && <IconButton className="ax-toolbar-labeled" label={t('新建笔记', 'New Note') + ' (' + modifier + 'N)'} onClick={onNew}>
+        <SquarePen size={16.5} strokeWidth={1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('新建', 'New')}</span></IconButton>}
       {showEditorTools && <>
-        <IconButton label={readOnlyMode
+        <IconButton className="ax-toolbar-labeled" label={readOnlyMode
           ? t('只读模式 · 点击切换为编辑', 'Read-only · Switch to Edit')
           : t('编辑模式 · 点击切换为只读', 'Editing · Switch to Read-only')}
           active={readOnlyMode} disabled={!canToggleReadOnly} onClick={() => onToggleReadOnly?.()}>
           {readOnlyMode ? <Lock size={16.5} strokeWidth={1.65} /> : <LockOpen size={17} strokeWidth={1.55} />}
+          <span className="ax-toolbar-label" aria-hidden="true">{readOnlyMode ? t('只读', 'Read-only') : t('编辑', 'Edit')}</span>
         </IconButton>
-        <Dropdown label={t('插入', 'Insert')} disabled={!canEdit} trigger={<Plus size={17} strokeWidth={1.7} />} items={insert}
+        <Dropdown className="ax-toolbar-labeled" label={t('插入', 'Insert')} disabled={!canEdit}
+          trigger={<><Plus size={17} strokeWidth={1.7} /><span className="ax-toolbar-label" aria-hidden="true">{t('插入', 'Insert')}</span></>} items={insert}
           help={t('插入待办、数据库、表格、附件、链接、手绘、语音、公式或节点流图', 'Insert checklist, database, table, attachment, link, sketch, audio, math, or Node Flow')}
           minWidth={288} maxWidth={340} maxHeight={640} resignFirstResponderOnOpen={false} />
       </>}
-      {showInspectorToggle && <IconButton className="ax-toolbar-inspector" label={t('切换右侧检查器', 'Toggle Inspector') + ' (' + shortcutLabel('I', { alt: true }) + ')'}
-        active={inspectorVisible} onClick={onInspector}><SidebarLeftSymbol size={17} strokeWidth={inspectorVisible ? 1.85 : 1.5} /></IconButton>}
-      <Dropdown className="ax-toolbar-more" label={t('更多操作', 'More Actions')} trigger={<CircleEllipsis size={17.5} strokeWidth={1.5} />}
+      {showInspectorToggle && <IconButton className="ax-toolbar-inspector ax-toolbar-labeled" label={t('切换右侧检查器', 'Toggle Inspector') + ' (' + shortcutLabel('I', { alt: true }) + ')'}
+        active={inspectorVisible} onClick={onInspector}><SidebarLeftSymbol size={17} strokeWidth={inspectorVisible ? 1.85 : 1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('检查器', 'Inspector')}</span></IconButton>}
+      <Dropdown className="ax-toolbar-more ax-toolbar-labeled" label={t('更多操作', 'More Actions')} trigger={<><CircleEllipsis size={17.5} strokeWidth={1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('更多', 'More')}</span></>}
         help={t('更多操作（模板、画廊、专注模式、锁定、导出、删除）', 'More Actions (Templates, Gallery, Focus, Lock, Export, Delete)')} items={moreItems} minWidth={288} maxWidth={340} maxHeight={780} resignFirstResponderOnOpen />
       <button type="button" className="ax-toolbar-collapse ax-toolbar-collapse-end" aria-expanded={true}
         title={t('收起顶部工具栏，释放更多空间', 'Collapse toolbar to free up space')}

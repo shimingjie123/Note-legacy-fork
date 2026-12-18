@@ -92,7 +92,7 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
   const articleRef = useRef<HTMLElement>(null);
   const readOnly = draft.properties.isLocked === '1';
   latestTitleRef.current = { readOnly, title: draft.title, change };
-  const { tree, onKeyDownCapture, clearHistory, undo, redo } = useBlockHistory(draft, change, articleRef, readOnly);
+  const { tree, onKeyDownCapture, clearHistory, canUndo, canRedo, undo, redo } = useBlockHistory(draft, change, articleRef, readOnly);
   const blockEditors = useRef(new Map<string, Editor>());
   const [blockEditorTick, bumpBlockEditorTick] = useState(0);
   const bumpBlockEditors = useCallback(() => bumpBlockEditorTick(value => value + 1), []);
@@ -478,7 +478,7 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
       </>}</Popover>
       </div>
     </header>
-    {!readOnly && <BlockFormatToolbar block={styleBlock} editor={activeEditor} readOnly={readOnly}
+    {!readOnly && <BlockFormatToolbar block={styleBlock} editor={activeEditor} readOnly={readOnly} canUndo={canUndo} canRedo={canRedo}
       canConvert={!!styleBlock} onConvert={convertActiveBlock} onIndent={indentActiveBlock} onUndo={undo} onRedo={redo} />}
     <div className="ax-page-body">
     <div className="ax-page-scroll" ref={scrollRef}>

@@ -16,6 +16,8 @@ interface BlockFormatToolbarProps {
   block: PageBlock | null;
   editor: Editor | null;
   readOnly: boolean;
+  canUndo?: boolean;
+  canRedo?: boolean;
   canConvert: boolean;
   onConvert: (type: BlockType) => void;
   onIndent: (delta: number) => void;
@@ -59,7 +61,7 @@ function targetRange(editor: Editor) {
 
 /** Always-visible block page formatting bar, placed under the page action bar. */
 export function BlockFormatToolbar({
-  block, editor, readOnly, canConvert, onConvert, onIndent, onUndo, onRedo,
+  block, editor, readOnly, canUndo = true, canRedo = true, canConvert, onConvert, onIndent, onUndo, onRedo,
 }: BlockFormatToolbarProps) {
   const [, refresh] = useState(0);
   const [picker, setPicker] = useState<{
@@ -109,8 +111,8 @@ export function BlockFormatToolbar({
         if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
       }}>
       <div className="ax-format-group">
-        <RibbonButton label={t('撤销', 'Undo')} title={t('撤销', 'Undo')} disabled={readOnly} onClick={onUndo}><Undo2 size={17} /></RibbonButton>
-        <RibbonButton label={t('重做', 'Redo')} title={t('重做', 'Redo')} disabled={readOnly} onClick={onRedo}><Redo2 size={17} /></RibbonButton>
+        <RibbonButton label={t('撤销', 'Undo')} title={t('撤销', 'Undo')} disabled={readOnly || !canUndo} onClick={onUndo}><Undo2 size={17} /></RibbonButton>
+        <RibbonButton label={t('重做', 'Redo')} title={t('重做', 'Redo')} disabled={readOnly || !canRedo} onClick={onRedo}><Redo2 size={17} /></RibbonButton>
       </div>
       <span className="ax-format-sep" aria-hidden="true" />
       <div className="ax-format-group ax-format-styles">

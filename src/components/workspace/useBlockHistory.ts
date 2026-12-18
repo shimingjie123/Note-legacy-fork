@@ -17,6 +17,7 @@ export function createBlockJournal() {
 export function useBlockHistory(page: BlockPage, change: (update: (current: BlockPage) => BlockPage) => void,
   root: RefObject<HTMLElement | null>, readOnly: boolean, sharedJournal?: ReturnType<typeof createBlockJournal>) {
   const [focused, setFocused] = useState<string | null>(null), [focusTarget, setFocusTarget] = useState<BlockFocusTarget | undefined>(undefined);
+  const [, bumpHistoryState] = useState(0);
   const focusSeq = useRef(0);
   const activeSelectionRef = useRef<{ blockId: string; from: number; to: number } | null>(null);
   const focusBlock = (id: string | null, target?: BlockFocusRequest) => {
@@ -104,8 +105,10 @@ export function useBlockHistory(page: BlockPage, change: (update: (current: Bloc
     journal.redo = [];
     journal.sig = '';
     journal.time = 0;
+    bumpHistoryState(value => value + 1);
   };
-  return { onKeyDownCapture, clearHistory, undo: () => stepBlockHistory('undo'), redo: () => stepBlockHistory('redo'), tree: {
+  return { onKeyDownCapture, clearHistory, canUndo: journal.undo.length > 0, canRedo: journal.redo.length > 0,
+    undo: () => stepBlockHistory('undo'), redo: () => stepBlockHistory('redo'), tree: {
     focusedId: focused, focusTarget, onFocus: focusBlock, onChange: setBlocks,
     onSelectionChange: (blockId: string, selection: BlockTextSelection) => { activeSelectionRef.current = { blockId, ...selection }; },
     onMove: (id: string, targetId: string, after: boolean) => {
