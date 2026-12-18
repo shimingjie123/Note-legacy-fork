@@ -450,7 +450,7 @@ export function SyncedBlock({ block, update, context, children, unwrap, readOnly
     if (context.insideSynced || containsNestedSynced(blocks)) {
       throw new Error(t('同步块内不能嵌套其他同步块。', 'Cannot nest a synced block inside another synced block.'));
     }
-    const page = await workspaceApi.createPage({ title: 'Synced Block ' + newId().slice(0, 8), properties: { _syncedSource: 'true' },
+    const page = await workspaceApi.createPage({ title: t('同步块 ', 'Synced Block ') + newId().slice(0, 8), properties: { _syncedSource: 'true' },
       blocks: blocks.length ? blocks : [makeBlock()] });
     const created = sharedSource(page);
     context.sources.set(page.id, Promise.resolve(created));

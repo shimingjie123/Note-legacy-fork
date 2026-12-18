@@ -5,7 +5,7 @@ import { withWorkspaceWriteBarrier } from '../../store';
 import { makeRichText } from '../editor/model';
 import { record, text } from '../common/models';
 import type { AppPreferences } from '../common/models';
-import { useLanguage } from '../common/useLanguage';
+import { isEnglishDocument, useLanguage } from '../common/useLanguage';
 
 export async function findQuickNote() {
   const owner = (await currentQuickNoteOwner())?.toLowerCase();
@@ -18,6 +18,7 @@ export async function ensureQuickNote(preferences: AppPreferences, onChanged: ()
   if (existing) return existing;
   const created = record(await request('note.create', {
     isQuickNote: true,
+    language: isEnglishDocument() ? 'en' : 'zhHans',
     document: { schemaVersion: 1, segments: [makeRichText('', preferences.newNoteStartsWith)] },
   }));
   onChanged();

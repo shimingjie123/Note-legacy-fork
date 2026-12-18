@@ -5,7 +5,7 @@ import { request } from '../../api';
 import { Dialog } from '../common/Dialog';
 import { ErrorState, LoadingState } from '../common/ResourceState';
 import { useResource } from '../common/useResource';
-import { useLanguage } from '../common/useLanguage';
+import { useIsEnglish, useLanguage } from '../common/useLanguage';
 import { isTextInput, items, message, record, text } from '../common/models';
 import { makeParagraph, makeSegment } from '../editor/model';
 import { TemplatePreview } from './TemplatePreview';
@@ -50,7 +50,9 @@ function blankDocument(name: string): unknown {
 }
 
 export function TemplatesDialog({ revision, sourceNoteId, onClose, onCreated, onChanged, onBeforeMutation, getFolderId }: Props) {
-  const t = useLanguage(), resource = useResource<unknown[]>('template.list', {}, revision);
+  const t = useLanguage(), english = useIsEnglish();
+  const language = english ? 'en' : 'zhHans';
+  const resource = useResource<unknown[]>('template.list', { language }, revision);
   const [filter, setFilter] = useState<GalleryFilter>('all'), [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(''), [hoveredId, setHoveredId] = useState('');
   const [creating, setCreating] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -95,7 +97,7 @@ export function TemplatesDialog({ revision, sourceNoteId, onClose, onCreated, on
     try {
       await onBeforeMutation();
       const folderId = await getFolderId?.();
-      const result = record(await request('template.apply', { id, folderId })), noteId = text(result.id);
+      const result = record(await request('template.apply', { id, folderId, language })), noteId = text(result.id);
       if (!noteId) throw new Error(t('创建响应缺少有效笔记 ID。', 'The response has no valid note ID.'));
       onChanged(); onClose(); onCreated(noteId);
     } catch (failure: unknown) { if (mounted.current) setError(message(failure)); }

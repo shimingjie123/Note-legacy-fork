@@ -103,6 +103,7 @@ export function QuickNoteWindow({ noteId: initialId }: QuickNoteWindowProps) {
     scope.assertCurrent();
     const created = record(await request('note.create', {
       isQuickNote: true,
+      language: t('zhHans', 'en'),
       document: { schemaVersion: 1, segments: [makeRichText('', preferences.value.newNoteStartsWith)] },
     }));
     scope.assertCurrent();

@@ -127,7 +127,8 @@ pub(crate) fn create_from_authorized(conn: &Connection, payload: &Value, note: &
 }
 
 fn apply(conn: &Connection, payload: &Value) -> Result<Value> {
-    let template = get(conn, util::required_str(payload, "id")?)?;
+    let mut template = get(conn, util::required_str(payload, "id")?)?;
+    builtins::localize(&mut template, !crate::localization::is_english(conn, payload)?);
     document::analyze(&template["document"])?;
     let originals = attachments::sources(conn, &template)?;
     let id = util::new_id();
@@ -151,13 +152,21 @@ fn apply(conn: &Connection, payload: &Value) -> Result<Value> {
 pub(crate) fn execute(conn: &Connection, operation: &str, payload: &Value) -> Result<Value> {
     match operation {
         "template.list" => {
+            let zh = !crate::localization::is_english(conn, payload)?;
             let mut statement = conn.prepare_cached("SELECT id,name,icon,description,document_json,is_built_in FROM templates ORDER BY is_built_in DESC,name,id")?;
             let rows = statement.query_map([],decode)?;
-            Ok(Value::Array(rows.collect::<std::result::Result<Vec<_>,_>>()?))
+            let mut listed = rows.collect::<std::result::Result<Vec<_>,_>>()?;
+            if zh { for template in &mut listed { builtins::localize(template, true); } }
+            Ok(Value::Array(listed))
         }
-        "template.get" => get(conn,util::required_str(payload,"id")?),
+        "template.get" => {
+            let mut template = get(conn,util::required_str(payload,"id")?)?;
+            builtins::localize(&mut template, !crate::localization::is_english(conn, payload)?);
+            Ok(template)
+        }
         "template.preview" => {
-            let template=get(conn,util::required_str(payload,"id")?)?;
+            let mut template=get(conn,util::required_str(payload,"id")?)?;
+            builtins::localize(&mut template, !crate::localization::is_english(conn, payload)?);
             let format=util::optional_str(payload,"format").unwrap_or("markdown");
             let doc=&template["document"];
             let content=match format{

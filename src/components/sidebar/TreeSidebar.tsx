@@ -237,9 +237,10 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
   const create = (kind: TreeKind, destination = destinationFor(selectedRow)) => {
     void run(async () => {
       const initialDocument = kind === 'notes' ? { schemaVersion: 1, segments: [makeRichText('', newNoteStartsWith)] } : undefined;
+      const language = l('zhHans', 'en');
       const ref = scope === 'quick' && kind === 'notes'
-        ? await request<{ id: string }>('note.create', { folderId: 'folderId' in destination ? destination.folderId : data.defaultFolderId, isQuickNote: true, document: initialDocument }).then(note => ({ kind, id: note.id }))
-        : await sidebarApi.createPage(kind, destination, '', initialDocument);
+        ? await request<{ id: string }>('note.create', { folderId: 'folderId' in destination ? destination.folderId : data.defaultFolderId, isQuickNote: true, language, document: initialDocument }).then(note => ({ kind, id: note.id }))
+        : await sidebarApi.createPage(kind, destination, '', initialDocument, kind === 'notes' ? { language } : undefined);
       if (!isCurrent()) return;
       if (kind === 'notes' && noteScope === 'locked') setNoteScope('all');
       onSelect(ref.id, ref.kind);

@@ -306,8 +306,16 @@ pub(super) fn create_with_options(conn: &Connection, p: &Value, defer_links: boo
     let folder = optional_str(p, "folderId").map(str::to_owned).map(Ok).unwrap_or_else(|| default_folder(conn))?;
     let _ = crate::folders::get(conn, &folder)?;
     let doc = initial_document(p)?;
-    let metrics = document::analyze(&doc)?;
-    let title = metrics["title"].as_str().unwrap_or("New Note");
+    let mut metrics = document::analyze(&doc)?;
+    let mut title = metrics["title"].as_str().unwrap_or("New Note");
+    // A brand-new empty note carries the canonical "New Note" placeholder; Chinese
+    // callers explicitly ask for the localized default title via `language`.
+    if title == "New Note"
+        && matches!(p.get("language").and_then(Value::as_str), Some(value) if value.trim().to_lowercase().starts_with("zh"))
+    {
+        title = "新建笔记";
+        metrics["title"] = json!("新建笔记");
+    }
     let timestamp = now();
     let order: i64 = conn.query_row("SELECT COALESCE(MAX(sort_order),-1)+1 FROM notes WHERE folder_id=? AND is_deleted=0", [&folder], |row| row.get(0))?;
     conn.execute(
