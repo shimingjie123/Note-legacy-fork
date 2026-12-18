@@ -25,6 +25,7 @@ export function NoteEmbed({ context, revision, onOpen }: Props) {
   }
   const segment = readSegment(context.segment);
   return <Suspense><PadEmbed diagramId={context.id} caption={text(segment.data.caption)} revision={revision}
+    variant={text(segment.data.mode) === 'canvas' ? 'canvas' : 'flowchart'}
     readOnly={context.readOnly} onOpen={(id) => onOpen(id, 'drawio')}
     onChange={(diagramId, caption) => context.onChange(changeSegment(context.segment, { diagramId, caption }))}
     onDelete={() => context.onChange(null)} /></Suspense>;

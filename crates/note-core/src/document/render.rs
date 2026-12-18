@@ -2,9 +2,79 @@
 use super::{paragraph_text, validate};
 use crate::search::escape_html;
 use crate::{Error, Result};
+use base64::Engine;
+use rusqlite::Connection;
 use serde_json::Value;
+use std::fs;
 
-pub(crate) fn to_markdown(document: &Value) -> Result<String> {
+fn markdown_alt(value: &str) -> String {
+    value.replace(['\r', '\n'], " ").replace(['[', ']'], " ").replace(['*', '_', '`'], " ")
+}
+
+fn attachment_data(conn: &Connection, id: &str) -> Option<(String, String, String)> {
+    let record = crate::assets::raw_get(conn, id).ok()?;
+    let mime = record["mimeType"].as_str()?.to_owned();
+    let name = record["filename"].as_str().unwrap_or("Attachment").to_owned();
+    let relative = record["relativePath"].as_str()?;
+    let path = crate::asset_files::resolved(conn, relative).ok()?;
+    let bytes = fs::read(path).ok()?;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Some((format!("data:{mime};base64,{encoded}"), name, mime))
+}
+
+fn is_image_attachment(name: &str, mime: &str) -> bool {
+    mime.starts_with("image/") || {
+        let lower = name.to_ascii_lowercase();
+        [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".heic"].iter().any(|ext| lower.ends_with(ext))
+    }
+}
+
+fn svg_data_uri(svg: &str) -> String {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(svg.as_bytes());
+    format!("data:image/svg+xml;base64,{encoded}")
+}
+
+fn diagram_preview(conn: &Connection, id: &str) -> Option<String> {
+    let svg: Option<String> = conn.query_row(
+        "SELECT svg_preview FROM drawio_diagrams WHERE id=?1", [id], |row| row.get(0),
+    ).ok().flatten();
+    svg.filter(|value| !value.trim().is_empty())
+}
+
+fn safe_hex(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    matches!(bytes.len(), 4 | 7 | 9) && bytes.first() == Some(&b'#') && bytes[1..].iter().all(u8::is_ascii_hexdigit)
+}
+
+fn sketch_svg(sketch: &Value) -> Option<String> {
+    let data = sketch.get("sketchData")?;
+    let height = data["canvasHeight"].as_f64().unwrap_or(240.0).clamp(120.0, 1400.0);
+    let paper = match data["paperStyle"].as_str().unwrap_or("blank") {
+        "lined" => "#f7f7f5", "grid" => "#f7f8fa", "dotted" => "#f8f8f8", _ => "#ffffff",
+    };
+    let mut body = format!("<rect width=\"800\" height=\"{height:.0}\" fill=\"{paper}\"/>");
+    for stroke in data["strokes"].as_array()? {
+        let raw_color = stroke["colorHex"].as_str().filter(|value| safe_hex(value)).unwrap_or("#1C1C1E");
+        let color = if raw_color.eq_ignore_ascii_case("#1C1C1E") { "#1c1c1e" } else { raw_color };
+        let width = stroke["lineWidth"].as_f64().unwrap_or(2.5).clamp(0.5, 40.0);
+        let opacity = stroke["opacity"].as_f64().unwrap_or(1.0).clamp(0.0, 1.0);
+        let points: Vec<String> = stroke["points"].as_array().into_iter().flatten().filter_map(|point| {
+            let x = point["x"].as_f64()?;
+            let y = point["y"].as_f64()?;
+            (x.is_finite() && y.is_finite()).then(|| format!("{x:.2},{y:.2}"))
+        }).collect();
+        if points.is_empty() { continue; }
+        body.push_str(&format!(
+            "<polyline points=\"{}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"{width:.2}\" opacity=\"{opacity:.2}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",
+            points.join(" ")
+        ));
+    }
+    Some(format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"800\" height=\"{height:.0}\" viewBox=\"0 0 800 {height:.0}\">{body}</svg>"
+    ))
+}
+
+pub(crate) fn to_markdown(conn: Option<&Connection>, document: &Value) -> Result<String> {
     validate(document)?;
     let mut output = Vec::new();
     if let Some(segments) = document["segments"].as_array() {
@@ -44,9 +114,17 @@ pub(crate) fn to_markdown(document: &Value) -> Result<String> {
                 }
                 output.push(lines.join("\n"));
             } else if let Some(attachment) = segment.get("attachment") {
-                output.push(format!("![Attachment]({})",attachment["attachmentId"].as_str().unwrap_or("")));
-            } else if segment.get("sketch").is_some() {
-                output.push("_[Inline Sketch]_".into());
+                let id = attachment["attachmentId"].as_str().unwrap_or("");
+                match conn.and_then(|conn| attachment_data(conn, id)) {
+                    Some((uri, name, mime)) if is_image_attachment(&name, &mime) => output.push(format!("![{}]({uri})", markdown_alt(&name))),
+                    Some((_uri, name, _mime)) => output.push(format!("[{name}](attachment:{id})")),
+                    None => output.push(format!("![Attachment]({id})")),
+                }
+            } else if let Some(sketch) = segment.get("sketch") {
+                match sketch_svg(sketch) {
+                    Some(svg) => output.push(format!("![Sketch]({})", svg_data_uri(&svg))),
+                    None => output.push("_[Inline Sketch]_".into()),
+                }
             } else if let Some(audio) = segment.get("audio") {
                 let seconds = audio["duration"].as_f64().unwrap_or(0.0).round() as i64;
                 output.push(match audio["transcript"].as_str().filter(|text| !text.is_empty()) {
@@ -62,7 +140,16 @@ pub(crate) fn to_markdown(document: &Value) -> Result<String> {
             } else if let Some(database) = segment.get("database") {
                 output.push(format!("_[Embedded Database ({}): {}]_",view_name(database["preferredViewType"].as_str()),database["databaseId"].as_str().unwrap_or("")));
             } else if let Some(diagram) = segment.get("drawioDiagram") {
-                output.push(format!("_[Embedded Note Pad Diagram ({}): {}]_",diagram["caption"].as_str().filter(|text| !text.is_empty()).unwrap_or("Note Pad Diagram"),diagram["diagramId"].as_str().unwrap_or("")));
+                let is_canvas = diagram["mode"].as_str() == Some("canvas");
+                let fallback = if is_canvas { "Note Pad Canvas" } else { "Note Pad Diagram" };
+                let caption = diagram["caption"].as_str().filter(|text| !text.is_empty()).unwrap_or(fallback);
+                let diagram_id = diagram["diagramId"].as_str().unwrap_or("");
+                match conn.and_then(|conn| diagram_preview(conn, diagram_id)) {
+                    Some(svg) => {
+                        output.push(format!("![{}]({})", markdown_alt(caption), svg_data_uri(&svg)));
+                    }
+                    None => output.push(format!("_[Embedded Note Pad{} ({}): {}]_", if is_canvas { " Canvas" } else { " Diagram" }, caption, diagram_id)),
+                }
             } else if let Some(latex) = segment.get("latex") {
                 output.push(format!("\u{0024}\u{0024}\n{}\n\u{0024}\u{0024}",latex["expression"].as_str().unwrap_or("")));
             } else {
@@ -93,7 +180,7 @@ fn markdown_run(run: &Value) -> String {
     text
 }
 
-pub(crate) fn to_html(document: &Value, title: &str) -> Result<String> {
+pub(crate) fn to_html(conn: Option<&Connection>, document: &Value, title: &str) -> Result<String> {
     validate(document)?;
     let mut blocks = Vec::new();
     if let Some(segments) = document["segments"].as_array() {
@@ -141,9 +228,20 @@ pub(crate) fn to_html(document: &Value, title: &str) -> Result<String> {
                 let description = bookmark["descriptionText"].as_str().map(|text| format!("<div class=\"bookmark-desc\">{}</div>",escape_html(text))).unwrap_or_default();
                 blocks.push(format!("<div class=\"bookmark\"><a href=\"{}\">{}</a>{description}</div>",escape_html(url),escape_html(title)));
             } else if let Some(attachment) = segment.get("attachment") {
-                blocks.push(format!("<p class=\"attachment\">Attachment: {}</p>",escape_html(attachment["attachmentId"].as_str().unwrap_or(""))));
-            } else if segment.get("sketch").is_some() {
-                blocks.push("<p class=\"attachment\">[Sketch]</p>".into());
+                let id = attachment["attachmentId"].as_str().unwrap_or("");
+                match conn.and_then(|conn| attachment_data(conn, id)) {
+                    Some((uri, name, mime)) if is_image_attachment(&name, &mime) => blocks.push(format!(
+                        "<figure class=\"attachment\"><img src=\"{}\" alt=\"{}\"><figcaption>{}</figcaption></figure>",
+                        escape_html(&uri), escape_html(&name), escape_html(&name)
+                    )),
+                    Some((_uri, name, _mime)) => blocks.push(format!("<p class=\"attachment\">Attachment: {}</p>", escape_html(&name))),
+                    None => blocks.push(format!("<p class=\"attachment\">Attachment: {}</p>",escape_html(id))),
+                }
+            } else if let Some(sketch) = segment.get("sketch") {
+                match sketch_svg(sketch) {
+                    Some(svg) => blocks.push(format!("<figure class=\"sketch\"><img src=\"{}\" alt=\"Sketch\"></figure>", escape_html(&svg_data_uri(&svg)))),
+                    None => blocks.push("<p class=\"attachment\">[Sketch]</p>".into()),
+                }
             } else if let Some(audio) = segment.get("audio") {
                 let fallback = format!("Audio Recording ({}s)",audio["duration"].as_f64().unwrap_or(0.0).round() as i64);
                 blocks.push(format!("<p class=\"attachment\">{}</p>",escape_html(audio["transcript"].as_str().unwrap_or(&fallback))));
@@ -152,7 +250,17 @@ pub(crate) fn to_html(document: &Value, title: &str) -> Result<String> {
             } else if let Some(database) = segment.get("database") {
                 blocks.push(format!("<div class=\"embedded-database\" data-database-id=\"{}\">[Embedded Database: {}]</div>",escape_html(database["databaseId"].as_str().unwrap_or("")),view_name(database["preferredViewType"].as_str())));
             } else if let Some(diagram) = segment.get("drawioDiagram") {
-                blocks.push(format!("<div class=\"embedded-drawio\" data-diagram-id=\"{}\">[Embedded Note Pad: {}]</div>",escape_html(diagram["diagramId"].as_str().unwrap_or("")),escape_html(diagram["caption"].as_str().filter(|text| !text.is_empty()).unwrap_or("Note Pad Diagram"))));
+                let is_canvas = diagram["mode"].as_str() == Some("canvas");
+                let fallback = if is_canvas { "Note Pad Canvas" } else { "Note Pad Diagram" };
+                let caption = diagram["caption"].as_str().filter(|text| !text.is_empty()).unwrap_or(fallback);
+                let diagram_id = diagram["diagramId"].as_str().unwrap_or("");
+                match conn.and_then(|conn| diagram_preview(conn, diagram_id)) {
+                    Some(svg) => blocks.push(format!(
+                        "<figure class=\"embedded-drawio\" data-diagram-id=\"{}\"><img src=\"{}\" alt=\"{}\"><figcaption>{}</figcaption></figure>",
+                        escape_html(diagram_id), escape_html(&svg_data_uri(&svg)), escape_html(caption), escape_html(caption)
+                    )),
+                    None => blocks.push(format!("<div class=\"embedded-drawio\" data-diagram-id=\"{}\">[Embedded Note Pad{}: {}]</div>",escape_html(diagram_id), if is_canvas { " Canvas" } else { "" }, escape_html(caption))),
+                }
             } else if let Some(latex) = segment.get("latex") {
                 blocks.push(format!("<div class=\"math-block\">\u{0024}\u{0024}{}\u{0024}\u{0024}</div>",escape_html(latex["expression"].as_str().unwrap_or(""))));
             } else {
@@ -192,7 +300,8 @@ fn html_run(run: &Value) -> String {
 
 const HTML_STYLE: &str = r##"body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;max-width:740px;margin:40px auto;padding:0 24px;color:#1c1c1e;line-height:1.6}h1{font-size:28px;margin-bottom:12px}h2{font-size:21px;margin-top:22px}h3{font-size:17px;margin-top:16px}h4{font-size:15px;margin-top:14px}h5{font-size:14px;margin-top:12px}h6{font-size:13px;margin-top:10px;color:#555}
 pre{background:#f4f4f6;padding:12px 14px;border-radius:8px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f0f0f2;padding:1px 4px;border-radius:4px}blockquote{border-left:3px solid #e5a900;padding-left:12px;color:#555;margin-left:0}
-table{border-collapse:collapse;width:100%;margin:14px 0}th,td{border:1px solid #d1d1d6;padding:8px 10px;text-align:left}th{background:#fbf5db}.checked{text-decoration:line-through;color:#8e8e93}hr{border:none;border-top:1px solid #e5e5ea;margin:20px 0}"##;
+table{border-collapse:collapse;width:100%;margin:14px 0}th,td{border:1px solid #d1d1d6;padding:8px 10px;text-align:left}th{background:#fbf5db}.checked{text-decoration:line-through;color:#8e8e93}hr{border:none;border-top:1px solid #e5e5ea;margin:20px 0}
+figure{margin:16px 0}figure img{display:block;max-width:100%;height:auto;border-radius:8px}figcaption{margin-top:6px;font-size:12px;color:#6e6e73;text-align:center}"##;
 
 fn view_name(value: Option<&str>) -> &str {
     match value { Some("list") => "List", Some("board") => "Board", Some("table") => "Table", Some("calendar") => "Calendar", Some("gallery") => "Gallery", _ => "Default" }

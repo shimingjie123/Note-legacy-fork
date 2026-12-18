@@ -16,6 +16,7 @@ export interface PadEmbedProps {
   revision?: number;
   /** Native inline thumbnail is 190 px; host may constrain it between 120 and 600. */
   height?: number;
+  variant?: 'flowchart' | 'canvas';
   readOnly?: boolean;
   onOpen?: (diagramId: string) => void;
   onChange?: (diagramId: string, caption: string) => void;
@@ -39,7 +40,7 @@ export function PadEmbed(props: PadEmbedProps) {
   return <PadEmbedContent key={generation + ':' + props.diagramId} {...props}/>;
 }
 
-function PadEmbedContent({ diagramId, caption, revision: suppliedRevision, height = 190, readOnly = false, onOpen, onChange, onDelete }: PadEmbedProps) {
+function PadEmbedContent({ diagramId, caption, revision: suppliedRevision, height = 190, variant = 'flowchart', readOnly = false, onOpen, onChange, onDelete }: PadEmbedProps) {
   const [storeVersion] = useState(padStoreVersion);
   const { t, dark } = usePadEnvironment();
   const storeRevision = useWorkspaceStore((state) => state.revision);
@@ -98,22 +99,23 @@ function PadEmbedContent({ diagramId, caption, revision: suppliedRevision, heigh
       assertPadStore(storeVersion); useWorkspaceStore.getState().navigateTo('pad', diagramId);
     }).catch((reason: unknown) => setError(errorMessage(reason)));
   };
-  const title = initialLoading || error ? t('节点流图', 'Node Flow') : diagram?.title || caption || t('节点流图不可用', 'Node Flow unavailable');
-  return <section className="pad-embed" aria-label={title} contentEditable={false}>
+  const isCanvas = variant === 'canvas';
+  const title = initialLoading || error ? t(isCanvas ? '画板' : '节点流图', isCanvas ? 'Canvas' : 'Node Flow') : diagram?.title || caption || t(isCanvas ? '画板不可用' : '节点流图不可用', isCanvas ? 'Canvas unavailable' : 'Node Flow unavailable');
+  return <section className="pad-embed" aria-label={title} contentEditable={false} data-variant={variant}>
     <header><Shapes size={13} style={{ color: diagram?.accentHex || 'var(--pad-accent)' }}/>
-      {!readOnly && onChange ? <PadMenu allowOutsidePad onPresent={loadChoices} title={t('选择节点流图', 'Choose Node Flow')} label={<><strong>{title}</strong><ChevronDown size={10}/></>} width={280}>
-        {(close) => <>{choices.map((choice) => <PadMenuItem key={choice.id} checked={choice.id === diagramId} onClick={() => { onChange(choice.id, choice.title); close(); }}>{choice.title || t('未命名节点流图', 'Untitled Node Flow')}</PadMenuItem>)}</>}
+      {!readOnly && onChange ? <PadMenu allowOutsidePad onPresent={loadChoices} title={t(isCanvas ? '选择画板' : '选择节点流图', isCanvas ? 'Choose Canvas' : 'Choose Node Flow')} label={<><strong>{title}</strong><ChevronDown size={10}/></>} width={280}>
+        {(close) => <>{choices.map((choice) => <PadMenuItem key={choice.id} checked={choice.id === diagramId} onClick={() => { onChange(choice.id, choice.title); close(); }}>{choice.title || t(isCanvas ? '未命名画板' : '未命名节点流图', isCanvas ? 'Untitled Canvas' : 'Untitled Node Flow')}</PadMenuItem>)}</>}
       </PadMenu> : <strong>{title}</strong>}
       <span className="pad-header-spacer"/>
-      {diagram && <button type="button" className="pad-icon-button" aria-label={t('在节点流图中打开', 'Open in Node Flow')} onClick={open}><ArrowUpRight size={15}/></button>}
+      {diagram && <button type="button" className="pad-icon-button" aria-label={t(isCanvas ? '在画板中打开' : '在节点流图中打开', isCanvas ? 'Open in Canvas' : 'Open in Node Flow')} onClick={open}><ArrowUpRight size={15}/></button>}
       {!readOnly && onDelete && <button type="button" className="pad-icon-button" aria-label={t('移除内嵌卡片', 'Remove embedded card')} onClick={onDelete}><Trash2 size={13}/></button>}
     </header>
     <div className="pad-embed-preview" style={{ height: Math.min(600, Math.max(120, height)) }} onDoubleClick={() => { if (diagram && !initialLoading) open(); }}>
       {initialLoading ? <LoaderCircle size={20} className="pad-spinner" aria-label={t('正在读取画布…', 'Loading canvas…')}/> : error ? <p role="alert">{error}</p>
         : empty ? <div className="pad-embed-empty">
           <Shapes size={26}/>
-          <strong>{t('空白流程图', 'Empty flowchart')}</strong>
-          <small>{t('画布还没有内容，点击开始绘制', 'Nothing on this canvas yet. Open it to start drawing.')}</small>
+          <strong>{t(isCanvas ? '空白画板' : '空白流程图', isCanvas ? 'Empty canvas' : 'Empty flowchart')}</strong>
+          <small>{t(isCanvas ? '画板还没有内容，点击开始绘制' : '画布还没有内容，点击开始绘制', isCanvas ? 'Nothing on this canvas yet. Open it to start creating.' : 'Nothing on this canvas yet. Open it to start drawing.')}</small>
           <button type="button" onClick={event => { event.stopPropagation(); open(); }}>{t('开始绘制', 'Start drawing')}</button>
         </div>
         : preview ? <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview)}`} alt={title} draggable={false}/> : <Shapes size={30}/>}

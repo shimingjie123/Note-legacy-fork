@@ -59,7 +59,7 @@ function initialDocument(value: unknown): DecodedDocument {
 function NoteEditorSession(props: NoteEditorProps) {
   const t = useLanguage();
   const latest = useRef(props); latest.current = props;
-  const host = useRef<HTMLDivElement>(null), fileInput = useRef<HTMLInputElement>(null);
+  const host = useRef<HTMLDivElement>(null), fileInput = useRef<HTMLInputElement>(null), imageInput = useRef<HTMLInputElement>(null);
   const [document, setDocument] = useState(() => initialDocument(props.document));
   const [syncVersion, setSyncVersion] = useState(0);
   const current = useRef(document);
@@ -287,6 +287,7 @@ function NoteEditorSession(props: NoteEditorProps) {
       return true;
     }
     if (name === "attachment") { fileInput.current?.click(); return true; }
+    if (name === "image") { imageInput.current?.click(); return true; }
     if (name === "table") { insert([makeSegment("table", { data: { rows: [["", "", ""], ["", "", ""]], hasHeaderRow: true } })], editor); return true; }
     if (name === "divider") { insert([makeSegment("divider")], editor); return true; }
     if (name === "latex") { insert([makeSegment("latex", { expression: typeof value === "string" ? value : "" })], editor); return true; }
@@ -298,7 +299,7 @@ function NoteEditorSession(props: NoteEditorProps) {
       }
       return true;
     }
-    if (name === "database" || name === "drawioDiagram" || name === "mindMap") { void insertExternal(name, value); return true; }
+    if (name === "database" || name === "drawioDiagram" || name === "mindMap" || name === "canvas") { void insertExternal(name, value); return true; }
     if (!editor) return false;
     if (name === "format") return true;
     if (name === "link") {
@@ -557,10 +558,25 @@ function NoteEditorSession(props: NoteEditorProps) {
     apply({ ...current.current, segments: [...current.current.segments, segment] });
   };
   return <div ref={host} className={"ax-note-editor " + (props.className ?? "")} style={style} data-note-id={props.noteId} data-readonly={props.readOnly === true} data-workspace-focus="editor"
+    onPaste={event => {
+      if (event.defaultPrevented || props.readOnly) return;
+      const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith("image/"));
+      if (!files.length) return;
+      event.preventDefault();
+      void importFiles(files);
+    }}
+    onDrop={event => {
+      if (event.defaultPrevented || props.readOnly) return;
+      const files = Array.from(event.dataTransfer?.files ?? []).filter(file => file.type.startsWith("image/"));
+      if (!files.length) return;
+      event.preventDefault();
+      void importFiles(files);
+    }}
     onFocusCapture={event => { editorFocusOrder.set(event.currentTarget, ++nextEditorFocusOrder); }}
     onCompositionStart={() => { composing.current = true; useWorkspaceStore.getState().setComposing(true); }}
     onCompositionEnd={() => { composing.current = false; useWorkspaceStore.getState().setComposing(false); requestAnimationFrame(() => handleCompositionSettled(false)); }}>
     <input ref={fileInput} type="file" multiple hidden onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void importFiles(files); }} />
+    <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void importFiles(files); }} />
     <div className="ax-editor-top">
       {!props.readOnly && document.valid && <FormatToolbar editor={toolbarEditor}
         canUndo={history.current.undo.length > 0} canRedo={history.current.redo.length > 0}

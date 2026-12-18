@@ -1,8 +1,10 @@
 use super::blocks;
 use crate::workspace::{array, boolean, number, string};
+use base64::Engine;
+use rusqlite::Connection;
 use serde_json::{json, Value};
 
-pub(super) fn render(page:&Value)->String{
+pub(super) fn render(conn:&Connection,page:&Value)->String{
     let title=string(page,"title").unwrap_or("Untitled").trim();
     let mut lines=vec![format!("# {}",if title.is_empty(){"Untitled"}else{title}),String::new()];
     let mut properties=page.get("properties").and_then(Value::as_object)
@@ -13,8 +15,23 @@ pub(super) fn render(page:&Value)->String{
         if let Some(value)=value.as_str().filter(|v|!v.is_empty()){lines.push(format!("- **{key}**: {value}"));}
     }
     if has_properties{lines.push(String::new());}
-    render_blocks(&array(page,"blocks"),0,&mut lines);
+    render_blocks(conn,&array(page,"blocks"),0,&mut lines);
     format!("{}\n",lines.join("\n").trim())
+}
+
+fn markdown_alt(value:&str)->String{
+    value.replace(['\r','\n']," ").replace(['[',']']," ").replace(['*','_',char::from(96)]," ")
+}
+
+fn diagram_svg_uri(conn:&Connection,id:&str)->Option<String>{
+    let svg:Option<String>=conn.query_row("SELECT svg_preview FROM drawio_diagrams WHERE id=?1",[id],|row|row.get(0)).ok().flatten();
+    let svg=svg.filter(|value|!value.trim().is_empty())?;
+    Some(format!("data:image/svg+xml;base64,{}",base64::engine::general_purpose::STANDARD.encode(svg.as_bytes())))
+}
+
+fn image_data(block:&Value)->Option<String>{
+    let data=block["metadata"]["imageData"].as_str()?.trim();
+    (data.starts_with("data:image/")&&data.len()>32).then(||data.to_owned())
 }
 
 fn inline(block:&Value)->String{
@@ -36,7 +53,7 @@ fn inline(block:&Value)->String{
     }).collect()
 }
 
-fn render_blocks(list:&[Value],indent:usize,out:&mut Vec<String>){
+fn render_blocks(conn:&Connection,list:&[Value],indent:usize,out:&mut Vec<String>){
     let pad="  ".repeat(indent);
     let mut counter=0;
     for block in list{
@@ -53,7 +70,7 @@ fn render_blocks(list:&[Value],indent:usize,out:&mut Vec<String>){
             "todo"=>out.push(format!("{pad}- [{}] {text}",if boolean(block,"isChecked",false){"x"}else{" "})),
             "bulletList"=>out.push(format!("{pad}- {text}")),
             "numberedList"=>out.push(format!("{pad}{counter}. {text}")),
-            "toggle"=>{out.push(format!("{pad}- **{}**",if text.is_empty(){"Toggle"}else{&text}));render_blocks(&array(block,"children"),indent+1,out);}
+            "toggle"=>{out.push(format!("{pad}- **{}**",if text.is_empty(){"Toggle"}else{&text}));render_blocks(conn,&array(block,"children"),indent+1,out);}
             "callout"=>out.push(format!("{pad}> {} {text}",string(block,"calloutIcon").unwrap_or("💡"))),
             "quote"=>out.push(format!("{pad}> {text}")),
             "codeBlock"=>{
@@ -65,7 +82,7 @@ fn render_blocks(list:&[Value],indent:usize,out:&mut Vec<String>){
             "equation"=>out.push(format!("{pad}$$\n{pad}{text}\n{pad}$$")),
             "divider"=>out.push(format!("{pad}---")),
             "columnList"=>for (index,column) in array(block,"columns").iter().enumerate(){
-                out.push(format!("{pad}<!-- Column {} -->",index+1));render_blocks(&array(column,"blocks"),indent,out);
+                out.push(format!("{pad}<!-- Column {} -->",index+1));render_blocks(conn,&array(column,"blocks"),indent,out);
             },
             "subpageLink"=>{
                 let text=if text.is_empty(){"Subpage"}else{&text};
@@ -73,7 +90,7 @@ fn render_blocks(list:&[Value],indent:usize,out:&mut Vec<String>){
                     format!("{pad}- [{text}](note://workspace/{id})")
                 }else{format!("{pad}- [[{text}]]")});
             }
-            "syncedBlock"=>render_blocks(&array(block,"children"),indent,out),
+            "syncedBlock"=>render_blocks(conn,&array(block,"children"),indent,out),
             "inlineDatabase"=>{
                 let text=if text.is_empty(){"Embedded Database"}else{&text};
                 out.push(if let Some(id)=string(block,"inlineDatabaseId"){
@@ -81,7 +98,22 @@ fn render_blocks(list:&[Value],indent:usize,out:&mut Vec<String>){
                 }else{format!("{pad}[Database: {text}]")});
             }
             "mindMapEmbed"=>out.push(format!("{pad}- 🧠 Mind Map: {text}")),
-            "flowchartEmbed"=>out.push(format!("{pad}- 🗺 Flowchart: {text}")),
+            "flowchartEmbed"|"canvasEmbed"=>{
+                let id=block["embeddedEntityId"].as_str().unwrap_or("");
+                let is_canvas=kind=="canvasEmbed";
+                let label=if text.is_empty(){if is_canvas{"Pad Canvas"}else{"Flowchart"}}else{&text};
+                match diagram_svg_uri(conn,id){
+                    Some(uri)=>out.push(format!("{pad}![{}]({})",markdown_alt(label),uri)),
+                    None=>out.push(format!("{pad}- {}: {}",if is_canvas{"🎨 Pad Canvas"}else{"🗺 Flowchart"},label)),
+                }
+            }
+            "image"=>{
+                let name=block["metadata"]["imageName"].as_str().filter(|value|!value.is_empty()).unwrap_or("Image");
+                match image_data(block){
+                    Some(uri)=>out.push(format!("{pad}![{}]({})",markdown_alt(name),uri)),
+                    None=>out.push(format!("{pad}- 🖼 Image: {name}")),
+                }
+            }
             "tableOfContents"=>out.push(format!("{pad}*[Table of Contents]*")),
             "bookmark"=>out.push(format!("{pad}[{text}]({})",string(block,"bookmarkURL").unwrap_or(&text))),
             "simpleTable"=>{
@@ -94,7 +126,7 @@ fn render_blocks(list:&[Value],indent:usize,out:&mut Vec<String>){
             }
             _=>out.push(if text.is_empty(){String::new()}else{format!("{pad}{text}")}),
         }
-        if !["toggle","syncedBlock"].contains(&kind){render_blocks(&array(block,"children"),indent+1,out);}
+        if !["toggle","syncedBlock"].contains(&kind){render_blocks(conn,&array(block,"children"),indent+1,out);}
     }
 }
 
@@ -121,8 +153,10 @@ fn append_document(list:&[Value],indent:usize,paragraphs:&mut Vec<Value>,segment
         let id=string(block,"id").map(str::to_owned).unwrap_or_else(crate::util::new_id);
         let style=match kind{
             "paragraph"=>"body","heading1"=>"heading","heading2"|"heading3"|"toggle"=>"subheading","heading4"=>"heading4","heading5"=>"heading5","heading6"=>"heading6",
-            "todo"=>"checklist","bulletList"|"subpageLink"|"mindMapEmbed"|"flowchartEmbed"=>"bulletList","numberedList"=>"numberedList",
-            "callout"|"quote"=>"blockQuote","codeBlock"=>"monostyled",_=>""
+            "todo"=>"checklist","bulletList"|"subpageLink"|"mindMapEmbed"=>"bulletList","numberedList"=>"numberedList",
+            "callout"|"quote"=>"blockQuote","codeBlock"=>"monostyled",
+            "flowchartEmbed"|"canvasEmbed"=>"",
+            _=>""
         };
         if !style.is_empty(){
             let mut paragraph=blocks::paragraph_for_note(block,style,indent);
@@ -138,6 +172,12 @@ fn append_document(list:&[Value],indent:usize,paragraphs:&mut Vec<Value>,segment
                 "columnList"=>for column in array(block,"columns"){append_document(&array(&column,"blocks"),indent,paragraphs,segments);},
                 "inlineDatabase"=>if let Some(database)=string(block,"inlineDatabaseId"){
                     flush(paragraphs,segments);segments.push(json!({"database":{"id":id,"databaseId":database}}));
+                },
+                "flowchartEmbed"|"canvasEmbed"=>if let Some(diagram)=string(block,"embeddedEntityId"){
+                    flush(paragraphs,segments);
+                    let mut value=json!({"id":id,"diagramId":diagram,"caption":blocks::own_text(block)});
+                    if kind=="canvasEmbed"{value["mode"]=json!("canvas");}
+                    segments.push(json!({"drawioDiagram":value}));
                 },
                 "bookmark"=>if let Some(url)=string(block,"bookmarkURL"){
                     flush(paragraphs,segments);segments.push(json!({"bookmark":{"id":id,"url":url,"title":blocks::own_text(block),"descriptionText":block["metadata"].get("description")}}));
@@ -195,7 +235,10 @@ pub(super) fn from_document(document:&Value,title:&str)->Vec<Value>{
                     block["text"]=json!(rows.iter().map(|row|row.as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(" | ")).collect::<Vec<_>>().join("\n"));
                 }
                 "drawioDiagram"=>{
-                    block["type"]=json!("callout");block["text"]=json!(string(value,"caption").unwrap_or("Note Pad Diagram"));block["calloutIcon"]=json!("📐");block["colorTone"]=json!("orange");
+                    block["type"]=json!(if string(value,"mode")==Some("canvas"){"canvasEmbed"}else{"flowchartEmbed"});
+                    block["embeddedEntityId"]=value["diagramId"].clone();
+                    block["text"]=json!(string(value,"caption").unwrap_or("Note Pad Diagram"));
+                    block["metadata"]=json!({"caption":string(value,"caption").unwrap_or("Note Pad Diagram")});
                 }
                 "audio"=>block["text"]=json!(string(value,"transcript").unwrap_or("")),
                 _=>continue,

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export type JsonRecord = Record<string, unknown>;
 export type SegmentKind = "richText" | "table" | "attachment" | "sketch" | "audio" | "bookmark" | "divider" | "database" | "drawioDiagram" | "mindMap" | "latex";
-export type ExternalBlockKind = "attachment" | "audio" | "database" | "drawioDiagram" | "mindMap";
+export type ExternalBlockKind = "attachment" | "audio" | "database" | "drawioDiagram" | "mindMap" | "canvas";
 export type ParagraphStyle = "title" | "heading" | "subheading" | "heading4" | "heading5" | "heading6" | "body" | "monostyled" | "blockQuote" | "checklist" | "bulletList" | "dashedList" | "numberedList";
 export interface NoteReference { id: string; title: string; folderName?: string }
 export interface FormatAnchor { element: HTMLButtonElement; onOpenChange: (open: boolean) => void }
@@ -50,7 +50,7 @@ export type EditorCommandName =
   | "bold" | "italic" | "underline" | "strike" | "strikethrough" | "inlineCode" | "superscript" | "subscript"
   | "title" | "heading" | "subheading" | "heading4" | "heading5" | "heading6" | "body" | "monostyled" | "quote"
   | "checklist" | "bullet" | "dashed" | "numbered" | "indent" | "outdent"
-  | "table" | "link" | "divider" | "latex" | "sketch" | "audio" | "attachment"
+  | "table" | "link" | "divider" | "latex" | "sketch" | "audio" | "attachment" | "image" | "canvas"
   | "database" | "drawioDiagram" | "mindMap" | "find" | "undo" | "redo" | "focus"
   | "highlight" | "textColor" | "textColorPreview" | "clearFormatting" | "alignLeft" | "alignCenter" | "alignRight"
   | "fontIncrease" | "fontDecrease" | "fontReset" | "checkAll" | "uncheckAll" | "deleteChecked"

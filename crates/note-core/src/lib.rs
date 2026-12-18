@@ -399,7 +399,7 @@ impl NoteStore {
             },
             "note.export" => {
                 let note = crypto::note_get(&self.conn,&mut self.sessions,util::required_str(payload,"id")?)?;
-                notes::export_authorized(payload,&note)
+                notes::export_authorized(&self.conn,payload,&note)
             },
             "note.update" if crypto::is_locked(&self.conn,util::required_str(payload,"id")?)? =>
                 crypto::save_locked(&self.conn,&mut self.sessions,payload),

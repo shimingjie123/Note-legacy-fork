@@ -85,8 +85,8 @@ export interface DatabaseViewProps {
 }
 export type BlockType = 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'heading4' | 'heading5' | 'heading6' | 'todo' | 'bulletList'
   | 'numberedList' | 'toggle' | 'callout' | 'quote' | 'codeBlock' | 'equation' | 'divider'
-  | 'columnList' | 'subpageLink' | 'syncedBlock' | 'inlineDatabase' | 'mindMapEmbed' | 'flowchartEmbed'
-  | 'tableOfContents' | 'bookmark' | 'simpleTable';
+  | 'columnList' | 'subpageLink' | 'syncedBlock' | 'inlineDatabase' | 'mindMapEmbed' | 'flowchartEmbed' | 'canvasEmbed'
+  | 'image' | 'tableOfContents' | 'bookmark' | 'simpleTable';
 export interface TextRun {
   id: string; text: string; isBold: boolean; isItalic: boolean; isUnderline: boolean; isStrikethrough: boolean;
   isInlineCode: boolean; highlight?: string | null; highlightHex?: string | null; textColorHex?: string | null;

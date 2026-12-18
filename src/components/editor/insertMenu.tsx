@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import {
-  CalendarDays, CalendarRange, Columns3, LayoutGrid, Link, List, ListChecks, Mic, Minus,
-  Network, Paperclip, PenTool, Sigma, Table2, Workflow,
+  CalendarDays, CalendarRange, Columns3, Image as ImageIcon, LayoutGrid, Link, List, ListChecks, Mic, Minus,
+  Network, Paperclip, PenTool, Shapes, Sigma, Table2, Workflow,
 } from "lucide-react";
 import type { MenuItem } from "../common/Dropdown";
 import { shortcutLabel } from "../../api";
@@ -34,10 +34,12 @@ export function buildInsertItems(t: Translate, run: RunCommand): MenuItem[] {
     { id: "sec-draw", section: t("绘图", "Diagrams") },
     { id: "mindmap", label: t("思维导图", "Mind map"), icon: icon(<Network size={14} />), shortcut: "/mindmap", onSelect: () => run("mindMap") },
     { id: "flowchart", label: t("流程图", "Flowchart"), icon: icon(<Workflow size={14} />), shortcut: "/flow", onSelect: () => run("drawioDiagram") },
+    { id: "canvas", label: t("画板", "Canvas"), icon: icon(<Shapes size={14} />), shortcut: "/canvas", onSelect: () => run("canvas") },
     { id: "sketch", label: t("手绘草图", "Sketch"), icon: icon(<PenTool size={14} />), onSelect: () => run("sketch") },
 
     { id: "sec-media", section: t("媒体与公式", "Media & Math") },
-    { id: "attachment", label: t("图片或文件…", "Image or File…"), icon: icon(<Paperclip size={14} />), onSelect: () => run("attachment") },
+    { id: "image", label: t("图片…", "Image…"), icon: icon(<ImageIcon size={14} />), shortcut: "/image", onSelect: () => run("image") },
+    { id: "attachment", label: t("文件…", "File…"), icon: icon(<Paperclip size={14} />), onSelect: () => run("attachment") },
     { id: "link", label: t("链接…", "Link…"), icon: icon(<Link size={14} />), shortcut: shortcutLabel("K", { alt: true }), onSelect: () => run("link") },
     { id: "audio", label: t("语音录制", "Audio recording"), icon: icon(<Mic size={14} />), onSelect: () => run("audio") },
     { id: "latex", label: t("LaTeX 公式", "LaTeX equation"), icon: icon(<Sigma size={14} />), onSelect: () => run("latex") },

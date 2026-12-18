@@ -170,8 +170,8 @@ pub(crate) fn execute(conn: &Connection, operation: &str, payload: &Value) -> Re
             let format=util::optional_str(payload,"format").unwrap_or("markdown");
             let doc=&template["document"];
             let content=match format{
-                "markdown"|"md"=>document::to_markdown(doc)?,
-                "html"=>document::to_html(doc,template["name"].as_str().unwrap_or("Template"))?,
+                "markdown"|"md"=>document::to_markdown(None,doc)?,
+                "html"=>document::to_html(None,doc,template["name"].as_str().unwrap_or("Template"))?,
                 "text"=>document::analyze(doc)?["plainText"].as_str().unwrap_or("").to_owned(),
                 "json"=>serde_json::to_string_pretty(doc)?,
                 _=>return Err(Error::Message(format!("Unsupported template preview format: {format}")))

@@ -7,7 +7,7 @@ import { makeBlock, newId, normalizeBlockCodeLanguage } from './domain';
 import { blockRuns, cloneBlock, sliceRuns, walkBlocks } from './blockTreeModel';
 import { blockCommands, blockTones, slashCategories, slashCommands, SlashMenu } from './BlockMenu';
 import type { BlockCommand, SlashCategory } from './BlockMenu';
-import { CodeBlock, DiagramBlockEmbed, EquationBlock, InlineDatabaseBlock, ReferenceBlock, SimpleTable, SyncedBlock } from './BlockEmbeds';
+import { CodeBlock, DiagramBlockEmbed, EquationBlock, ImageBlock, InlineDatabaseBlock, ReferenceBlock, SimpleTable, SyncedBlock } from './BlockEmbeds';
 import type { DiagramEmbedKind } from './BlockEmbeds';
 import type { BlockChange, BlockFocusRequest, useBlockHistory } from './useBlockHistory';
 import type { BlockContext } from './BlockEmbeds';
@@ -133,7 +133,18 @@ const BlockRow = memo(function BlockRow(props: RowProps) {
   const convert = (type: BlockType, action?: BlockCommand) => {
     if (block.type === type) return;
     if (type === 'syncedBlock' && (context.insideSynced || hasSyncedDescendant(block))) return;
-    if (type === 'mindMapEmbed' || type === 'flowchartEmbed') {
+    if (type === 'image') {
+      if (readOnly) return;
+      dismiss();
+      if (action) {
+        update({ ...block, text: '', richRuns: [] });
+        treeRef.current.context.pickImage(block.id, false);
+      } else {
+        treeRef.current.context.pickImage(block.id, true);
+      }
+      return;
+    }
+    if (type === 'mindMapEmbed' || type === 'flowchartEmbed' || type === 'canvasEmbed') {
       if (readOnly || embeddingRef.current) return;
       void createEmbedBlock(type, !!action);
       return;
@@ -335,13 +346,14 @@ const BlockRow = memo(function BlockRow(props: RowProps) {
           </>}</Popover></div></div>}
     <fieldset className="ax-block-content" disabled={readOnly && block.type !== 'inlineDatabase'
       && block.type !== 'codeBlock' && block.type !== 'tableOfContents' && block.type !== 'columnList'
-      && block.type !== 'mindMapEmbed' && block.type !== 'flowchartEmbed'
+      && block.type !== 'mindMapEmbed' && block.type !== 'flowchartEmbed' && block.type !== 'canvasEmbed' && block.type !== 'image'
       && block.type !== 'toggle' && block.type !== 'syncedBlock' && !(block.type === 'subpageLink' && block.targetPageId)}>
       {block.type === 'divider' ? <hr /> : block.type === 'codeBlock' ? <CodeBlock {...embed} focusTarget={rowFocusTarget}
         onFocus={() => onFocus(block.id)} onSelect={sel => treeRef.current.onSelectionChange?.(block.id, sel)}
         onEdit={(text, selection, group) => update({ ...block, text, richRuns: [] }, selection, block.id, group)} /> : block.type === 'equation' ? <EquationBlock {...embed} />
         : block.type === 'simpleTable' ? <SimpleTable {...embed} /> : block.type === 'inlineDatabase' ? <InlineDatabaseBlock {...embed} />
-        : block.type === 'flowchartEmbed' || (block.type === 'mindMapEmbed' && block.embeddedEntityId) ? <DiagramBlockEmbed {...embed} />
+        : block.type === 'image' ? <ImageBlock {...embed} />
+        : block.type === 'flowchartEmbed' || block.type === 'canvasEmbed' || (block.type === 'mindMapEmbed' && block.embeddedEntityId) ? <DiagramBlockEmbed {...embed} />
         : ['subpageLink', 'mindMapEmbed', 'bookmark', 'tableOfContents'].includes(block.type) ? <ReferenceBlock {...embed} />
         : block.type === 'syncedBlock' ? <SyncedBlock {...embed}>{renderChildren}</SyncedBlock>
         : block.type === 'columnList' ? <div className="ax-block-columns">

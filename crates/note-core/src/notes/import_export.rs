@@ -200,14 +200,14 @@ fn rtfd_text_file(path: &Path) -> Result<PathBuf> {
     found.ok_or_else(|| Error::Message(format!("RTFD package {} is missing TXT.rtf.", path.display())))
 }
 
-fn render(note: &Value, format: &str) -> Result<String> {
+fn render(conn: &Connection, note: &Value, format: &str) -> Result<String> {
     if note["isLocked"].as_bool() == Some(true) && note["isUnlocked"].as_bool() != Some(true) {
         return Err(Error::Message("Unlock the note before exporting stored content.".into()));
     }
     let doc = &note["document"];
     match format {
-        "markdown" => document::to_markdown(doc),
-        "html" => document::to_html(doc,note["title"].as_str().unwrap_or("New Note")),
+        "markdown" => document::to_markdown(Some(conn), doc),
+        "html" => document::to_html(Some(conn), doc,note["title"].as_str().unwrap_or("New Note")),
         "json" => Ok(serde_json::to_string_pretty(note)?),
         "text" => {
             let metrics = document::analyze(doc)?;
@@ -220,17 +220,17 @@ fn render(note: &Value, format: &str) -> Result<String> {
 
 fn export(conn: &Connection, p: &Value) -> Result<Value> {
     let note = super::load(conn,required_str(p,"id")?)?;
-    export_authorized(p,&note)
+    export_authorized(conn,p,&note)
 }
 
 /// Receives a fresh note projection from the caller that owns the unlock session.
-pub(crate) fn export_authorized(p: &Value, note: &Value) -> Result<Value> {
+pub(crate) fn export_authorized(conn: &Connection, p: &Value, note: &Value) -> Result<Value> {
     let id = required_str(note,"id")?;
     if optional_str(p,"id").is_some_and(|requested| !requested.eq_ignore_ascii_case(id)) {
         return Err(Error::Message("Export projection does not match the requested note.".into()));
     }
     let format = format_name(optional_str(p,"format").unwrap_or("markdown"))?;
-    let content = render(note,format)?;
+    let content = render(conn,note,format)?;
     let mut result = json!({"id":id,"format":format,"content":content});
     if let Some(raw) = optional_str(p,"path") {
         let path = expanded_path(raw)?;
@@ -291,7 +291,7 @@ fn export_all(conn: &Connection, p: &Value) -> Result<Value> {
         let note = super::load(conn,id)?;
         let destination = summary["folderId"].as_str().and_then(|id| targets.get(id)).unwrap_or(&root);
         let path = reserve(destination,note["title"].as_str().unwrap_or("Untitled"),extension,&mut used)?;
-        atomic_write(&path,render(&note,format)?.as_bytes(),false)?;
+        atomic_write(&path,render(conn,&note,format)?.as_bytes(),false)?;
         files.push(json!({"id":id,"path":path.to_string_lossy()}));
     }
     Ok(json!({"path":root.to_string_lossy(),"format":format,"count":files.len(),"files":files}))

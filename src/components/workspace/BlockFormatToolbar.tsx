@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import {
-  CodeXml, Eraser, Highlighter, IndentDecrease, IndentIncrease, List, ListChecks, ListOrdered,
-  Network, Palette, Plus, Quote, Redo2, Undo2, Workflow,
+  CodeXml, Eraser, Highlighter, Image as ImageIcon, IndentDecrease, IndentIncrease, List, ListChecks, ListOrdered,
+  Network, Palette, Plus, Quote, Redo2, Shapes, Undo2, Workflow,
 } from 'lucide-react';
 import { SmartColorStrip } from '../common/InlineFormatColorMenu';
 import type { SmartColorPaletteKind } from '../common/smartColorPalette';
@@ -21,7 +21,7 @@ interface BlockFormatToolbarProps {
   canRedo?: boolean;
   canConvert: boolean;
   onConvert: (type: BlockType) => void;
-  onInsert: (kind: DiagramEmbedKind) => void;
+  onInsert: (kind: DiagramEmbedKind | 'image') => void;
   onIndent: (delta: number) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -156,7 +156,10 @@ export function BlockFormatToolbar({
           label={<><span className="ax-format-glyph" aria-hidden="true"><Plus size={18} /></span><span className="ax-format-label" aria-hidden="true">{t('插入', 'Insert')}</span></>}>
           {close => <><div className="ax-menu-heading">{t('绘图', 'Diagrams')}</div>
             <MenuRow icon={Network} onClick={() => { onInsert('mindMapEmbed'); close(); }}>{t('思维导图', 'Mind Map')}</MenuRow>
-            <MenuRow icon={Workflow} onClick={() => { onInsert('flowchartEmbed'); close(); }}>{t('流程图', 'Flowchart')}</MenuRow></>}
+            <MenuRow icon={Workflow} onClick={() => { onInsert('flowchartEmbed'); close(); }}>{t('流程图', 'Flowchart')}</MenuRow>
+            <MenuRow icon={Shapes} onClick={() => { onInsert('canvasEmbed'); close(); }}>{t('画板', 'Canvas')}</MenuRow>
+            <div className="ax-menu-divider" />
+            <MenuRow icon={ImageIcon} onClick={() => { onInsert('image'); close(); }}>{t('图片…', 'Image…')}</MenuRow></>}
         </Popover>
       </div>
       <span className="ax-format-sep" aria-hidden="true" />

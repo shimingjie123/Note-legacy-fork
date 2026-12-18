@@ -52,7 +52,7 @@ pub(crate) fn execute(conn: &Connection, operation: &str, payload: &Value) -> Re
             let page=get(conn,required(payload,"id")?)?;
             let format=string(payload,"format").unwrap_or("markdown");
             let content=match format{
-                "markdown"|"md"=>markdown::render(&page),
+                "markdown"|"md"=>markdown::render(conn,&page),
                 "text"|"txt"=>string(&page,"plainText").unwrap_or("").to_owned(),
                 "json"=>serde_json::to_string_pretty(&page)?,
                 _=>return Err(Error::Message(format!("Unsupported page export format: {format}")))

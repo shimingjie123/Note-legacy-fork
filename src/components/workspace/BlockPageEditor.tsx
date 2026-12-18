@@ -57,6 +57,17 @@ function coverImage(value: string | null | undefined, attachmentsRoot: string | 
   if (/^#[\da-f]{6}$/i.test(value)) return { backgroundImage: `linear-gradient(135deg, ${value}59, ${value}24)` };
   return undefined;
 }
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error(t('无法读取图片。', 'Unable to read the image.')));
+    reader.onerror = () => reject(reader.error ?? new Error(t('无法读取图片。', 'Unable to read the image.')));
+    reader.readAsDataURL(file);
+  });
+}
+function isImageFile(file: File): boolean {
+  return file.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|bmp|heic|ico)$/i.test(file.name);
+}
 function insertAfterBlock(blocks: PageBlock[], targetId: string | null, inserted: PageBlock[]): PageBlock[] {
   if (!targetId) return [...blocks, ...inserted];
   let done = false;
@@ -114,6 +125,8 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
   const { tree, onKeyDownCapture, clearHistory, canUndo, canRedo, undo, redo } = useBlockHistory(draft, change, articleRef, readOnly);
   const treeRef = useRef(tree); treeRef.current = tree;
   const insertingEmbedRef = useRef(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const pendingImageRef = useRef<{ targetId: string | null; replace: boolean } | null>(null);
   const blockEditors = useRef(new Map<string, Editor>());
   const [blockEditorTick, bumpBlockEditorTick] = useState(0);
   const bumpBlockEditors = useCallback(() => bumpBlockEditorTick(value => value + 1), []);
@@ -374,7 +387,8 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     const current = draftRef.current;
     if (readOnlyRef.current || current.properties.isLocked === '1') throw new Error(t('页面已锁定，无法插入绘图。', 'This page is locked; diagrams cannot be inserted.'));
     const isMap = kind === 'mindMapEmbed';
-    const title = (current.title.trim() || t('无标题', 'Untitled')) + ' · ' + (isMap ? t('思维导图', 'Mind Map') : t('流程图', 'Flowchart'));
+    const isCanvas = kind === 'canvasEmbed';
+    const title = (current.title.trim() || t('无标题', 'Untitled')) + ' · ' + (isMap ? t('思维导图', 'Mind Map') : isCanvas ? t('画板', 'Canvas') : t('流程图', 'Flowchart'));
     let created: { id?: unknown; title?: unknown } | null;
     if (isMap) {
       const { createDefaultMindSheet } = await import('../map/mindmapTypes');
@@ -387,13 +401,51 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
       });
     }
     const id = typeof created?.id === 'string' ? created.id : '';
-    if (!id) throw new Error(isMap ? t('思维导图创建失败。', 'Failed to create the mind map.') : t('流程图创建失败。', 'Failed to create the flowchart.'));
+    if (!id) throw new Error(isMap ? t('思维导图创建失败。', 'Failed to create the mind map.') : isCanvas ? t('画板创建失败。', 'Failed to create the canvas.') : t('流程图创建失败。', 'Failed to create the flowchart.'));
     const resolvedTitle = typeof created?.title === 'string' && created.title.trim() ? created.title : title;
     useWorkspaceStore.getState().refresh();
     window.dispatchEvent(new CustomEvent('note:entity-updated', { detail: { kind: isMap ? 'topology' : 'canvas', id } }));
     return { id, title: resolvedTitle };
   }, [t]);
-  const context: BlockContext = { sources, beforeFlush: beforeFlushRef.current, pageId: draft.id, pages, databases, allBlocks: draft.blocks, revealBlockId, onOpenPage, onOpenNote, onOpenMap, onOpenFlow, createEmbed, onError, onCatalogChange };
+  const pickImage = useCallback((targetId?: string | null, replace = false) => {
+    if (readOnlyRef.current) return;
+    pendingImageRef.current = { targetId: targetId ?? null, replace };
+    imageInputRef.current?.click();
+  }, []);
+  const insertImages = useCallback(async (files: File[], targetId?: string | null, replace = false) => {
+    const images = files.filter(isImageFile);
+    if (!images.length) return;
+    if (readOnlyRef.current) throw new Error(t('页面已锁定，无法插入图片。', 'This page is locked; images cannot be inserted.'));
+    try {
+      const blocks: PageBlock[] = [];
+      for (const file of images) {
+        const imageData = await readFileAsDataUrl(file);
+        if (!imageData.startsWith('data:image/')) throw new Error(t('所选文件不是可用的图片。', 'The selected file is not a supported image.'));
+        const block = makeBlock('image');
+        block.metadata = {
+          imageData,
+          imageName: file.name || t('粘贴的图片', 'Pasted image'),
+          imageSize: 'large',
+        };
+        blocks.push(block);
+      }
+      if (!mountedRef.current || readOnlyRef.current || !blocks.length) return;
+      const activeTarget = targetId && walkBlocks(draftRef.current.blocks).some(block => block.id === targetId) ? targetId : null;
+      if (replace && activeTarget) {
+        const first = { ...blocks[0], id: activeTarget };
+        let next = updateBlock(draftRef.current.blocks, activeTarget, () => first);
+        if (blocks.length > 1) next = insertAfterBlock(next, activeTarget, blocks.slice(1));
+        treeRef.current.onChange(next);
+        return;
+      }
+      const extra = activeTarget ? [] : [makeBlock()];
+      treeRef.current.onChange(insertAfterBlock(draftRef.current.blocks, activeTarget, [...blocks, ...extra]));
+      treeRef.current.onFocus(extra[0]?.id ?? null, 'start');
+    } catch (error) {
+      onError(error);
+    }
+  }, [onError, t]);
+  const context: BlockContext = { sources, beforeFlush: beforeFlushRef.current, pageId: draft.id, pages, databases, allBlocks: draft.blocks, revealBlockId, onOpenPage, onOpenNote, onOpenMap, onOpenFlow, createEmbed, pickImage, onError, onCatalogChange };
   // The block toolbar targets the focused block, or the first text block when only page chrome is focused.
   const convertibleTypes = new Set<BlockType>(['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'todo', 'bulletList', 'numberedList', 'toggle', 'callout', 'quote']);
   const flatBlocks = walkBlocks(draft.blocks);
@@ -496,7 +548,29 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
   </Popover>;
   return <article ref={articleRef} className={`ax-block-page ${readOnly ? 'is-read-only' : ''} ${centered ? 'is-centered' : 'is-full-width'} ${small ? 'is-small-text' : ''} ${outlinePinned && headings.length ? 'outline-pinned' : ''} font-${font}`}
     style={{ '--page-zoom': zoom } as CSSProperties}
-    data-block-history onKeyDownCapture={onKeyDownCapture}>
+    data-block-history onKeyDownCapture={onKeyDownCapture}
+    onPaste={event => {
+      if (readOnlyRef.current || event.defaultPrevented) return;
+      const files = Array.from(event.clipboardData?.files ?? []).filter(isImageFile);
+      if (!files.length) return;
+      event.preventDefault();
+      void insertImages(files, treeRef.current.focusedId, false);
+    }}
+    onDrop={event => {
+      if (readOnlyRef.current || event.defaultPrevented) return;
+      const files = Array.from(event.dataTransfer?.files ?? []).filter(isImageFile);
+      if (!files.length) return;
+      event.preventDefault();
+      void insertImages(files, treeRef.current.focusedId, false);
+    }}>
+    <input ref={imageInputRef} type="file" accept="image/*" multiple hidden data-testid="page-image-input"
+      onChange={event => {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = '';
+        const target = pendingImageRef.current;
+        pendingImageRef.current = null;
+        if (files.length) void insertImages(files, target?.targetId ?? null, target?.replace ?? false);
+      }} />
     <header className="ax-page-actionbar">
       <PageBreadcrumbs page={draft} ancestors={ancestors} onNavigate={navigation.onNavigate} onOpenNote={navigation.onOpenNote} onError={onError} />
       <div className="ax-page-actions">
@@ -538,7 +612,10 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     {!readOnly && <BlockFormatToolbar block={styleBlock} editor={activeEditor} readOnly={readOnly} canUndo={canUndo} canRedo={canRedo}
       canConvert={!!styleBlock} onConvert={convertActiveBlock}
       onIndent={indentActiveBlock} onUndo={undo} onRedo={redo}
-      onInsert={(kind) => { void insertEmbedFromToolbar(kind).catch(onError); }} />}
+      onInsert={(kind) => {
+        if (kind === 'image') { pickImage(treeRef.current.focusedId, false); return; }
+        void insertEmbedFromToolbar(kind).catch(onError);
+      }} />}
     <div className="ax-page-body">
     <div className="ax-page-scroll" ref={scrollRef}>
       {draft.coverStyle && <div className="ax-page-cover" data-cover={coverKey} style={imageStyle}>{!readOnly && <div>{coverPicker}</div>}</div>}

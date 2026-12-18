@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AudioLines, CalendarRange, CircleCheck, Code2, Columns3, Command, FileText, FolderCog, Grid2X2, Hash, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, LayoutGrid, Link2, List, ListChecks, ListOrdered, Minus, Network, PenLine, PlusCircle, Quote, Sigma, SquareMinus, Table2, Workflow } from "lucide-react";
+import { AudioLines, CalendarRange, CircleCheck, Code2, Columns3, Command, FileText, FolderCog, Grid2X2, Hash, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Image as ImageIcon, LayoutGrid, Link2, List, ListChecks, ListOrdered, Minus, Network, PenLine, PlusCircle, Quote, Shapes, Sigma, SquareMinus, Table2, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { FloatingPanel } from "./FloatingPanel";
 import { useLanguage } from "../common/useLanguage";
@@ -26,6 +26,8 @@ export const SLASH_ITEMS: readonly SlashItem[] = [
   { key: "latex", label: "LaTeX 公式", labelEn: "LaTeX Equation", description: "独立展示数学公式块 ($$...$$)", descriptionEn: "Display math formula block ($$...$$)", command: "latex", keywords: "tex math formula", icon: Sigma },
   { key: "mindmap", label: "思维导图", labelEn: "Mind Map", description: "嵌入可实时同步的思维导图，双击可进入完整脑图编辑", descriptionEn: "Embed a live mind map; open the full editor from the preview", command: "mindMap", keywords: "mindmap map xmind 思维导图 脑图 导图", icon: Network },
   { key: "flowchart", label: "流程图", labelEn: "Flowchart", description: "嵌入实时同步的流程图（节点流图）", descriptionEn: "Embed a live synced flowchart / Node Flow diagram", command: "drawioDiagram", keywords: "drawio diagram flow flowchart pad 流程图 节点流图", icon: Workflow },
+  { key: "canvas", label: "画板", labelEn: "Canvas", description: "嵌入可实时编辑的飞书画板式画布", descriptionEn: "Embed a live editable canvas board", command: "canvas", keywords: "canvas board whiteboard pad 画板 白板", icon: Shapes },
+  { key: "image", label: "图片", labelEn: "Image", description: "从本地选择图片并嵌入笔记", descriptionEn: "Insert an image from your computer", command: "image", keywords: "image picture photo 图片 图像 照片", icon: ImageIcon },
   { key: "quote", label: "引用块", labelEn: "Block Quote", description: "带强调竖线的缩进引用", descriptionEn: "Indented accented quote", command: "quote", keywords: "blockquote", icon: Quote },
   { key: "divider", label: "分割线", labelEn: "Divider", description: "水平视觉分割线", descriptionEn: "Horizontal visual separator", command: "divider", keywords: "hr line", icon: SquareMinus },
   { key: "database", label: "多维表格 · 表格视图", labelEn: "Bitable · Table", description: "嵌入可切换视图的结构化多维表格", descriptionEn: "Embed a structured multi-view bitable", command: "database", value: "table", keywords: "db database table bitable 多维表格 数据库 表格", icon: Grid2X2 },

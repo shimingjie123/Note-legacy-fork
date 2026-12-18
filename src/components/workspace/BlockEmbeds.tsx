@@ -1,7 +1,7 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { registerWorkspaceFlush, withWorkspaceWriteBarrier } from '../../store';
 import type { ReactNode } from 'react';
-import { ArrowUpRight, Copy, FileText, Globe, Link2, LoaderCircle, Plus, RefreshCw, Table2, Trash2, Workflow } from 'lucide-react';
+import { ArrowUpRight, Copy, FileText, Globe, Image as ImageIcon, Link2, LoaderCircle, Maximize2, Minimize2, Plus, RefreshCw, Table2, Trash2, Workflow } from 'lucide-react';
 import katex from 'katex';
 import { writeClipboardText } from '../common/clipboard';
 import { reconcilePageDraft, workspaceApi } from './api';
@@ -21,7 +21,7 @@ import { InlineMarkdown } from '../editor/InlineMarkdown';
 const LazyMindMapEmbed = lazy(() => import('../map/MindMapEmbed').then(module => ({ default: module.MindMapEmbed })));
 const LazyPadEmbed = lazy(() => import('../pad/PadEmbed').then(module => ({ default: module.PadEmbed })));
 
-export type DiagramEmbedKind = 'mindMapEmbed' | 'flowchartEmbed';
+export type DiagramEmbedKind = 'mindMapEmbed' | 'flowchartEmbed' | 'canvasEmbed';
 export type DeferredHeading = ReturnType<typeof headingList>[number];
 
 export const DeferredHeadingsContext = createContext<DeferredHeading[] | null>(null);
@@ -38,6 +38,7 @@ export interface BlockContext {
   pageId: string; pages: BlockPage[]; databases: WorkspaceDatabase[]; allBlocks: PageBlock[]; revealBlockId?: string;
   onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void; onOpenMap: (id: string) => void; onOpenFlow: (id: string) => void;
   createEmbed: (kind: DiagramEmbedKind) => Promise<{ id: string; title: string }>;
+  pickImage: (targetId?: string | null, replace?: boolean) => void;
   onError: (error: unknown) => void; onCatalogChange: () => void;
 }
 export interface BlockEmbedProps {
@@ -298,12 +299,35 @@ export function InlineDatabaseBlock(props: BlockEmbedProps) {
       <EntityIcon icon={value.icon} database size={12} />{value.title}</button>)}</div>
   </div>;
 }
+export function ImageBlock({ block, update, readOnly, onRemove }: BlockEmbedProps) {
+  const data = block.metadata.imageData ?? '';
+  const name = block.metadata.imageName || t('图片', 'Image');
+  const small = block.metadata.imageSize === 'small';
+  if (!data.startsWith('data:image/')) return <div className="ax-page-image-block is-empty">
+    <ImageIcon size={20} />
+    <span>{t('图片不可用，原始块已保留。', 'Image is unavailable; the block is preserved.')}</span>
+    {!readOnly && onRemove && <IconButton icon={Trash2} label={t('移除图片块', 'Remove image block')} onClick={onRemove} />}
+  </div>;
+  return <figure className={'ax-page-image-block' + (small ? ' is-small' : '')}>
+    <img src={data} alt={name} draggable={false} />
+    {!readOnly && <figcaption>
+      <span>{name}</span>
+      <button type="button" title={small ? t('恢复大图', 'Use large size') : t('缩小显示', 'Use small size')}
+        aria-label={small ? t('恢复大图', 'Use large size') : t('缩小显示', 'Use small size')}
+        onClick={() => update({ ...block, metadata: { ...block.metadata, imageSize: small ? 'large' : 'small' } })}>
+        {small ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
+      </button>
+      {onRemove && <button type="button" title={t('移除图片', 'Remove image')} aria-label={t('移除图片', 'Remove image')} onClick={onRemove}><Trash2 size={13} /></button>}
+    </figcaption>}
+  </figure>;
+}
 export function DiagramBlockEmbed({ block, update, context, readOnly, onRemove }: BlockEmbedProps) {
   const entityId = block.embeddedEntityId;
   const caption = block.metadata.caption || block.text || undefined;
-  if (!entityId) return <div className="ax-map-reference"><Workflow size={22} /><div>
-    <strong>{block.text || t('未关联流程图', 'Flowchart not linked')}</strong>
-    <small>{t('请从块菜单重新转换为流程图。', 'Use the block menu to convert this block into a flowchart again.')}</small></div></div>;
+  if (!entityId) { const label = block.type === 'canvasEmbed' ? t('画板', 'Canvas') : t('流程图', 'Flowchart');
+    return <div className="ax-map-reference"><Workflow size={22} /><div>
+    <strong>{block.text || t('未关联' + label, label + ' not linked')}</strong>
+    <small>{block.type === 'canvasEmbed' ? t('请从块菜单重新转换为画板。', 'Use the block menu to convert this block into a canvas again.') : t('请从块菜单重新转换为流程图。', 'Use the block menu to convert this block into a flowchart again.')}</small></div></div>; }
   const loading = <div className="ax-page-diagram-loading" role="status"><LoaderCircle size={18} className="ax-spin" />
     {t('正在载入绘图预览…', 'Loading diagram preview…')}</div>;
   if (block.type === 'mindMapEmbed') return <div className="ax-page-diagram-embed">
@@ -312,9 +336,10 @@ export function DiagramBlockEmbed({ block, update, context, readOnly, onRemove }
         onDelete={readOnly ? undefined : onRemove} />
     </Suspense>
   </div>;
+  const isCanvas = block.type === 'canvasEmbed';
   return <div className="ax-page-diagram-embed">
     <Suspense fallback={loading}>
-      <LazyPadEmbed diagramId={entityId} caption={caption} height={280} readOnly={readOnly} onOpen={context.onOpenFlow}
+      <LazyPadEmbed diagramId={entityId} caption={caption} height={280} variant={isCanvas ? 'canvas' : 'flowchart'} readOnly={readOnly} onOpen={context.onOpenFlow}
         onDelete={readOnly ? undefined : onRemove}
         onChange={readOnly ? undefined : (id, title) => update({
           ...block, embeddedEntityId: id, text: title, metadata: { ...block.metadata, caption: title },
