@@ -11,6 +11,7 @@ import './sidebar.css';
 
 const MapLibrary = lazy(() => import('../map').then(m => ({ default: m.MapLibrary })));
 const PadLibrary = lazy(() => import('../pad').then(m => ({ default: m.PadLibrary })));
+const CodePagesSidebar = lazy(() => import('../codepages').then(m => ({ default: m.CodePagesSidebar })));
 
 export function Sidebar(props: SidebarProps) {
   const generation = useRef(0);
@@ -78,20 +79,21 @@ function SidebarSession(props: SidebarProps) {
   const mapSelectedId = useWorkspaceStore(state => state.selectedBySection.map);
   const group = props.section === 'pad' ? 'pad'
     : props.section === 'map' ? 'map'
+    : props.section === 'code' ? 'code'
     : props.section === 'tags' || props.section === 'smart-folders' ? 'tags'
     : props.section === 'attachments' ? 'attachments'
     : props.section === 'trash' ? 'trash'
     : 'tree';
   const lastTreeSelectedRef = useRef<string | null>(props.selectedId);
   if (group === 'tree') lastTreeSelectedRef.current = props.selectedId;
-  const [mounted, setMounted] = useState<{ tree: boolean; pad: boolean; map: boolean }>(() => ({
-    tree: group === 'tree', pad: group === 'pad', map: group === 'map',
+  const [mounted, setMounted] = useState<{ tree: boolean; pad: boolean; map: boolean; code: boolean }>(() => ({
+    tree: group === 'tree', pad: group === 'pad', map: group === 'map', code: group === 'code',
   }));
   useEffect(() => {
-    if ((group === 'tree' && !mounted.tree) || (group === 'pad' && !mounted.pad) || (group === 'map' && !mounted.map)) {
+    if ((group === 'tree' && !mounted.tree) || (group === 'pad' && !mounted.pad) || (group === 'map' && !mounted.map) || (group === 'code' && !mounted.code)) {
       setMounted(current => ({ ...current, [group]: true }));
     }
-  }, [group, mounted.tree, mounted.pad, mounted.map]);
+  }, [group, mounted.tree, mounted.pad, mounted.map, mounted.code]);
   return <>
     {(mounted.tree || group === 'tree') && <div className="ax-sidebar-slot" hidden={group !== 'tree'} inert={group !== 'tree'} aria-hidden={group !== 'tree'}>
       <TreeSidebar {...props} selectedId={group === 'tree' ? props.selectedId : lastTreeSelectedRef.current} onSelect={(id, kind) => { if (useWorkspaceStore.getState().section === props.section) props.onSelect(id, kind); }} onReserveSectionIntent={props.onReserveSectionIntent ? () => { const originSection = props.section; return useWorkspaceStore.getState().section === originSection ? props.onReserveSectionIntent!() : () => false; } : undefined} onSectionChange={(next, options) => { const originSection = props.section; if (useWorkspaceStore.getState().section === originSection) props.onSectionChange(next, { ...options, canCommit: () => useWorkspaceStore.getState().section === originSection && options?.canCommit?.() !== false }); }} createFolderRequest={folderRequest} onCreateFolderRequestConsumed={() => setFolderRequest(null)} />
@@ -101,6 +103,9 @@ function SidebarSession(props: SidebarProps) {
     </div>}
     {(mounted.map || group === 'map') && <div className="ax-sidebar-slot" hidden={group !== 'map'} inert={group !== 'map'} aria-hidden={group !== 'map'}>
       <Suspense><MapLibrary selectedId={mapSelectedId} onSelect={id => { if (useWorkspaceStore.getState().section === 'map') props.onSelect(id ?? '', id ? 'topology' : 'none'); }} /></Suspense>
+    </div>}
+    {(mounted.code || group === 'code') && <div className="ax-sidebar-slot" hidden={group !== 'code'} inert={group !== 'code'} aria-hidden={group !== 'code'}>
+      <Suspense><CodePagesSidebar onError={props.onError} onNotice={props.onNotice} /></Suspense>
     </div>}
     {group === 'tags' && <TagsSidebar {...props} selectTagRequest={selectTagRequest} onSelectTagRequestConsumed={() => setSelectTagRequest(null)} viewState={tagsView} onViewStateChange={setTagsView} createSmartFolderRequest={smartRequest} onCreateSmartFolderRequestConsumed={() => setSmartRequest(null)} />}
     {group === 'attachments' && <AttachmentsSidebar key={attachmentEpoch} {...props} initialKind={props.attachmentKind === undefined ? attachmentKind : props.attachmentKind} onFilterChange={updateFilter} />}

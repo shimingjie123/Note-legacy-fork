@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { CircleCheck, CircleEllipsis, File, FileImage, Trash2, Undo2 } from 'lucide-react';
+import { CircleCheck, CircleEllipsis, File, FileText, StickyNote, Trash2, Undo2 } from 'lucide-react';
 import { request } from '../../api';
 import { ConfirmDialog } from '../common/Dialog';
 import { EmptyState, ErrorState, LoadingState } from '../common/ResourceState';
@@ -44,13 +44,10 @@ function stillDeleted(selection: Deletion, entries: DeletedEntry[]): boolean {
 function TrashSymbol({ entry }: { entry: DeletedEntry }) {
   if (entry.kind === 'notion') {
     if (entry.icon && !entry.icon.includes('.') && !entry.icon.includes(':') && /[^\x00-\x7F]/.test(entry.icon)) return <>{entry.icon}</>;
-    return entry.icon === 'doc.richtext' ? <FileImage size={15} /> : <File size={15} />;
+    return entry.icon === 'doc.richtext' ? <FileText size={15} /> : <File size={15} />;
   }
-  return <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeLinecap="round">
-    <rect x="1.25" y="1.75" width="12.5" height="11.5" rx="1.5" strokeWidth="1.25" />
-    <path fill="currentColor" d="M2 2.3h11v2H2z" />
-    <path d="M3.7 6.6h7.6M3.7 8.6h7.6M3.7 10.6h4" strokeWidth="1" />
-  </svg>;
+  // Block pages read as sticky notes, same as the sidebar row glyph.
+  return <StickyNote size={15} strokeWidth={1.7} aria-hidden="true" />;
 }
 
 export function TrashView(props: Props) {

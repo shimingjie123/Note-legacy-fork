@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronRight, FilePlus2, FileText, Plus } from 'lucide-react';
+import { ChevronRight, FilePlus2, Files, FileText, Plus } from 'lucide-react';
 import { request } from '../../api';
 import { withWorkspaceWriteBarrier } from '../../store';
 import { PageBadge } from '../common/PageBadge';
@@ -12,8 +12,7 @@ import { makeRichText } from '../editor/model';
 import { buildPageCreationItems } from '../sidebar/pageMenuItems';
 import { anchorAt, SidebarMenu } from '../sidebar/ui';
 import type { MenuAnchor } from '../sidebar/ui';
-import { createStudioPageInit, getStudioPageKind } from '../workspace/studioPageCatalog';
-import type { StudioPageKind } from '../workspace/studioPageCatalog';
+import { getStudioPageKind } from '../workspace/studioPageCatalog';
 import './note-subpages.css';
 
 type Kind = 'notes' | 'notion';
@@ -29,11 +28,8 @@ interface Props {
 }
 
 function StackedPages() {
-  return <svg className="ax-subpages-icon" width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor"
-    strokeWidth="1.15" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-    <path d="M3.75 2.2V1.7q0-1 1-1h3.4l3.1 3.2v6q0 1-1 1h-.5M8 .85v2.3q0 .75.75.75h2.3" />
-    <path d="M.8 4.5q0-1 1-1h3.25L8.2 6.8v5.45q0 1-1 1H1.8q-1 0-1-1ZM5 3.7V6q0 .8.8.8h2.1" />
-  </svg>;
+  // Stacked pages from the shared icon family; `Files` keeps the "more than one page" read.
+  return <Files className="ax-subpages-icon" size={13} strokeWidth={1.7} aria-hidden="true" />;
 }
 
 export function NoteSubpages(props: Props) {
@@ -91,24 +87,13 @@ function SubpageIndex({ noteId, revision, readOnly, zoomScale, active = true, on
     return () => { live = false; };
   }, [noteId, revision, attempt, active]);
 
-  const create = async (kind: Kind, studioKind?: StudioPageKind) => {
+  const create = async (kind: Kind) => {
     if (writing.current || !writable.current) return;
     writing.current = true; setBusy(true);
     const owner = generation.current;
     try {
       const created = await withWorkspaceWriteBarrier(async () => {
         if (owner !== generation.current || !writable.current) return;
-        if (kind === 'notion' && studioKind) {
-          const init = createStudioPageInit(studioKind, t('中文', 'EN') === '中文');
-          return request<{ id: string }>('tree.create', {
-            kind: 'notion',
-            parent: { id: noteId, kind: 'notes' },
-            title: init.title,
-            icon: init.icon,
-            properties: init.properties,
-            blocks: init.blocks,
-          });
-        }
         const document = kind === 'notes' ? {
           schemaVersion: 1, segments: [makeRichText('', preferences(await request('settings.get')).newNoteStartsWith)],
         } : undefined;
@@ -162,7 +147,6 @@ function SubpageIndex({ noteId, revision, readOnly, zoomScale, active = true, on
             children: buildPageCreationItems({
               t,
               onCreateBlockPage: () => void create('notion'),
-              onCreateStudioPage: kind => void create('notion', kind),
             }),
           },
         ]}

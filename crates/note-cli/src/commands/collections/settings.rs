@@ -16,7 +16,7 @@ pub fn run(tokens: &[String], session: &mut Session) -> Result<Output> {
     let key = options.required(0,"setting key")?;
     let raw = options.required(1,"setting value")?;
     let value = match key {
-        "appearance" => choice(raw,&["system","light","dark"])?,
+        "appearance" => choice(raw,&["system","light","dark","eyecare-green","eyecare-warm","eyecare-mist","eyecare-night","feishu"])?,
         "defaultSort" => choice(raw,&["manual","dateEdited","dateCreated","title"])?,
         "sortDirection" => choice(raw,&["ascending","descending"])?,
         "newNoteStartsWith" => choice(raw,&["title","heading","subheading","heading4","heading5","heading6","body"])?,

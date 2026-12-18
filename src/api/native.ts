@@ -47,7 +47,7 @@ async function routeMenuCommand(id: string): Promise<void> {
   )) return;
   if (await dispatchWorkspaceCommand(id)) return;
   const sections: Record<string, WorkspaceSection> = {
-    'view.notes': 'notes', 'view.pad': 'pad', 'view.map': 'map',
+    'view.notes': 'notes', 'view.code': 'code', 'view.pad': 'pad', 'view.map': 'map',
     'view.pages': 'pages', 'view.tags': 'tags', 'view.attachments': 'attachments', 'view.sidebarAttachments': 'attachments',
     'view.trash': 'trash', 'file.fromTemplate': 'templates',
   };

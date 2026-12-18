@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getInterfaceLanguage, request } from '../../api';
 import { registerWorkspaceFlush } from '../../store';
 import { defaultPreferences, message, preferences, record } from '../common/models';
-import { applyAccent, applyPlatform, applyTheme, applyTypography, watchSystemTheme } from '../../styles/theme';
+import { applyAccent, applyPlatform, applyTheme, applyTypography, effectiveAccentColor, watchSystemTheme } from '../../styles/theme';
 import { setNativeMenuLanguage } from '../../api/native';
 import type { AppPreferences } from '../common/models';
 
@@ -89,9 +89,13 @@ export function usePreferences() {
   useEffect(() => registerWorkspaceFlush(() => {
     if (!loadWork.current && !work.current && Object.keys(pending.current).length === 0) return;
     return (async () => {
-      if (loadWork.current) await loadWork.current;
-      if (work.current) await work.current;
-      if (Object.keys(pending.current).length > 0) await update({});
+      // Settings are best effort: a rejected value must never block a workspace
+      // close or a navigation barrier. Pending keys stay queued for the next save.
+      try {
+        if (loadWork.current) await loadWork.current;
+        if (work.current) await work.current;
+        if (Object.keys(pending.current).length > 0) await update({});
+      } catch { /* reported through `error` by `update` */ }
     })();
   }), [update]);
   useEffect(() => {
@@ -99,7 +103,7 @@ export function usePreferences() {
     if (!loaded) return;
     const root = document.documentElement;
     root.style.colorScheme = applyTheme(value.appearance);
-    applyAccent(value.accentColorHex); applyTypography(value);
+    applyAccent(effectiveAccentColor(value.appearance, value.accentColorHex)); applyTypography(value);
     const stop = watchSystemTheme((theme) => { root.style.colorScheme = theme; });
     root.style.setProperty('--ax-ui-scale', String(Math.max(.8, Math.min(1.5, value.zoomScale))));
     return stop;

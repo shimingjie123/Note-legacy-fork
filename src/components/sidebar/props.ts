@@ -25,6 +25,7 @@ export interface SidebarProps {
   onReserveSectionIntent?: () => () => boolean;
   onSectionChange: (section: WorkspaceSection, options?: { canCommit?: () => boolean; onCommit?: () => void; intentGuard?: () => boolean }) => void;
   onError?: (message: string) => void;
+  onNotice?: (message: string) => void;
   onChanged?: () => void;
   onBeforeMutation?: () => Promise<void>;
   onCreationDestinationChange?: (destination: SidebarCreationDestination) => void;

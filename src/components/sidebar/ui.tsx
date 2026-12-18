@@ -1,7 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Braces, Check, ChevronRight, Code2, FileCode, Layers, PenTool, Presentation, Sigma, X } from 'lucide-react';
+import { Braces, Check, ChevronRight, Code2, CornerDownRight, Download, Ellipsis, FileCode, FileCode2, FileLock, FileText, FileType, Folder, FolderPlus, Hand, Layers, Paintbrush, PanelLeft, PenTool, Presentation, Sigma, Spline, StickyNote, Workflow, X } from 'lucide-react';
 import { primaryModifier } from '../../api/platform';
 import { PageBadge } from '../common/PageBadge';
 import { isMac as isMacPlatform } from '../common/models';
@@ -15,176 +15,105 @@ export function useSidebarLabels(): Labeler {
 export { isMacPlatform, primaryModifier };
 export function primaryKey(): string { return isMacPlatform() ? '⌘' : 'Ctrl+'; }
 export function FolderSymbol({ className = 'ax-sidebar-row-icon is-folder', filled = false, size }: { className?: string; filled?: boolean; size?: number }) {
-  const height = size ? Number((size * 16 / 20).toFixed(2)) : undefined;
-  if (filled) {
-    return <svg className={className} width={size} height={height} viewBox="0 0 20 16" fill="currentColor" stroke="none" aria-hidden="true">
-      <path d="M1.45 4.2C1.45 2.65 2.7 1.4 4.25 1.4H7.12C7.88 1.4 8.6 1.72 9.12 2.28L9.95 3.19C10.14 3.39 10.4 3.51 10.68 3.51H15.75C17.16 3.51 18.33 4.56 18.52 5.92H1.45V4.2Z" />
-      <path d="M1.45 6.95H18.55V11.8C18.55 13.35 17.3 14.6 15.75 14.6H4.25C2.7 14.6 1.45 13.35 1.45 11.8V6.95Z" />
-    </svg>;
-  }
-  return <svg className={className} width={size} height={height} viewBox="0 0 20 16" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" aria-hidden="true">
-    <path d="M2.1 4.25C2.1 3.04 3.08 2.05 4.3 2.05H7.15C7.77 2.05 8.36 2.31 8.78 2.77L9.62 3.7C9.86 3.96 10.2 4.11 10.55 4.11H15.7C16.92 4.11 17.9 5.1 17.9 6.31V11.75C17.9 12.96 16.92 13.95 15.7 13.95H4.3C3.08 13.95 2.1 12.96 2.1 11.75V4.25Z" />
-    <path d="M2.2 6.35H17.8" strokeWidth="1.2" />
-  </svg>;
+  // Feishu-style flat folder from the shared Lucide family; expanded folders get
+  // a soft tinted fill instead of a second artwork.
+  return <Folder className={className} size={size ?? 16} strokeWidth={1.7}
+    fill={filled ? 'currentColor' : 'none'} fillOpacity={filled ? 0.18 : undefined} aria-hidden="true" />;
 }
-// Matches macOS SF Symbol `folder.badge.plus` across Notes, Pad, and Map with a background-independent cutout mask.
+/** New folder: the folder glyph plus a plus, from the shared Lucide family. */
 export function FolderBadgePlusSymbol({ className = 'ax-sf-folder-plus', size }: { className?: string; size?: number }) {
-  const maskId = useId();
-  const height = size ? Number((size * 17.5 / 22.5).toFixed(2)) : undefined;
-  return <svg className={className} width={size} height={height} viewBox="0 -0.8 22.5 17.5" fill="none" aria-hidden="true">
-    <defs>
-      <mask id={maskId}>
-        <rect x="0" y="-0.8" width="22.5" height="17.5" fill="white" />
-        <circle cx="17.75" cy="5.25" r="4.95" fill="black" />
-      </mask>
-      <mask id={`${maskId}-p`}>
-        <rect x="0" y="-0.8" width="22.5" height="17.5" fill="white" />
-        <path d="M17.75 3.15V7.35M15.65 5.25H19.85" stroke="black" strokeWidth="1.45" strokeLinecap="round" />
-      </mask>
-    </defs>
-    <g mask={`url(#${maskId})`} stroke="currentColor" strokeLinejoin="round">
-      <path d="M1.85 4.85C1.85 3.61 2.86 2.6 4.1 2.6H6.95C7.58 2.6 8.17 2.87 8.59 3.33L9.44 4.27C9.68 4.54 10.02 4.69 10.38 4.69H15.55C16.79 4.69 17.8 5.7 17.8 6.94V12.55C17.8 13.79 16.79 14.8 15.55 14.8H4.1C2.86 14.8 1.85 13.79 1.85 12.55V4.85Z" strokeWidth="1.48" />
-      <path d="M1.95 7H17.7" strokeWidth="1.22" />
-    </g>
-    <circle cx="17.75" cy="5.25" r="3.95" fill="currentColor" mask={`url(#${maskId}-p)`} />
-  </svg>;
+  return <FolderPlus className={className} size={size ?? 15} strokeWidth={1.7} aria-hidden="true" />;
 }
-// Matches macOS SF Symbol `flowchart` shared by ActivityRail and Pad sidebar rows/menus.
-export function PadFlowchartSymbol({ className = 'ax-sf-flowchart', size, strokeWidth = 1.32 }: { className?: string; size?: number; strokeWidth?: number }) {
-  return <svg className={className} width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" focusable="false">
-    <rect x="1.8" y="1.55" width="16.4" height="4.65" rx="1.15" />
-    <rect x="1.8" y="9.05" width="16.4" height="4.65" rx="1.15" />
-    <path d="M10 6.2V9.05M10 13.7V16.65" />
-    <path fill="currentColor" stroke="currentColor" strokeWidth=".65" d="M8.1 16.4h3.8L10 18.85Z" />
-  </svg>;
+/** Node-flow canvas: two connected nodes, the same mark the rail uses. */
+export function PadFlowchartSymbol({ className = 'ax-sf-flowchart', size, strokeWidth = 1.7 }: { className?: string; size?: number; strokeWidth?: number }) {
+  return <Workflow className={className} size={size ?? 15} strokeWidth={strokeWidth} aria-hidden="true" focusable="false" />;
 }
-export function CodeDiagramSymbol({ className = 'ax-sf-flowchart', size, strokeWidth = 1.45 }: { className?: string; size?: number; strokeWidth?: number }) {
-  return <svg className={className} width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" focusable="false">
-    <rect x="2.1" y="2.4" width="15.8" height="15.2" rx="2.6" />
-    <path d="M7.6 7.4L5.1 10l2.5 2.6M12.4 7.4l2.5 2.6-2.5 2.6M10.7 6.8l-1.4 6.4" />
-  </svg>;
+/** Code-driven page: braces read as code at 14-15 px where `</>` turns to mush. */
+export function CodeDiagramSymbol({ className = 'ax-sf-flowchart', size, strokeWidth = 1.7 }: { className?: string; size?: number; strokeWidth?: number }) {
+  return <Braces className={className} size={size ?? 15} strokeWidth={strokeWidth} aria-hidden="true" focusable="false" />;
 }
-// Matches macOS SF Symbol `square.and.arrow.down` used in the Pad sidebar header.
-export function SquareAndArrowDownSymbol({ className = 'ax-sf-import', size, strokeWidth = 1.48 }: { className?: string; size?: number; strokeWidth?: number }) {
-  const height = size ? Number((size * 19 / 16.5).toFixed(2)) : undefined;
-  return <svg className={className} width={size} height={height} viewBox="0 0 16.5 19" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M5.4 6.55H3.9A2.3 2.3 0 0 0 1.6 8.85V15.2A2.3 2.3 0 0 0 3.9 17.5H12.6A2.3 2.3 0 0 0 14.9 15.2V8.85A2.3 2.3 0 0 0 12.6 6.55H11.1" />
-    <path d="M8.25 1.55V12.1M5.25 9.15L8.25 12.2L11.25 9.15" />
-  </svg>;
+/** Import / download into the library. */
+export function SquareAndArrowDownSymbol({ className = 'ax-sf-import', size, strokeWidth = 1.7 }: { className?: string; size?: number; strokeWidth?: number }) {
+  return <Download className={className} size={size ?? 15} strokeWidth={strokeWidth} aria-hidden="true" />;
 }
-// Matches macOS SF Symbol `ellipsis` (crisp uniform horizontal dots) for sidebar headers.
+/** Horizontal overflow menu (crisp uniform dots). */
 export function EllipsisSymbol({ className = 'ax-sf-ellipsis', size }: { className?: string; size?: number }) {
-  return <svg className={className} width={size} height={size} viewBox="0 0 18 18" fill="currentColor" stroke="none" aria-hidden="true">
-    <circle cx="3.35" cy="9" r="1.42" />
-    <circle cx="9" cy="9" r="1.42" />
-    <circle cx="14.65" cy="9" r="1.42" />
-  </svg>;
+  return <Ellipsis className={className} size={size ?? 16} strokeWidth={2} aria-hidden="true" />;
 }
 // Matches macOS SF Symbol `doc.richtext` for Inspector Block Page button and page icons.
 export function DocRichtextSymbol({ className, size = 12 }: { className?: string; size?: number }) {
-  return <svg className={className} width={size} height={Number((size * 18 / 15).toFixed(2))} viewBox="0 0 15 18" fill="none" stroke="currentColor" aria-hidden="true">
-    <rect x="1.5" y="1.4" width="12" height="15.2" rx="2.1" strokeWidth="1.45" />
-    <path d="M4.2 5.1H6.6M4.2 7.3H6.6" strokeWidth="1.2" strokeLinecap="round" />
-    <rect x="8.2" y="4.5" width="2.9" height="3.3" rx="0.5" strokeWidth="1.05" />
-    <path d="M4.2 10.6H10.9M4.2 13.1H8.8" strokeWidth="1.2" strokeLinecap="round" />
-  </svg>;
+  return <FileText className={className} size={size} strokeWidth={1.7} aria-hidden="true" />;
 }
 export function NoteTextSymbol({ className = 'ax-sidebar-row-icon is-note', size }: { className?: string; size?: number }) {
-  return <svg className={className} width={size} height={size ? Math.round(size * 16 / 18) : undefined} viewBox="0 0 18 16" fill="none" stroke="currentColor" aria-hidden="true">
-    <rect x="1.55" y="1.75" width="14.9" height="12.5" rx="2.1" strokeWidth="1.42" />
-    <path d="M1.85 3.6C1.85 2.66 2.61 1.9 3.55 1.9H14.45C15.39 1.9 16.15 2.66 16.15 3.6V5.15H1.85V3.6Z" fill="currentColor" stroke="none" />
-    <path d="M4.25 7.75H13.75M4.25 9.95H13.75M4.25 12.1H9.8" strokeWidth="1.2" strokeLinecap="round" />
-  </svg>;
+  return <FileText className={className} size={size ?? 15} strokeWidth={1.7} aria-hidden="true" />;
 }
 export function DocTextSymbol({ className = 'ax-sidebar-row-icon is-doc', size }: { className?: string; size?: number }) {
-  return <svg className={className} width={size} height={size ? Math.round(size * 18 / 16) : undefined} viewBox="0 0 16 18" fill="none" stroke="currentColor" aria-hidden="true">
-    <path d="M4.15 1.65H9.55L13.5 5.6V14.35C13.5 15.45 12.6 16.35 11.5 16.35H4.15C3.05 16.35 2.15 15.45 2.15 14.35V3.65C2.15 2.55 3.05 1.65 4.15 1.65Z" strokeWidth="1.4" strokeLinejoin="round" />
-    <path d="M9.4 1.75V4.65C9.4 5.26 9.89 5.75 10.5 5.75H13.4" strokeWidth="1.28" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M4.85 8.9H10.8M4.85 11.25H10.8M4.85 13.6H8.3" strokeWidth="1.18" strokeLinecap="round" />
-  </svg>;
+  return <FileType className={className} size={size ?? 15} strokeWidth={1.7} aria-hidden="true" />;
 }
-/** Block page: softly filled page with a small masonry block motif. */
-export function BlockPageSymbol({ className = 'ax-sidebar-row-icon is-doc is-block-page' }: { className?: string; size?: number }) {
-  return <svg className={className} viewBox="0 0 16 18" fill="none" aria-hidden="true">
-    <path d="M3.55 1.5H9.65L13.9 5.75V15.45C13.9 16.5 13.05 17.35 12 17.35H3.55C2.5 17.35 1.65 16.5 1.65 15.45V3.4C1.65 2.35 2.5 1.5 3.55 1.5Z" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
-    <path d="M9.45 1.62V4.7C9.45 5.3 9.93 5.78 10.53 5.78H13.7" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-    <rect x="4.15" y="8.05" width="6" height="1.65" rx="0.78" fill="currentColor" fillOpacity="0.82" />
-    <rect x="4.15" y="11.15" width="2.65" height="2.65" rx="0.72" fill="currentColor" fillOpacity="0.46" />
-    <rect x="7.5" y="11.15" width="2.65" height="2.65" rx="0.72" fill="currentColor" fillOpacity="0.86" />
-  </svg>;
+/** Block page: the page metaphor reads best as a sticky note in the same icon family. */
+export function BlockPageSymbol({ className = 'ax-sidebar-row-icon is-doc is-block-page', size }: { className?: string; size?: number }) {
+  return <StickyNote className={className} size={size ?? 15} strokeWidth={1.7} aria-hidden="true" />;
 }
-/** Imported HTML document: a softly filled page with a crisp `</>` mark. */
+/** Imported HTML document: page with a crisp code mark. */
 function HtmlFileSymbol({ className = 'ax-sidebar-row-icon is-doc is-origin-html' }: { className?: string }) {
-  return <svg className={className} viewBox="0 0 16 18" fill="none" aria-hidden="true">
-    <path d="M3.55 1.5H9.65L13.9 5.75V15.55C13.9 16.57 13.07 17.4 12.05 17.4H3.55C2.53 17.4 1.7 16.57 1.7 15.55V3.35C1.7 2.33 2.53 1.5 3.55 1.5Z" fill="currentColor" fillOpacity="0.17" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
-    <path d="M9.45 1.62V4.72C9.45 5.32 9.93 5.8 10.53 5.8H13.7" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M6.05 9.45L4.3 11.2L6.05 12.95M9.95 9.45L11.7 11.2L9.95 12.95" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M8.85 8.7L7.15 13.7" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
-  </svg>;
+  return <FileCode2 className={className} size={15} strokeWidth={1.7} aria-hidden="true" />;
 }
-/** Imported Markdown document: page with an M↓ mark. */
+/** Imported Markdown document. */
 function MarkdownFileSymbol({ className = 'ax-sidebar-row-icon is-doc is-origin-markdown' }: { className?: string }) {
-  return <svg className={className} viewBox="0 0 16 18" fill="none" stroke="currentColor" aria-hidden="true">
-    <path d="M4.15 1.65H9.55L13.5 5.6V14.35C13.5 15.45 12.6 16.35 11.5 16.35H4.15C3.05 16.35 2.15 15.45 2.15 14.35V3.65C2.15 2.55 3.05 1.65 4.15 1.65Z" strokeWidth="1.4" strokeLinejoin="round" />
-    <path d="M9.4 1.75V4.65C9.4 5.26 9.89 5.75 10.5 5.75H13.4" strokeWidth="1.28" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M4.25 13.1V9.05L6.25 11.35L8.25 9.05V13.1" strokeWidth="1.18" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M10.75 9.05V13.2M9.45 11.95L10.75 13.3L12.05 11.95" strokeWidth="1.18" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>;
+  return <FileCode className={className} size={15} strokeWidth={1.7} aria-hidden="true" />;
 }
 function LockDocSymbol({ className = 'ax-sidebar-row-icon is-doc is-note' }: { className?: string }) {
-  return <svg className={className} viewBox="0 0 16 18" fill="none" stroke="currentColor" aria-hidden="true">
-    <path d="M4.15 1.65H9.55L13.5 5.6V14.35C13.5 15.45 12.6 16.35 11.5 16.35H4.15C3.05 16.35 2.15 15.45 2.15 14.35V3.65C2.15 2.55 3.05 1.65 4.15 1.65Z" strokeWidth="1.4" strokeLinejoin="round" />
-    <path d="M9.4 1.75V4.65C9.4 5.26 9.89 5.75 10.5 5.75H13.4" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
-    <rect x="5.2" y="10.2" width="5.2" height="3.9" rx="0.9" fill="currentColor" stroke="none" />
-    <path d="M6.25 10.2V9.1C6.25 8.24 6.94 7.55 7.8 7.55C8.66 7.55 9.35 8.24 9.35 9.1V10.2" strokeWidth="1.2" strokeLinecap="round" />
-  </svg>;
+  return <FileLock className={className} size={15} strokeWidth={1.7} aria-hidden="true" />;
 }
 export function DisclosureChevronSymbol({ expanded }: { expanded: boolean }) {
-  return <svg className={'ax-tree-chevron-icon' + (expanded ? ' is-expanded' : '')} viewBox="0 0 8 12" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M1.85 1.85L6.05 6L1.85 10.15" />
-  </svg>;
+  return <ChevronRight className={'ax-tree-chevron-icon' + (expanded ? ' is-expanded' : '')} size={11} strokeWidth={2.5} aria-hidden="true" />;
 }
-export function SidebarLeftSymbol({ size = 16.5, strokeWidth = 1.55 }: { size?: number; strokeWidth?: number }) {
-  const dashWidth = Math.max(1.1, strokeWidth - 0.18);
-  return <svg width={+(size * 1.15).toFixed(2)} height={+(size * 0.92).toFixed(2)} viewBox="0 0 20 16" fill="none" stroke="currentColor" strokeLinejoin="round" aria-hidden="true">
-    <rect x="1.5" y="1.75" width="17" height="12.5" rx="2.75" strokeWidth={strokeWidth} />
-    <line x1="7.25" y1="2.1" x2="7.25" y2="13.9" strokeWidth={dashWidth} />
-    <path d="M3.45 5.15H5.25M3.45 8H5.25M3.45 10.85H5.25" strokeWidth={dashWidth} strokeLinecap="round" />
-  </svg>;
+/** Sidebar / inspector visibility toggle. */
+export function SidebarLeftSymbol({ size = 16.5, strokeWidth = 1.7 }: { size?: number; strokeWidth?: number }) {
+  return <PanelLeft size={size} strokeWidth={strokeWidth} aria-hidden="true" />;
 }
-export function ArrowTriangleBranchSymbol({ size = 12, strokeWidth = 1.38 }: { size?: number; strokeWidth?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M7 12.1V7.35" />
-    <path d="M7 7.55C7 5.8 5.25 4.95 3.35 2.75" />
-    <path d="M7 7.55C7 5.8 8.75 4.95 10.65 2.75" />
-    <path d="M2.55 5.05L3.2 2.45L5.7 3.15" />
-    <path d="M8.3 3.15L10.8 2.45L11.45 5.05" />
-  </svg>;
+/** Backlinks: incoming links fold into the current note. */
+export function ArrowTriangleBranchSymbol({ size = 12, strokeWidth = 1.8 }: { size?: number; strokeWidth?: number }) {
+  return <CornerDownRight size={size} strokeWidth={strokeWidth} aria-hidden="true" />;
 }
-export function HandRaisedSymbol({ size = 15, strokeWidth = 1.55 }: { size?: number; strokeWidth?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M6.3 9.2V4.15A1.05 1.05 0 0 1 8.4 4.15V8.35" />
-    <path d="M8.4 8.35V3.05A1.05 1.05 0 0 1 10.5 3.05V8.35" />
-    <path d="M10.5 8.35V4.05A1.05 1.05 0 0 1 12.6 4.05V9.1" />
-    <path d="M12.6 8.85V5.75A1 1 0 0 1 14.6 5.75V10.65C14.6 13.7 12.45 15.85 9.35 15.85C6.55 15.85 4.65 14.1 3.7 11.45L2.95 9.25A1.05 1.05 0 0 1 4.88 8.42L6.3 10.55" />
-  </svg>;
+export function HandRaisedSymbol({ size = 15, strokeWidth = 1.7 }: { size?: number; strokeWidth?: number }) {
+  return <Hand size={size} strokeWidth={strokeWidth} aria-hidden="true" />;
 }
-export function CurvedConnectorSymbol({ size = 15, strokeWidth = 1.55 }: { size?: number; strokeWidth?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="4.5" cy="4.25" r="2.05" />
-    <circle cx="13.5" cy="13.75" r="2.05" />
-    <path d="M4.5 6.3C4.5 10.65 13.5 7.35 13.5 11.7" />
-  </svg>;
+export function CurvedConnectorSymbol({ size = 15, strokeWidth = 1.7 }: { size?: number; strokeWidth?: number }) {
+  return <Spline size={size} strokeWidth={strokeWidth} aria-hidden="true" />;
 }
-export function PaintbrushPointedSymbol({ size = 14.5, strokeWidth = 1.5 }: { size?: number; strokeWidth?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M15.45 2.55C14.78 1.88 13.68 1.98 12.92 2.74L7.72 8.48L9.52 10.28L15.26 5.08C16.02 4.32 16.12 3.22 15.45 2.55Z" />
-    <path d="M7.72 8.48L6.52 9.68L8.32 11.48L9.52 10.28" />
-    <path d="M6.52 9.68C5.25 9.6 4.18 10.42 3.85 11.7C3.58 12.74 3.35 14.08 2.15 14.9C3.48 15.62 5.45 15.65 6.82 14.68C7.9 13.9 8.42 12.74 8.32 11.48" />
-  </svg>;
+export function PaintbrushPointedSymbol({ size = 14.5, strokeWidth = 1.7 }: { size?: number; strokeWidth?: number }) {
+  return <Paintbrush size={size} strokeWidth={strokeWidth} aria-hidden="true" />;
 }
+/** Soft pastel chip hue per document type (Feishu-style colourful glyphs). */
+function rowIconTone(row: Pick<TreeRow, 'kind' | 'icon' | 'isLocked'>, trimmed: string): string | null {
+  // Emoji icons render as-is on a transparent chip.
+  if (trimmed && /[^\x00-\x7F]/.test(trimmed) && !trimmed.includes('.')) return null;
+  if (row.isLocked) return 'slate';
+  if (row.kind === 'folder') return 'amber';
+  if (row.kind === 'notes') return 'blue';
+  switch (trimmed) {
+    case 'origin.html': return 'orange';
+    case 'origin.markdown': return 'blue';
+    case 'origin.text': return 'slate';
+    case 'origin.rtf': return 'teal';
+    case 'origin.json': return 'violet';
+    case 'square.stack.3d.up': return 'violet';
+    case 'studio.html': return 'orange';
+    case 'studio.markdown': return 'blue';
+    case 'studio.svg': return 'violet';
+    case 'studio.latex': return 'teal';
+    case 'studio.slides': return 'coral';
+    case 'studio.data': return 'green';
+    default: break;
+  }
+  if (row.kind === 'notion') return ['', 'doc', 'doc.text', 'doc.richtext', 'note.text'].includes(trimmed) ? 'green' : 'slate';
+  return 'slate';
+}
+
 export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocked'> }) {
   const trimmed = row.icon.trim();
+  const tone = rowIconTone(row, trimmed);
   const isNote = row.kind === 'notes';
   const isBlockPage = row.kind === 'notion';
   let glyph: ReactNode;
@@ -231,7 +160,7 @@ export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocke
   } else {
     glyph = <DocTextSymbol />;
   }
-  return <span className="ax-sidebar-row-icon-box" aria-hidden="true">{glyph}</span>;
+  return <span className={'ax-sidebar-row-icon-box' + (tone ? ' ax-tone-' + tone : ' is-emoji')} aria-hidden="true">{glyph}</span>;
 }
 export interface MenuAnchor {
   left: number; top: number; bottom: number; right?: number;

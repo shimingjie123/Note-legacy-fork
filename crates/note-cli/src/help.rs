@@ -116,6 +116,7 @@ const SETTINGS:&str=r#"USAGE: note settings get
 Keys: appearance,accentColorHex,defaultSort,sortDirection,groupByDate,newNoteStartsWith,
 defaultFontSize,zoomScale,sortCheckedItemsToBottom,enableMarkdownShortcuts,
 enableMathNotes,showWordCountBar,useBiometricsForLockedNotes,autoLockMinutes,taskCompletionGraceDelay.
+appearance: system|light|dark|eyecare-green|eyecare-warm|eyecare-mist|eyecare-night|feishu.
 "#;
 const CANVAS:&str=r#"USAGE: note canvas <action> [options]
   list [--kind all|mindmap|diagram]

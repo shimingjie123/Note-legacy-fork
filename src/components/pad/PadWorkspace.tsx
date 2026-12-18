@@ -544,14 +544,18 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
   // both open, the native sidebar is docked directly beneath the dock's top panel
   // instead of forming a second column. Forward live width + top-panel height so
   // the embedded frame can line its sidebar up (and follow dock drags/tab swaps).
-  const drawerMerged = shapeDockOpen && state.advancedShapesOpen && !unavailable && Boolean(state.diagram) && !narrow;
+  // `armed` tells the frame a dock is present even before the drawer opens, so the
+  // native sidebar stays hidden until the host has shifted the frame and sent its
+  // geometry instead of flashing once over the canvas area.
+  const drawerMergeable = shapeDockOpen && !unavailable && Boolean(state.diagram) && !narrow;
+  const drawerMerged = drawerMergeable && state.advancedShapesOpen;
   useLayoutEffect(() => {
     const stageEl = stage.current;
     if (!stageEl) return;
     const findFrame = () => canvas.current?.querySelector<HTMLIFrameElement>('iframe.pad-drawio-frame') ?? null;
     if (!drawerMerged) {
       stageEl.style.removeProperty('--pad-dock-w');
-      postDrawioDockUnderlay(findFrame(), { merged: false, width: 0, top: 0 });
+      postDrawioDockUnderlay(findFrame(), { merged: false, armed: drawerMergeable, width: 0, top: 0 });
       return;
     }
     const panel = stageEl.querySelector<HTMLElement>(':scope > .pad-shape-dock');
@@ -567,7 +571,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
       stageEl.style.setProperty('--pad-dock-w', `${width}px`);
       if (last.sent && width === last.width && top === last.top) return;
       last = { width, top, sent: true };
-      postDrawioDockUnderlay(findFrame(), { merged: true, width, top });
+      postDrawioDockUnderlay(findFrame(), { merged: true, armed: true, width, top });
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
     measure();
@@ -583,7 +587,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
       observer.disconnect();
       frameEl?.removeEventListener('load', resend);
     };
-  }, [drawerMerged, state.frameRevision, state.visualReady, frameKey, narrow]);
+  }, [drawerMerged, drawerMergeable, state.frameRevision, state.visualReady, frameKey, narrow]);
 
   if (isCodeDiagram && state.diagram) {
     const saveCodeConflictCopy = async () => {

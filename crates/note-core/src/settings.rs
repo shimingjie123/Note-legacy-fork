@@ -40,11 +40,32 @@ pub(crate) fn load(conn: &Connection) -> Result<Value> {
         let Ok(stored) = serde_json::from_slice::<Value>(&bytes) else { return Ok(value); };
         if util::merge_object(&mut value, &stored).is_err() { return Ok(defaults()); }
     }
-    if normalize(&mut value).is_err() { return Ok(defaults()); }
+    if normalize_with(&mut value, true).is_err() { return Ok(defaults()); }
     Ok(value)
 }
 
+/// Appearance values the store accepts: the three base modes plus the curated
+/// reading palettes shipped by the desktop UI. Native window chrome only knows
+/// light / dark / system, so the UI resolves palettes before calling
+/// `set_window_theme`; the store keeps the user's original choice.
+pub(crate) const APPEARANCES: &[&str] = &[
+    "system",
+    "light",
+    "dark",
+    "eyecare-green",
+    "eyecare-warm",
+    "eyecare-mist",
+    "eyecare-night",
+    "feishu",
+];
+
 fn normalize(value: &mut Value) -> Result<()> {
+    normalize_with(value, false)
+}
+
+/// `load` repairs an unrecognised appearance instead of falling back to *all*
+/// defaults, so a single stale value can never wipe the rest of the settings.
+fn normalize_with(value: &mut Value, repair_appearance: bool) -> Result<()> {
     let fallback = defaults();
     if let Some(fields) = fallback.as_object() {
         for (key,default) in fields {
@@ -60,8 +81,12 @@ fn normalize(value: &mut Value) -> Result<()> {
         }
     }
     let appearance = value["appearance"].as_str().unwrap_or("light");
-    if !["system", "light", "dark"].contains(&appearance) {
-        return Err(Error::Message("Unknown appearance".into()));
+    if !APPEARANCES.contains(&appearance) {
+        if repair_appearance {
+            value["appearance"] = json!("system");
+        } else {
+            return Err(Error::Message("Unknown appearance".into()));
+        }
     }
     let zoom = value["zoomScale"].as_f64().unwrap_or(1.0);
     value["zoomScale"] = json!((zoom.clamp(0.7, 2.0) * 100.0).round() / 100.0);
@@ -83,5 +108,35 @@ pub(crate) fn execute(conn: &Connection, operation: &str, payload: &Value) -> Re
             Ok(current)
         }
         _ => Err(Error::Message(format!("Unknown settings operation: {operation}"))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn curated_appearances_are_accepted_by_update_validation() {
+        for appearance in APPEARANCES {
+            let mut value = defaults();
+            value["appearance"] = json!(appearance);
+            assert!(normalize(&mut value).is_ok(), "{appearance} should be accepted");
+            assert_eq!(value["appearance"], json!(appearance));
+        }
+        let mut value = defaults();
+        value["appearance"] = json!("no-such-theme");
+        assert!(normalize(&mut value).is_err());
+    }
+
+    #[test]
+    fn loading_repairs_an_unknown_appearance_without_dropping_other_settings() {
+        let mut value = defaults();
+        value["appearance"] = json!("legacy-theme");
+        value["zoomScale"] = json!(1.25);
+        value["enableMathNotes"] = json!(false);
+        assert!(normalize_with(&mut value, true).is_ok());
+        assert_eq!(value["appearance"], json!("system"));
+        assert_eq!(value["zoomScale"], json!(1.25));
+        assert_eq!(value["enableMathNotes"], json!(false));
     }
 }

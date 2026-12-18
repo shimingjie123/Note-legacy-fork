@@ -17,7 +17,8 @@ import { withWorkspaceWriteBarrier } from '../../store';
 import { useLanguage } from '../common/useLanguage';
 import { isMac, message, primaryKey } from '../common/models';
 import type { AppPreferences } from '../common/models';
-import { contrastingAccentColor } from '../../styles/theme';
+import { contrastingAccentColor, THEME_OPTIONS, themeAccent } from '../../styles/theme';
+import type { ThemePreference } from '../../styles/theme';
 import { SettingsPicker, SettingsSlider } from './SettingsControls';
 import { UpdateSection } from './UpdateSection';
 import './settings.css';
@@ -77,6 +78,48 @@ function Segmented({ label, value, options, onChange }: {
     {options.map((option, index) => <button type="button" role="radio" key={option.value}
       aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1}
       onClick={() => onChange(option.value)} onKeyDown={(event) => selectByKey(event, index)}>{option.label}</button>)}
+  </div>;
+}
+
+function ThemeCards({ label, value, onChange }: {
+  label: string; value: ThemePreference; onChange: (value: ThemePreference) => void;
+}) {
+  const t = useLanguage();
+  const groups = [
+    { key: 'base' as const, zh: '基础外观', en: 'Basics' },
+    { key: 'eyecare' as const, zh: '护眼主题', en: 'Eye-care Palettes' },
+    { key: 'featured' as const, zh: '精选主题', en: 'Featured' },
+  ];
+  return <div className="ax-theme-picker" role="radiogroup" aria-label={label}>
+    {groups.map(group => {
+      const options = THEME_OPTIONS.filter(option => option.group === group.key);
+      if (!options.length) return null;
+      return <div key={group.key} className="ax-theme-group">
+        <span className="ax-theme-group-title">{t(group.zh, group.en)}</span>
+        <div className="ax-theme-grid">
+          {options.map(option => {
+            const selected = value === option.id;
+            const [canvas, panel, ink, accent] = option.preview;
+            return <button key={option.id} type="button" role="radio" aria-checked={selected}
+              className={'ax-theme-card' + (selected ? ' is-selected' : '')} title={t(option.descZh, option.descEn)}
+              onClick={() => onChange(option.id)}>
+              <span className="ax-theme-swatch" style={{ background: canvas }} aria-hidden="true">
+                <span className="ax-theme-swatch-rail" style={{ background: panel }} />
+                <span className="ax-theme-swatch-lines">
+                  <i style={{ background: ink }} /><i style={{ background: ink, opacity: 0.5 }} /><i style={{ background: accent, width: '56%' }} />
+                </span>
+                <span className="ax-theme-swatch-dot" style={{ background: accent }} />
+              </span>
+              <span className="ax-theme-card-meta">
+                <strong>{t(option.labelZh, option.labelEn)}</strong>
+                <small>{t(option.descZh, option.descEn)}</small>
+              </span>
+              {selected && <span className="ax-theme-check" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}
+            </button>;
+          })}
+        </div>
+      </div>;
+    })}
   </div>;
 }
 
@@ -242,20 +285,20 @@ export function SettingsPanel({ standalone = false, authentication, value, error
             </Row>
           </Section>
           <Section title={t('外观', 'Appearance')}>
-            <Row title={t('主题', 'Theme')}>
-              <Segmented label={t('主题', 'Theme')} value={value.appearance}
-                options={[{ value: 'system', label: t('跟随系统', 'System') }, { value: 'light', label: t('浅色', 'Light') }, { value: 'dark', label: t('深色', 'Dark') }]}
-                onChange={(appearance) => change({ appearance })} />
-            </Row>
+            <div className="ax-setting-row ax-theme-row"><div><span>{t('主题', 'Theme')}</span><small>{t('护眼配色与精选主题；不同主题会搭配专属强调色。', 'Eye-care palettes and featured looks; themed palettes pair their own accent color.')}</small></div></div>
+            <ThemeCards label={t('主题', 'Theme')} value={value.appearance} onChange={(appearance) => change({ appearance })} />
             <Row title={t('强调色', 'Accent Color')}>
-              <div className="ax-settings-accents" role="group" aria-label={t('强调色', 'Accent Color')}>
+              {themeAccent(value.appearance) ? <span className="ax-theme-accent-note">
+                <span className="ax-theme-accent-dot" style={{ background: themeAccent(value.appearance)! }} />
+                {t('当前主题使用配套强调色；切换为浅色 / 深色后可按下方色板自定义。', 'This theme uses its paired accent; switch to Light or Dark to pick from the swatches below.')}
+              </span> : <div className="ax-settings-accents" role="group" aria-label={t('强调色', 'Accent Color')}>
                 {accents.map(({ hex, label }) => <button type="button" key={hex} title={label} aria-label={label}
                   aria-pressed={value.accentColorHex.toUpperCase() === hex} onClick={() => change({ accentColorHex: hex })}>
                   <span style={{ background: hex, color: contrastingAccentColor(hex) }}>
                     {value.accentColorHex.toUpperCase() === hex && <Check size={9} strokeWidth={3} aria-hidden="true" />}
                   </span>
                 </button>)}
-              </div>
+              </div>}
             </Row>
           </Section>
           <Section title={t('笔记列表', 'Note List')}>

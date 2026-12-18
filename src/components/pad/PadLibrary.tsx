@@ -1,20 +1,13 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent } from 'react';
 import {
-  Activity, ArrowUpToLine, BarChart3, Blocks, Box, ChevronDown, Clock, Cpu,
-  Database, GitBranch, GitCommitHorizontal, Grid2X2, Layers3, ListChecks,
-  MoreHorizontal, Network, Pencil, PieChart, Plus, Route, Search, ShieldCheck,
-  Trash2, Users, WandSparkles, Workflow, X,
+  ArrowUpToLine, MoreHorizontal, Pencil, Plus, Search, Trash2, WandSparkles, X,
 } from 'lucide-react';
 import { useResource } from '../common/useResource';
 import {
   anchorAt, CodeDiagramSymbol, DisclosureChevronSymbol, EllipsisSymbol, FolderBadgePlusSymbol, FolderSymbol,
   PadFlowchartSymbol, SidebarMenu, SquareAndArrowDownSymbol,
 } from '../sidebar/ui';
-import {
-  getPadDiagramSpec, PAD_CODE_DIAGRAM_SPECS, PAD_DIAGRAM_CATEGORIES, starterPadDiagramCode,
-} from './padDiagramCatalog';
-import type { PadCodeDiagramType } from './padDiagramCatalog';
 import type { MenuAnchor, SidebarMenuItem } from '../sidebar/ui';
 import {
   buildLibraryTree, canDropLibraryRow, handleLibraryTreeKeyDown, useLibraryDrag, useRestoreDeleteFocus,
@@ -47,7 +40,7 @@ interface DeleteTarget extends Row { acknowledged: { updatedAt: number } }
 interface OpenMenu {
   anchor: MenuAnchor;
   row: Row | null;
-  mode: 'header' | 'diagrams' | 'row' | 'quickAdd' | 'rootArea';
+  mode: 'header' | 'row' | 'quickAdd' | 'rootArea';
 }
 export interface PadLibraryProps { selectedId?: string | null; onSelect?: (id: string | null) => void }
 
@@ -82,7 +75,7 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
   const tree = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const pendingDeleteFocusId = useRef<string | null | undefined>(undefined);
-  const menuOpenForNote = menu?.mode === 'header' || menu?.mode === 'diagrams' || menu?.mode === 'quickAdd' || menu?.mode === 'row';
+  const menuOpenForNote = menu?.mode === 'header' || menu?.mode === 'quickAdd' || menu?.mode === 'row';
   const { data: activeNote } = useResource<PadNoteSummary>('note.get', { id: activeNoteId }, 0, Boolean(activeNoteId && menuOpenForNote));
 
   const setFocusKey = (key: string | null) => { focusedKeyRef.current = key; setFocusedKey(key); };
@@ -107,8 +100,10 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
     const [nextDiagrams, nextFolders] = await Promise.all([padApi.list(), request<PadFolder[]>('canvas.folder.list')]);
     assertPadStore(store);
     if (!alive.current || generation !== loadGeneration.current) return false;
-    catalog.current = { diagrams: nextDiagrams, folders: nextFolders };
-    setDiagrams(nextDiagrams); setFolders(nextFolders);
+    // Code diagrams (Mermaid) live in the 代码页面 section; the 流程图 library only lists canvas pads.
+    const visibleDiagrams = nextDiagrams.filter((entry) => (entry.padKind ?? 'drawio') !== 'code');
+    catalog.current = { diagrams: visibleDiagrams, folders: nextFolders };
+    setDiagrams(visibleDiagrams); setFolders(nextFolders);
     if (!renameDraft.current) setError('');
     return true;
   }, []);
@@ -330,28 +325,6 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
     });
   });
 
-  const createCodeDiagram = (
-    dest: { padFolderId: string | null; parentDiagramId: string | null },
-    diagramType: PadCodeDiagramType,
-  ) => act(async () => {
-    const store = padStoreVersion();
-    const isChinese = language === 'zh';
-    const spec = getPadDiagramSpec(diagramType);
-    const title = isChinese ? spec.defaultTitleZh : spec.defaultTitleEn;
-    const code = starterPadDiagramCode(diagramType, isChinese);
-    await withWorkspaceWriteBarrier(async () => {
-      assertPadStore(store); if (!alive.current) return;
-      setShowSearch(false); setQuery('');
-      const value = await padApi.createCodeDiagram(title, diagramType, code, dest.padFolderId, dest.parentDiagramId);
-      assertPadStore(store); if (!alive.current) return;
-      if (dest.parentDiagramId) expandBranch(diagramKey(dest.parentDiagramId));
-      else if (dest.padFolderId) expandBranch(folderKey(dest.padFolderId));
-      chooseRef.current(value.id);
-      setFocusKey(diagramKey(value.id));
-      await reload(); assertPadStore(store); if (alive.current) refresh();
-    });
-  });
-
   const moveRow = (source: Row, target: Row | null, placement: 'before' | 'after' | 'inside' = 'inside') => act(async () => {
     if (!canDrop(source, target)) return;
     const store = padStoreVersion();
@@ -435,31 +408,6 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
     };
   };
 
-  const diagramTypeIcon = (type: PadCodeDiagramType) => {
-    switch (type) {
-      case 'sequence': return <ListChecks size={14} />;
-      case 'architecture': return <Layers3 size={14} />;
-      case 'flowchart': return <Workflow size={14} />;
-      case 'usecase': return <Users size={14} />;
-      case 'class': return <Box size={14} />;
-      case 'er': return <Database size={14} />;
-      case 'state': return <Activity size={14} />;
-      case 'c4': return <Blocks size={14} />;
-      case 'requirement': return <ShieldCheck size={14} />;
-      case 'git': return <GitBranch size={14} />;
-      case 'gantt': return <BarChart3 size={14} />;
-      case 'timeline': return <Clock size={14} />;
-      case 'packet': return <Cpu size={14} />;
-      case 'block': return <Grid2X2 size={14} />;
-      case 'journey': return <Route size={14} />;
-      case 'quadrant': return <Grid2X2 size={14} />;
-      case 'xychart': return <BarChart3 size={14} />;
-      case 'sankey': return <GitCommitHorizontal size={14} />;
-      case 'pie': return <PieChart size={14} />;
-      default: return <Network size={14} />;
-    }
-  };
-
   const buildTemplateSubmenu = (dest: { padFolderId: string | null; parentDiagramId: string | null }, expandRowKey?: string): SidebarMenuItem[] => [
     { type: 'label', label: t('从精选模板新建', 'New from Template') },
     ...seedTemplates.filter(({ id }) => id !== 'blankCanvas').map(({ id, title, Icon }) => ({
@@ -472,52 +420,13 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
     })),
   ];
 
-  const buildDiagramSubmenu = (
-    dest: { padFolderId: string | null; parentDiagramId: string | null },
-    expandRowKey?: string,
-    includeTemplates = true,
-  ): SidebarMenuItem[] => {
-    const items: SidebarMenuItem[] = [];
-    PAD_DIAGRAM_CATEGORIES.forEach((cat, idx) => {
-      if (idx > 0) items.push({ type: 'separator' });
-      items.push({ type: 'label', label: t(cat.labelZh, cat.labelEn) });
-      for (const spec of PAD_CODE_DIAGRAM_SPECS.filter(s => s.category === cat.id)) {
-        items.push({
-          label: t(spec.labelZh, spec.labelEn),
-          icon: diagramTypeIcon(spec.type),
-          onSelect: () => {
-            if (expandRowKey) expandBranch(expandRowKey);
-            createCodeDiagram(dest, spec.type);
-          },
-        });
-      }
-    });
-    if (includeTemplates) {
-      items.push(
-        { type: 'separator' },
-        {
-          label: t('节点流图模板库', 'Node Flow Templates'),
-          icon: <WandSparkles size={14} />,
-          submenuWidth: 224,
-          children: buildTemplateSubmenu(dest, expandRowKey),
-        },
-      );
-    }
-    return items;
-  };
-
   const menuItems = (): SidebarMenuItem[] => {
     if (!menu) return [];
-    const dest = creationDestination(menu.row, menu.row !== null && !menu.row.folder && (menu.mode === 'quickAdd' || menu.mode === 'diagrams'));
-    if (menu.mode === 'diagrams') {
-      return buildDiagramSubmenu(dest, menu.row?.key);
-    }
     if (menu.mode === 'rootArea') {
       const rootDest = { padFolderId: null, parentDiagramId: null };
       return [
         { label: t('新建文件夹', 'New Folder'), icon: <FolderBadgePlusSymbol size={14} />, onSelect: () => createFolder(null) },
         { label: t('新建画板', 'New Pad'), icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => createDiagram(rootDest) },
-        { label: t('代码绘图', 'Code Diagram'), icon: <CodeDiagramSymbol size={14} strokeWidth={1.5} />, submenuWidth: 232, children: buildDiagramSubmenu(rootDest) },
       ];
     }
     if (menu.mode === 'header') {
@@ -544,7 +453,6 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
       : { padFolderId: row.padFolderId, parentDiagramId: row.id };
     const additions: SidebarMenuItem[] = [
       { label: row.folder ? t('新建画板', 'New Pad') : t('新建子画板', 'New Sub-Pad'), icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => { expandBranch(row.key); createDiagram(childDest); } },
-      { label: row.folder ? t('新建代码绘图', 'New Code Diagram') : t('新建子代码绘图', 'New Sub-Diagram'), icon: <CodeDiagramSymbol size={14} strokeWidth={1.5} />, submenuWidth: 232, children: buildDiagramSubmenu(childDest, row.key, false) },
       { label: t('从模板新建', 'New from Template'), icon: <WandSparkles size={14} />, submenuWidth: 224, children: buildTemplateSubmenu(childDest, row.key) },
     ];
     if (menu.mode === 'quickAdd') {
@@ -583,7 +491,7 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
         .filter((c) => !c.folder && canDrop(row, c))
         .map((target) => ({
           label: target.title.trim() || t('未命名画板', 'Untitled Pad'),
-          icon: target.padKind === 'code' ? <CodeDiagramSymbol size={14} strokeWidth={1.5} /> : <PadFlowchartSymbol size={14} strokeWidth={1.5} />,
+          icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />,
           onSelect: () => moveRow(row, target, 'inside'),
         }));
       if (nestCandidates.length) {
@@ -619,10 +527,6 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
     <div className="ax-sidebar-create-row">
       <button type="button" title={t('新建空白画板', 'New Blank Pad')} onClick={() => createDiagram(creationDestination())}>
         <Plus className="ax-create-plus" strokeWidth={2.4} /><span>{t('新建画板', 'New Pad')}</span>
-      </button>
-      <button type="button" title={t('代码绘制时序图、架构图、流程图、用例图等', 'Code Diagrams (Sequence, Architecture, Flowchart, Use Case...)')} aria-haspopup="menu"
-        onClick={(event) => { const el = event.currentTarget; setMenu(prev => prev?.anchor.trigger === el ? null : { anchor: anchorAt(el), row: null, mode: 'diagrams' }); }}>
-        <Plus className="ax-create-plus" strokeWidth={2.4} /><span>{t('代码绘图', 'Diagram')}</span><ChevronDown size={11} strokeWidth={2.2} style={{ opacity: 0.55, marginLeft: -2 }} />
       </button>
     </div>
     <div className="ax-sidebar-hairline" />
@@ -666,7 +570,7 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
         const selected = renaming ? renaming.key === row.key : focusedKey?.startsWith('folder:') ? focusedKey === row.key : !row.folder && row.id === currentId;
         const target = dropTarget?.key === row.key ? dropTarget.placement : null;
         const title = row.title.trim() || (row.folder ? t('未命名文件夹', 'Untitled Folder') : t('未命名画板', 'Untitled Pad'));
-        const iconNode = <span className="ax-sidebar-row-icon-box" aria-hidden="true">
+        const iconNode = <span className={'ax-sidebar-row-icon-box ' + (row.folder ? 'ax-tone-amber' : row.padKind === 'code' ? 'ax-tone-violet' : 'ax-tone-teal')} aria-hidden="true">
           {row.folder ? <FolderSymbol />
             : row.padKind === 'code' ? <CodeDiagramSymbol className="ax-sidebar-row-icon is-note" strokeWidth={1.45} />
               : <PadFlowchartSymbol className="ax-sidebar-row-icon is-note" strokeWidth={1.36} />}

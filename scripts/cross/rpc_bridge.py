@@ -205,6 +205,10 @@ def build_handler(root: Path, session: RustSession):
 
 
 def main():
+    # See the OSError branch below: on Windows an address-reusing HTTP server
+    # can bind a port another live bridge already owns.
+    if os.name == "nt":
+        ThreadingHTTPServer.allow_reuse_address = False
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
     parser.add_argument("--cli", type=Path)
@@ -227,6 +231,12 @@ def main():
     session = RustSession(cli, database, attachments, database.parent / "rpc-stderr.log")
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), build_handler(root, session))
+    except OSError as error:
+        # Windows honours SO_REUSEADDR by letting a second process bind a port
+        # that is already listening, so a stale bridge silently swallowed every
+        # request of the new session. Refuse to start instead of hijacking.
+        session.close()
+        parser.error(f"Cannot listen on 127.0.0.1:{args.port}: {error}. Stop the other bridge first.")
     except BaseException:
         session.close()
         raise

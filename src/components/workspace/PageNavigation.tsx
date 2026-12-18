@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, FilePlus2, FileText, Folder, House, ListTree, MoreHorizontal, Pin, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Files, FilePlus2, FileText, Folder, House, ListTree, MoreHorizontal, Pin, Plus } from 'lucide-react';
 import { PageBadge } from '../common/PageBadge';
 export { PageBadge } from '../common/PageBadge';
 import type { TreeNode } from '../../types/tree';
@@ -125,9 +125,7 @@ export function SubpageIndex({ entries, readOnly, onCreateChild, creating, ...ro
   const closeAddAnchor = useCallback(() => setAddAnchor(null), []);
   if (!entries.length) return null;
   return <section className="ax-page-child-strip" aria-label={t('子页面索引', 'Subpages')}>
-    <header><svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3.7 2.2V1.7q0-1 1-1h3.5l3 3.1v6q0 1-1 1h-.6M8 1v2q0 .9.9.9h2M.8 4.5q0-1 1-1h3.3l3 3.2v5.6q0 1-1 1H1.8q-1 0-1-1ZM5 3.7V6q0 .8.8.8h2" />
-    </svg><span>{t('子页面索引', 'Subpages')}</span><small>{entries.length}</small>
+    <header><Files size={13} strokeWidth={1.7} aria-hidden="true" /><span>{t('子页面索引', 'Subpages')}</span><small>{entries.length}</small>
       {!readOnly && <button type="button" aria-haspopup="menu" aria-expanded={Boolean(addAnchor)} disabled={creating}
         onClick={event => {
           const el = event.currentTarget;
@@ -148,7 +146,6 @@ export function SubpageIndex({ entries, readOnly, onCreateChild, creating, ...ro
             children: buildPageCreationItems({
               t,
               onCreateBlockPage: () => onCreateChild({ kind: 'notion' }),
-              onCreateStudioPage: kind => onCreateChild({ kind: 'notion', studioKind: kind }),
             }),
           },
         ]}

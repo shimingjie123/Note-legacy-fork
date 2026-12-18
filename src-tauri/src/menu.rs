@@ -28,8 +28,10 @@ pub(crate) fn is_english(app: &AppHandle) -> bool {
 
 pub(crate) fn parse_theme(appearance: &str) -> Option<tauri::Theme> {
     match appearance.trim().to_ascii_lowercase().as_str() {
-        "dark" => Some(tauri::Theme::Dark),
-        "light" => Some(tauri::Theme::Light),
+        // Curated palettes resolve to the window chrome they sit on: the night
+        // ink theme is dark, every other reading palette is a light surface.
+        "dark" | "eyecare-night" => Some(tauri::Theme::Dark),
+        "light" | "eyecare-green" | "eyecare-warm" | "eyecare-mist" | "feishu" => Some(tauri::Theme::Light),
         _ => None,
     }
 }

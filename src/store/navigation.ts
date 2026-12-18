@@ -97,6 +97,7 @@ export function pruneNavigation(
 export function emptySectionSelections(): Record<WorkspaceSection, string | null> {
   return {
     notes: null,
+    code: null,
     pad: null,
     map: null,
     pages: null,

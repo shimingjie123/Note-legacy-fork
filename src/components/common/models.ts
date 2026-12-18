@@ -1,4 +1,6 @@
 import { getPlatform, primaryModifier } from '../../api/platform';
+import { normalizeThemePreference } from '../../styles/theme';
+import type { ThemePreference } from '../../styles/theme';
 import { isEnglishDocument } from './useLanguage';
 
 export type RecordValue = Record<string, unknown>;
@@ -49,7 +51,7 @@ export function noteRecord(value: unknown): NoteRecord {
   };
 }
 export interface AppPreferences extends RecordValue {
-  appearance: 'system' | 'light' | 'dark'; accentColorHex: string; language: string;
+  appearance: ThemePreference; accentColorHex: string; language: string;
   defaultFontSize: number; zoomScale: number; showWordCountBar: boolean;
   newNoteStartsWith: string; defaultSort: string; sortDirection: string;
   groupByDate: boolean; sortCheckedItemsToBottom: boolean;
@@ -68,7 +70,7 @@ export function preferences(value: unknown): AppPreferences {
   const merged = { ...defaultPreferences, ...source };
   return {
     ...merged,
-    appearance: ['system', 'light', 'dark'].includes(text(merged.appearance)) ? merged.appearance : 'light',
+    appearance: normalizeThemePreference(merged.appearance),
     defaultFontSize: Math.min(28, Math.max(12, numeric(merged.defaultFontSize, 15.5))),
     zoomScale: Math.min(2, Math.max(0.7, numeric(merged.zoomScale, 1))),
   } as AppPreferences;

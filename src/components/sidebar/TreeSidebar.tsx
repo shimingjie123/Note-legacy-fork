@@ -5,8 +5,6 @@ import { openNoteSource, request } from '../../api';
 import { formatForDisplay } from '../common/formulaDisplay';
 import { FileName } from '../common/fileTypes';
 import { makeRichText } from '../editor/model';
-import { createStudioPageInit } from '../workspace/studioPageCatalog';
-import type { StudioPageKind } from '../workspace/studioPageCatalog';
 import { buildPageCreationItems } from './pageMenuItems';
 import { afterWorkspaceInert, isTextEditingTarget, registerWorkspaceCommand, useWorkspaceStore } from '../../store';
 import type { SidebarProps } from './props';
@@ -246,19 +244,6 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
       onSelect(ref.id, ref.kind);
     });
   };
-  const createStudioPage = (studioKind: StudioPageKind, destination = destinationFor(selectedRow)) => {
-    void run(async () => {
-      const isChinese = l('中文', 'EN') === '中文';
-      const init = createStudioPageInit(studioKind, isChinese);
-      const ref = await sidebarApi.createPage('notion', destination, init.title, undefined, {
-        icon: init.icon,
-        properties: init.properties,
-        blocks: init.blocks,
-      });
-      if (!isCurrent()) return;
-      onSelect(ref.id, ref.kind);
-    });
-  };
   const createStandaloneDatabase = (destination = destinationFor(selectedRow)) => {
     void run(async () => {
       const folderId = 'folderId' in destination ? destination.folderId : data.defaultFolderId;
@@ -446,7 +431,6 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
     buildPageCreationItems({
       t: l,
       onCreateBlockPage: () => { if (expandRowKey) expandBranch(expandRowKey); create('notion', targetDest); },
-      onCreateStudioPage: (kind) => { if (expandRowKey) expandBranch(expandRowKey); createStudioPage(kind, targetDest); },
       onCreateDatabase: includeDatabase ? () => createStandaloneDatabase(targetDest) : undefined,
     });
 

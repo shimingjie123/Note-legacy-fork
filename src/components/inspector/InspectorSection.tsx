@@ -1,28 +1,17 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronRight, Frame, RefreshCw, Waypoints } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import { PadFlowchartSymbol } from '../sidebar/ui';
 
 export function GraphCluster({ filled = false }: { filled?: boolean }) {
-  return <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" className={filled ? undefined : 'ax-inspector-section-icon'}
-    stroke="currentColor" strokeWidth="1.4" fill={filled ? 'currentColor' : 'none'}>
-    <circle cx="7" cy="7" r="1.35" />
-    <circle cx="7" cy="2.6" r="1.35" /><circle cx="7" cy="11.4" r="1.35" />
-    <circle cx="3.2" cy="4.8" r="1.35" /><circle cx="3.2" cy="9.2" r="1.35" />
-    <circle cx="10.8" cy="4.8" r="1.35" /><circle cx="10.8" cy="9.2" r="1.35" />
-  </svg>;
+  return <Waypoints size={13} strokeWidth={2.2} aria-hidden="true" className={filled ? undefined : 'ax-inspector-section-icon'} />;
 }
 
 export function PadFlow({ grouped = false }: { grouped?: boolean }) {
-  if (!grouped) return <PadFlowchartSymbol size={12.5} strokeWidth={1.75} />;
-  return <svg width="13.5" height="11.5" viewBox="0 0 14 12" aria-hidden="true" className="ax-inspector-section-icon"
-    stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" fill="none">
-    <rect x="1" y="1.4" width="4.4" height="3.8" rx=".8" />
-    <rect x="1" y="6.8" width="4.4" height="3.8" rx=".8" />
-    <rect x="7.1" y="1.4" width="5.9" height="9.2" rx="1" />
-  </svg>;
+  if (!grouped) return <PadFlowchartSymbol size={12.5} strokeWidth={1.9} />;
+  return <Frame size={13} strokeWidth={2.2} aria-hidden="true" className="ax-inspector-section-icon" />;
 }
 
 interface SectionProps { title: string; icon: LucideIcon | 'cluster' | 'pad'; children: ReactNode; }

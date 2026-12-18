@@ -503,7 +503,7 @@ window.ICON_SERVICE_PATH = null;
     chromeStyle: 'freeformClean',
     toolMode: 'select',
     advancedShapesOpen: false,
-    dockUnderlay: { merged: false, width: 224, top: 0 },
+    dockUnderlay: { merged: false, armed: true, width: 224, top: 0 },
     showGrid: true,
     gridSize: 10,
     noteMetadataMap: {},
@@ -823,6 +823,20 @@ window.ICON_SERVICE_PATH = null;
         '}',
         'body[data-note-chrome="freeformClean"][data-note-shapes-drawer="open"].geEditor {',
         '  grid-template-columns: var(--note-sidebar-w, 224px) 0 1fr 0 !important;',
+        '}',
+        '/* Armed but not yet merged: the host dock is present and will shift the frame',
+        '   and send its geometry. Keep the closed layout so the native sidebar never',
+        '   flashes once to the right of the dock before it snaps underneath it. */',
+        'body[data-note-chrome="freeformClean"][data-note-dock-armed="true"][data-note-shapes-drawer="open"]:not([data-note-dock-merged="true"]).geEditor {',
+        '  grid-template-columns: 0 0 1fr 0 !important;',
+        '}',
+        'body[data-note-chrome="freeformClean"][data-note-dock-armed="true"][data-note-shapes-drawer="open"]:not([data-note-dock-merged="true"]).geEditor > .geSidebarContainer:not(.geFormatContainer),',
+        'body[data-note-chrome="freeformClean"][data-note-dock-armed="true"][data-note-shapes-drawer="open"]:not([data-note-dock-merged="true"]).geEditor > .geHsplit {',
+        '  display: none !important;',
+        '  width: 0 !important;',
+        '  min-width: 0 !important;',
+        '  margin: 0 !important;',
+        '  border: none !important;',
         '}',
         'body[data-note-chrome="freeformClean"][data-note-shapes-drawer="open"].geEditor > .geSidebarContainer:not(.geFormatContainer) {',
         '  width: var(--note-sidebar-w, 224px) !important;',
@@ -4305,19 +4319,20 @@ window.ICON_SERVICE_PATH = null;
     setDockUnderlay: function (options) {
       options = options || {};
       var merged = Boolean(options.merged);
+      var armed = Boolean(options.armed) || merged;
       var width = Number(options.width);
       if (!isFinite(width) || width <= 0) width = 224;
       width = Math.max(120, Math.min(720, Math.round(width)));
       var top = Number(options.top);
       if (!isFinite(top) || top < 0) top = 0;
       top = Math.round(Math.min(4000, top));
-      this.dockUnderlay = { merged: merged, width: width, top: merged ? top : 0 };
+      this.dockUnderlay = { merged: merged, armed: armed, width: width, top: merged ? top : 0 };
       this._applyDockUnderlayVars();
       return true;
     },
 
     _applyDockUnderlayVars: function () {
-      var underlay = this.dockUnderlay || { merged: false, width: 224, top: 0 };
+      var underlay = this.dockUnderlay || { merged: false, armed: false, width: 224, top: 0 };
       var root = document.documentElement;
       if (root && root.style && root.style.setProperty) {
         try {
@@ -4330,6 +4345,11 @@ window.ICON_SERVICE_PATH = null;
           document.body.setAttribute('data-note-dock-merged', 'true');
         } else {
           document.body.removeAttribute('data-note-dock-merged');
+        }
+        if (underlay.armed) {
+          document.body.setAttribute('data-note-dock-armed', 'true');
+        } else {
+          document.body.removeAttribute('data-note-dock-armed');
         }
       }
     },

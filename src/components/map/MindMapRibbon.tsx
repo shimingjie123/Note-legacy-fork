@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown,
-  CodeXml, Copy, CornerDownRight, Crosshair, Download, FileCode2, FileText, GitBranch, ImagePlus, Italic, Link, Link2, List,
+  CodeXml, Copy, CornerDownRight, Crosshair, Download, FileCode2, FileText, GitBranch, ImagePlus, Italic, LayoutGrid, Link, Link2, List,
   ListTree, LocateFixed, MessageSquare, Minus, MoreHorizontal, PaintBucket, Palette, Plus, Redo2, Search,
   Shapes, SquareDashed, Strikethrough, Trash2, Underline, Undo2, Waypoints, X, ImageOff,
 } from 'lucide-react';
@@ -552,10 +552,7 @@ function GrowFont() {
 }
 
 function LayoutGridIcon() {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
-    <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
-  </svg>;
+  return <LayoutGrid size={17} strokeWidth={1.8} aria-hidden="true" />;
 }
 
 /** Mini outline preview for each topic shape offered by the shape picker. */

@@ -321,3 +321,192 @@
     --ax-editor-color-rose: #fb7185;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Curated palettes (eye-care + Feishu-style premium theme).
+ * Each palette declares its tone basis; the shared block below maps every
+ * component token onto those tones so the whole shell follows the theme.
+ * ------------------------------------------------------------------------- */
+:root[data-theme="eyecare-green"] {
+  color-scheme: light;
+  --ax-tone-editor: #c7e8cd;
+  --ax-tone-list: #c2e3c8;
+  --ax-tone-sidebar: #bddfc4;
+  --ax-tone-rail: #b4d8bb;
+  --ax-tone-surface: #b6dabe;
+  --ax-tone-paper: #cdebd2;
+  --ax-tone-backdrop: #c1e2c7;
+  --ax-tone-card: #d6f0da;
+  --ax-tone-control: #b3d7ba;
+  --ax-tone-ink: #213528;
+  --ax-tone-accent: #2f8f5b;
+  --ax-tone-page-canvas: #c7e8cd;
+  --ax-tone-page-elevated: #b8dcc0;
+  --ax-tone-page-code: #b2d8ba;
+  --ax-tone-page-ink: #24382c;
+  --ax-tone-banner: #e2f1cf;
+  --ax-tone-accent-ink-var: var(--notes-accent-ink-light);
+  --ax-tone-editor-accent-var: var(--editor-accent-light);
+  --ax-tone-menu-shadow: 0 8px 20px rgba(30, 70, 45, 0.16), 0 1px 2.5px rgba(30, 70, 45, 0.08);
+}
+:root[data-theme="eyecare-warm"] {
+  color-scheme: light;
+  --ax-tone-editor: #f6eedb;
+  --ax-tone-list: #f2e8d0;
+  --ax-tone-sidebar: #ede1c6;
+  --ax-tone-rail: #e5d7b6;
+  --ax-tone-surface: #e7d9bb;
+  --ax-tone-paper: #f8f1e0;
+  --ax-tone-backdrop: #f0e5cb;
+  --ax-tone-card: #fbf5e6;
+  --ax-tone-control: #e3d3b1;
+  --ax-tone-ink: #3d3323;
+  --ax-tone-accent: #b4690e;
+  --ax-tone-page-canvas: #f6eedb;
+  --ax-tone-page-elevated: #eee2c8;
+  --ax-tone-page-code: #ece0c4;
+  --ax-tone-page-ink: #453a28;
+  --ax-tone-banner: #f6e4b8;
+  --ax-tone-accent-ink-var: var(--notes-accent-ink-light);
+  --ax-tone-editor-accent-var: var(--editor-accent-light);
+  --ax-tone-menu-shadow: 0 8px 20px rgba(84, 60, 22, 0.16), 0 1px 2.5px rgba(84, 60, 22, 0.08);
+}
+:root[data-theme="eyecare-mist"] {
+  color-scheme: light;
+  --ax-tone-editor: #dce8f2;
+  --ax-tone-list: #d6e3ef;
+  --ax-tone-sidebar: #cedeea;
+  --ax-tone-rail: #c6d8e7;
+  --ax-tone-surface: #c8dbe9;
+  --ax-tone-paper: #e1ecf5;
+  --ax-tone-backdrop: #d5e4f0;
+  --ax-tone-card: #e6f0f8;
+  --ax-tone-control: #c4d8e7;
+  --ax-tone-ink: #22313f;
+  --ax-tone-accent: #2e6da4;
+  --ax-tone-page-canvas: #dce8f2;
+  --ax-tone-page-elevated: #d0e0ed;
+  --ax-tone-page-code: #c9dcea;
+  --ax-tone-page-ink: #263748;
+  --ax-tone-banner: #e0eefa;
+  --ax-tone-accent-ink-var: var(--notes-accent-ink-light);
+  --ax-tone-editor-accent-var: var(--editor-accent-light);
+  --ax-tone-menu-shadow: 0 8px 20px rgba(28, 58, 86, 0.16), 0 1px 2.5px rgba(28, 58, 86, 0.08);
+}
+:root[data-theme="eyecare-night"] {
+  color-scheme: dark;
+  --ax-tone-editor: #1e2422;
+  --ax-tone-list: #222927;
+  --ax-tone-sidebar: #1b2120;
+  --ax-tone-rail: #151a18;
+  --ax-tone-surface: #2a322f;
+  --ax-tone-paper: #1f2624;
+  --ax-tone-backdrop: #191e1c;
+  --ax-tone-card: #262e2b;
+  --ax-tone-control: #2d3532;
+  --ax-tone-ink: #e6eee8;
+  --ax-tone-accent: #4fa97a;
+  --ax-tone-page-canvas: #1d2321;
+  --ax-tone-page-elevated: #232a28;
+  --ax-tone-page-code: #262e2b;
+  --ax-tone-page-ink: #e2ebe4;
+  --ax-tone-banner: rgba(74, 62, 26, 0.85);
+  --ax-tone-accent-ink-var: var(--notes-accent-ink-dark);
+  --ax-tone-editor-accent-var: var(--editor-accent-dark);
+  --ax-tone-menu-shadow: 0 8px 22px rgba(0, 0, 0, 0.46), 0 1px 2.5px rgba(0, 0, 0, 0.24);
+  --ax-tone-overlay: rgba(0, 0, 0, 0.46);
+  --ax-tone-scroll: rgba(255, 255, 255, 0.22);
+  --ax-tone-scroll-hover: rgba(255, 255, 255, 0.36);
+  --ax-tone-editor-math: rgba(255, 206, 84, 0.95);
+}
+:root[data-theme="feishu"] {
+  color-scheme: light;
+  --ax-tone-editor: #ffffff;
+  --ax-tone-list: #ffffff;
+  --ax-tone-sidebar: #f5f6f7;
+  --ax-tone-rail: #eef0f3;
+  --ax-tone-surface: #eff1f4;
+  --ax-tone-paper: #ffffff;
+  --ax-tone-backdrop: #f2f3f5;
+  --ax-tone-card: #ffffff;
+  --ax-tone-control: #f0f1f5;
+  --ax-tone-ink: #1f2329;
+  --ax-tone-accent: #3370ff;
+  --ax-tone-page-canvas: #ffffff;
+  --ax-tone-page-elevated: #f7f8fa;
+  --ax-tone-page-code: #f5f6f7;
+  --ax-tone-page-ink: #1f2329;
+  --ax-tone-banner: #fff7e6;
+  --ax-tone-accent-ink-var: var(--notes-accent-ink-light);
+  --ax-tone-editor-accent-var: var(--editor-accent-light);
+  --ax-tone-menu-shadow: 0 8px 24px rgba(31, 35, 41, 0.12), 0 0 0 1px rgba(31, 35, 41, 0.05);
+}
+
+:root:is([data-theme="eyecare-green"], [data-theme="eyecare-warm"], [data-theme="eyecare-mist"], [data-theme="eyecare-night"], [data-theme="feishu"]) {
+  --notes-editor: var(--ax-tone-editor);
+  --notes-list: var(--ax-tone-list);
+  --notes-sidebar: var(--ax-tone-sidebar);
+  --notes-rail: var(--ax-tone-rail);
+  --notes-surface: var(--ax-tone-surface);
+  --notes-hover: color-mix(in srgb, var(--ax-tone-ink) 5%, transparent);
+  --notes-divider: color-mix(in srgb, var(--ax-tone-ink) 10%, transparent);
+  --notes-tree-guide: color-mix(in srgb, var(--ax-tone-ink) 9%, transparent);
+  --notes-banner: var(--ax-tone-banner);
+  --native-label: var(--ax-tone-ink);
+  --native-label-secondary: color-mix(in srgb, var(--ax-tone-ink) 64%, transparent);
+  --native-label-tertiary: color-mix(in srgb, var(--ax-tone-ink) 38%, transparent);
+  --native-separator: color-mix(in srgb, var(--ax-tone-ink) 11%, transparent);
+  --notes-selection-inactive: color-mix(in srgb, var(--ax-tone-ink) 12%, transparent);
+  --notes-accent-ink: var(--ax-tone-accent-ink-var);
+  --editor-accent: var(--ax-tone-editor-accent-var);
+  --editor-math: var(--ax-tone-editor-math, rgba(191, 125, 0, 0.95));
+  --note-paper: var(--ax-tone-paper);
+  --note-backdrop: var(--ax-tone-backdrop);
+  --note-card: var(--ax-tone-card);
+  --note-control: var(--ax-tone-control);
+  --note-hover: color-mix(in srgb, var(--ax-tone-ink) 5%, transparent);
+  --note-pressed: color-mix(in srgb, var(--ax-tone-ink) 9%, transparent);
+  --note-hairline: color-mix(in srgb, var(--ax-tone-ink) 9%, transparent);
+  --note-glass-border: color-mix(in srgb, var(--ax-tone-ink) 11%, transparent);
+  --note-glass: color-mix(in srgb, var(--ax-tone-card) 86%, transparent);
+  --workspace-accent: var(--ax-tone-accent);
+  --workspace-canvas: var(--ax-tone-page-canvas);
+  --workspace-card: var(--ax-tone-card);
+  --workspace-panel: var(--ax-tone-sidebar);
+  --workspace-column: var(--ax-tone-list);
+  --workspace-subtle: color-mix(in srgb, var(--ax-tone-ink) 4%, transparent);
+  --workspace-chip: color-mix(in srgb, var(--ax-tone-ink) 5%, transparent);
+  --workspace-hover: color-mix(in srgb, var(--ax-tone-ink) 6%, transparent);
+  --workspace-selection: color-mix(in srgb, var(--ax-tone-accent) 14%, transparent);
+  --workspace-border: color-mix(in srgb, var(--ax-tone-ink) 9%, transparent);
+  --workspace-border-strong: color-mix(in srgb, var(--ax-tone-ink) 15%, transparent);
+  --workspace-hairline: color-mix(in srgb, var(--ax-tone-ink) 7%, transparent);
+  --workspace-card-shadow: color-mix(in srgb, var(--ax-tone-ink) 7%, transparent);
+  --workspace-overdue: #e5484d;
+  --workspace-completed: #2ea121;
+  --page-canvas: var(--ax-tone-page-canvas);
+  --page-elevated: var(--ax-tone-page-elevated);
+  --page-code: var(--ax-tone-page-code);
+  --page-ink: var(--ax-tone-page-ink);
+  --page-ink-secondary: color-mix(in srgb, var(--ax-tone-page-ink) 62%, transparent);
+  --page-title-placeholder: color-mix(in srgb, var(--ax-tone-page-ink) 24%, transparent);
+  --page-body-placeholder: color-mix(in srgb, var(--ax-tone-page-ink) 34%, transparent);
+  --page-border: color-mix(in srgb, var(--ax-tone-page-ink) 10%, transparent);
+  --page-hover: color-mix(in srgb, var(--ax-tone-page-ink) 6%, transparent);
+  --page-synced-ring: #e8593c;
+  --page-studio-card: var(--ax-tone-card);
+  --page-studio-selection: color-mix(in srgb, var(--ax-tone-accent) 15%, transparent);
+  --page-accent: var(--ax-tone-accent);
+  --menu-bg: var(--workspace-card);
+  --menu-border: var(--workspace-border);
+  --menu-shadow: var(--ax-tone-menu-shadow);
+  --floating-shadow: 0 4px 12px color-mix(in srgb, var(--ax-tone-ink) 12%, transparent);
+  --overlay-backdrop: var(--ax-tone-overlay, color-mix(in srgb, var(--ax-tone-ink) 22%, transparent));
+  --scrollbar-thumb: var(--ax-tone-scroll, color-mix(in srgb, var(--ax-tone-ink) 22%, transparent));
+  --scrollbar-thumb-hover: var(--ax-tone-scroll-hover, color-mix(in srgb, var(--ax-tone-ink) 36%, transparent));
+}
+
+/* Feishu Docs extra polish: airy paddings, crisp hairlines and soft blue focus. */
+:root[data-theme="feishu"] {
+  --ax-feishu-blue: #3370ff;
+}

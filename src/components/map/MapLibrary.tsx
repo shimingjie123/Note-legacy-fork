@@ -574,7 +574,7 @@ function MapLibraryOwner({ selectedId, onSelect }: MapWorkspaceProps) {
         const isSelected = renaming ? renaming.row.key === row.key : focusedKey?.startsWith('folder:') ? focusedKey === row.key : row.kind === 'map' && row.id === selected;
         const target = dropTarget?.key === row.key ? dropTarget.placement : null;
         const title = row.name.trim() || (row.kind === 'folder' ? t('未命名文件夹', 'Untitled Folder') : row.mapKind === 'mindmap' ? t('未命名脑图', 'Untitled Mind Map') : t('未命名图谱', 'Untitled Map'));
-        const iconNode = <span className="ax-sidebar-row-icon-box" aria-hidden="true">
+        const iconNode = <span className={'ax-sidebar-row-icon-box ' + (row.kind === 'folder' ? 'ax-tone-amber' : row.mapKind === 'mindmap' ? 'ax-tone-orange' : 'ax-tone-indigo')} aria-hidden="true">
           {row.kind === 'folder'
             ? <FolderSymbol />
             : row.mapKind === 'mindmap'

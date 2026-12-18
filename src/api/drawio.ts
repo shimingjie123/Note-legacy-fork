@@ -86,6 +86,8 @@ export interface DrawioBridge {
 /** Geometry handshake from the React dock to the draw.io freeform sidebar. */
 export interface DrawioDockUnderlay {
   merged: boolean;
+  /** The host dock is present and wants to absorb the native sidebar once it opens. */
+  armed?: boolean;
   width: number;
   top: number;
 }

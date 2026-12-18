@@ -1,5 +1,4 @@
 import { Braces, Code2, FileCode, FilePlus2, PenTool, Presentation, Sigma, Table2 } from 'lucide-react';
-import { STUDIO_PAGE_SPECS } from '../workspace/studioPageCatalog';
 import type { StudioPageKind } from '../workspace/studioPageCatalog';
 import type { Labeler, SidebarMenuItem } from './ui';
 
@@ -14,22 +13,19 @@ export function studioPageIcon(studioKind: StudioPageKind) {
   }
 }
 
+/**
+ * Page creation menu for Notes / Pages. Code-driven, split-preview pages
+ * (`实时渲染页面` and Mermaid code diagrams) live in their own 代码页面 section,
+ * so this menu only creates block pages and databases.
+ */
 export function buildPageCreationItems(options: {
   t: Labeler;
   onCreateBlockPage: () => void;
-  onCreateStudioPage: (kind: StudioPageKind) => void;
   onCreateDatabase?: () => void;
 }): SidebarMenuItem[] {
-  const { t, onCreateBlockPage, onCreateStudioPage, onCreateDatabase } = options;
+  const { t, onCreateBlockPage, onCreateDatabase } = options;
   const items: SidebarMenuItem[] = [
     { label: t('块页面', 'Block Page'), icon: <FilePlus2 size={14} />, onSelect: onCreateBlockPage },
-    { type: 'separator' },
-    { type: 'label', label: t('实时渲染页面', 'Live Rendered Pages') },
-    ...STUDIO_PAGE_SPECS.map(spec => ({
-      label: t(spec.menuLabelZh, spec.menuLabelEn),
-      icon: studioPageIcon(spec.kind),
-      onSelect: () => onCreateStudioPage(spec.kind),
-    })),
   ];
   if (onCreateDatabase) {
     items.push(
