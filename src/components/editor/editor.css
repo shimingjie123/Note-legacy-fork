@@ -637,3 +637,161 @@ html.ax-note-toolbar-resizing, html.ax-note-toolbar-resizing * { cursor:row-resi
 .ax-editor-task-priority button { flex:1; justify-content:center; padding:5px 0; }
 .ax-editor-category-create .ax-editor-swatches { gap:6px; padding:8px 0 0; }
 .ax-editor-category-create .ax-editor-swatches button { width:16px; height:16px; min-width:16px; padding:0; border-radius:50%; }
+
+/* ---------------------------------------------------------------------------
+   Feishu Docs style note formatting toolbar (compact single-row ribbon).
+   Every control keeps a visible Chinese caption; secondary options
+   (headings, size, alignment, indent, superscript/subscript, colors) live in
+   soft floating menus instead of always-expanded rows.
+   --------------------------------------------------------------------------- */
+.ax-note-toolbar-main { border-bottom:1px solid var(--ax-divider, rgba(31,35,41,.1)); }
+.ax-note-format-toolbar {
+  display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; align-content:flex-start;
+  gap:3px 0; padding:6px 8px 6px 10px; background:var(--ax-editor-bg);
+  color:var(--ax-text-secondary, #646a73);
+}
+.ax-note-format-toolbar > .ax-format-group { gap:1px; align-items:center; }
+.ax-note-format-toolbar > .ax-format-group::after {
+  content:""; flex:none; align-self:center; width:1px; height:22px; margin:0 5px;
+  background:color-mix(in srgb, var(--ax-text, #1f2329) 9%, transparent);
+}
+.ax-note-format-toolbar > .ax-format-group:last-child::after { display:none; }
+.ax-note-format-toolbar .ax-format-item,
+.ax-note-format-toolbar .ax-format-item.ax-popover-trigger,
+.ax-note-format-toolbar .ax-format-item.ax-menu-trigger {
+  display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  width:auto; min-width:36px; height:40px; min-height:40px; padding:3px 5px 2px;
+  border:0; border-radius:7px; background:transparent; color:var(--ax-text-secondary, #646a73);
+  font:inherit; line-height:1; cursor:pointer; box-shadow:none;
+  transition:background-color .12s ease, color .12s ease, transform .1s ease;
+}
+.ax-note-format-toolbar .ax-format-item:hover:not(:disabled),
+.ax-note-format-toolbar .ax-format-item.ax-menu-trigger:hover:not(:disabled) {
+  background:color-mix(in srgb, var(--ax-text, #1f2329) 5.5%, transparent);
+  color:var(--ax-text, #1f2329);
+}
+.ax-note-format-toolbar .ax-format-item[aria-expanded="true"] {
+  background:color-mix(in srgb, var(--ax-text, #1f2329) 6.5%, transparent);
+  color:var(--ax-text, #1f2329);
+}
+.ax-note-format-toolbar .ax-format-item[aria-pressed="true"],
+.ax-note-format-toolbar .ax-format-item[aria-pressed="true"]:hover:not(:disabled) {
+  background:color-mix(in srgb, var(--ax-accent, #3370ff) 11%, transparent);
+  color:var(--ax-accent, #3370ff);
+  box-shadow:none;
+}
+.ax-note-format-toolbar .ax-format-item:active:not(:disabled) { transform:scale(.96); }
+.ax-note-format-toolbar .ax-format-item:disabled { opacity:.36; cursor:default; }
+.ax-note-format-toolbar .ax-format-item:focus-visible { outline:2px solid var(--ax-accent, #3370ff); outline-offset:1px; }
+.ax-note-format-toolbar .ax-format-glyph {
+  display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:19px; line-height:1;
+}
+.ax-note-format-toolbar .ax-format-glyph > svg { width:17px; height:17px; }
+.ax-note-format-toolbar .ax-format-label {
+  display:block; font-size:10px; line-height:1.1; font-weight:500; white-space:nowrap;
+  letter-spacing:0; color:inherit; opacity:.84; pointer-events:none;
+}
+.ax-note-format-toolbar .ax-format-item[aria-pressed="true"] .ax-format-label,
+.ax-note-format-toolbar .ax-format-item[aria-expanded="true"] .ax-format-label { opacity:1; }
+.ax-note-format-toolbar [data-format="bold"] .ax-format-glyph { font-size:16px; font-weight:700; }
+.ax-note-format-toolbar [data-format="italic"] .ax-format-glyph { font-size:16px; font-style:italic; font-family:Georgia, "Times New Roman", serif; }
+.ax-note-format-toolbar [data-format="underline"] .ax-format-glyph { font-size:15px; text-decoration:underline; }
+.ax-note-format-toolbar [data-format="strike"] .ax-format-glyph { font-size:15px; text-decoration:line-through; }
+
+/* Paragraph style picker: compact trigger that reads like Feishu's “正文 ▾”. */
+.ax-note-format-toolbar .ax-format-item.ax-format-style-picker {
+  flex-direction:row; gap:5px; align-self:center; min-width:96px; max-width:156px; height:32px; min-height:32px;
+  padding:0 8px 0 9px; border-radius:7px;
+  background:color-mix(in srgb, var(--ax-text, #1f2329) 3.5%, var(--ax-editor-bg, #fff));
+  color:var(--ax-text, #1f2329);
+}
+.ax-note-format-toolbar .ax-format-item.ax-format-style-picker:hover:not(:disabled),
+.ax-note-format-toolbar .ax-format-item.ax-format-style-picker[aria-expanded="true"] {
+  background:color-mix(in srgb, var(--ax-text, #1f2329) 7%, var(--ax-editor-bg, #fff));
+}
+.ax-note-format-toolbar .ax-format-style-mark {
+  min-width:20px; height:20px; font-weight:700; font-size:12.5px; color:var(--ax-text, #1f2329);
+}
+.ax-note-format-toolbar .ax-format-style-mark[data-style="title"] { font-size:15px; }
+.ax-note-format-toolbar .ax-format-style-mark[data-style="heading"] { font-size:14.5px; }
+.ax-note-format-toolbar .ax-format-style-mark[data-style="subheading"] { font-size:14px; }
+.ax-note-format-toolbar .ax-format-style-mark[data-style="heading4"] { font-size:13.5px; }
+.ax-note-format-toolbar .ax-format-style-mark[data-style="heading5"] { font-size:13px; }
+.ax-note-format-toolbar .ax-format-style-mark[data-style="heading6"] { font-size:12.5px; }
+.ax-note-format-toolbar .ax-format-style-mark[data-style="monostyled"] { font-family:Menlo, Consolas, monospace; font-size:11.5px; font-weight:600; }
+.ax-note-format-toolbar .ax-format-style-name {
+  flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left;
+  font-size:12.5px; font-weight:500; line-height:1; color:inherit;
+}
+.ax-note-format-toolbar .ax-format-caret { flex:none; opacity:.65; }
+
+/* Font size / alignment / indent / insert dropdowns keep the icon-over-caption rhythm. */
+.ax-note-format-toolbar .ax-format-font-glyph { font-family:Georgia, "Times New Roman", serif; font-size:13.5px; font-weight:600; letter-spacing:-.4px; }
+.ax-note-format-toolbar .ax-format-item.ax-format-insert { min-width:40px; min-height:40px; padding:3px 6px 2px; gap:2px; }
+.ax-note-format-toolbar .ax-format-item.ax-format-insert .ax-format-glyph > svg { width:18px; height:18px; }
+
+/* Color triggers: glyph with a live color bar underneath. */
+.ax-note-format-toolbar .ax-format-item.ax-format-color-trigger { min-width:42px; padding-inline:5px; }
+.ax-note-format-toolbar .ax-format-color-trigger .ax-format-glyph { height:20px; }
+.ax-note-format-toolbar .ax-format-color-glyph {
+  position:relative; display:inline-flex; flex-direction:column; align-items:center;
+  padding-bottom:4px; font-family:Georgia, "Times New Roman", serif; font-size:14px; font-weight:700; line-height:1;
+}
+.ax-note-format-toolbar .ax-format-color-glyph > i {
+  position:absolute; left:50%; bottom:0; width:15px; height:3px; margin-left:-7.5px; border-radius:2px;
+}
+.ax-note-format-toolbar .ax-format-highlight-glyph {
+  position:relative; display:inline-flex; flex-direction:column; align-items:center; padding-bottom:4px;
+}
+.ax-note-format-toolbar .ax-format-highlight-glyph > i {
+  position:absolute; left:50%; bottom:0; width:14px; height:3px; margin-left:-7px; border-radius:2px;
+  box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--ax-text, #1f2329) 14%, transparent);
+}
+
+/* Floating color palette (portal, fixed-positioned). */
+.ax-color-popover {
+  position:fixed; z-index:1200; box-sizing:border-box; width:232px; padding:10px 10px 8px;
+  border:1px solid color-mix(in srgb, var(--ax-text, #1f2329) 8%, transparent); border-radius:11px;
+  background:var(--ax-editor-bg, #fff); color:var(--ax-text, #1f2329);
+  box-shadow:0 10px 28px rgba(31,35,41,.13), 0 2px 6px rgba(31,35,41,.06);
+}
+.ax-color-popover-title { margin:0 2px 9px; font-size:12px; font-weight:600; line-height:1.2; color:var(--ax-text, #1f2329); }
+.ax-color-popover .ax-format-swatches {
+  display:grid; grid-template-columns:repeat(6, 1fr); justify-items:center; align-items:center;
+  gap:9px 4px; padding:1px 1px 3px;
+}
+.ax-color-popover .ax-format-swatch {
+  display:grid; place-items:center; width:22px; min-width:22px; height:22px; padding:0; border:0; border-radius:50%;
+  cursor:pointer; box-shadow:inset 0 0 0 .75px color-mix(in srgb, var(--ax-text, #1f2329) 22%, transparent);
+  transition:transform .1s ease;
+}
+.ax-color-popover .ax-format-swatch:hover:not(:disabled) { transform:scale(1.12); }
+.ax-color-popover .ax-format-swatch:focus-visible { outline:2px solid var(--ax-accent, #3370ff); outline-offset:2px; }
+.ax-color-popover .ax-format-swatch[aria-pressed="true"] { outline:2px solid var(--ax-accent, #3370ff); outline-offset:2px; }
+.ax-color-popover .ax-format-default-color { background:var(--ax-text, #1f2329); color:var(--ax-editor-bg, #fff); font-size:11px; font-weight:700; }
+.ax-color-popover .ax-format-default-highlight { background:var(--ax-editor-bg, #fff); color:var(--ax-text-secondary, #646a73); font-size:12px; font-weight:600; }
+.ax-color-custom {
+  display:flex; align-items:center; justify-content:center; gap:6px; width:100%; height:30px; margin-top:8px;
+  padding:0; border:0; border-top:1px solid color-mix(in srgb, var(--ax-text, #1f2329) 7%, transparent); border-radius:0 0 6px 6px;
+  background:transparent; color:var(--ax-text-secondary, #646a73); font:inherit; font-size:12px; cursor:pointer;
+}
+.ax-color-custom:hover { color:var(--ax-text, #1f2329); background:color-mix(in srgb, var(--ax-text, #1f2329) 5%, transparent); }
+.ax-color-custom:focus-visible { outline:2px solid var(--ax-accent, #3370ff); outline-offset:-2px; }
+
+/* Heading / script glyphs inside dropdown menus. */
+.ax-format-menu-glyph {
+  display:inline-flex; align-items:center; justify-content:center; min-width:20px;
+  font-size:12px; font-weight:600; line-height:1; color:var(--ax-text-secondary, #646a73);
+}
+.ax-format-menu-glyph[data-style="title"] { font-size:14.5px; font-weight:700; }
+.ax-format-menu-glyph[data-style="heading"] { font-size:14px; font-weight:700; }
+.ax-format-menu-glyph[data-style="subheading"] { font-size:13.5px; font-weight:600; }
+.ax-format-menu-glyph[data-style="heading4"] { font-size:13px; font-weight:600; }
+.ax-format-menu-glyph[data-style="heading5"] { font-size:12.5px; font-weight:600; }
+.ax-format-menu-glyph[data-style="heading6"] { font-size:12px; font-weight:600; }
+.ax-format-menu-glyph[data-style="monostyled"] { font-family:Menlo, Consolas, monospace; font-size:11px; }
+@media (max-width:760px) {
+  .ax-note-format-toolbar { padding:5px 6px 5px 8px; }
+  .ax-note-format-toolbar > .ax-format-group::after { margin:0 3px; }
+}
+[data-resolved-theme="dark"] .ax-color-popover { box-shadow:0 12px 30px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.3); }
