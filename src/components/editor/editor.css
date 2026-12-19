@@ -460,20 +460,22 @@ button.ax-editor-display-math { cursor:pointer; }
 }
 .ax-note-toolbar-rail:hover { background:var(--ax-hover); color:var(--ax-text); }
 .ax-note-toolbar-rail:focus-visible { outline:2px solid var(--ax-accent); outline-offset:-2px; }
+/* Collapsed strip keeps its expand control in the same 48px right-hand cell as the
+   expanded collapse rail so toggling does not move the pointer target. */
 .ax-note-toolbar-strip {
-  display:flex; align-items:center; justify-content:center; height:27px;
+  display:flex; align-items:stretch; justify-content:flex-end; height:27px; padding:0;
   border-bottom:.5px solid var(--ax-divider); background:var(--ax-editor-bg);
 }
 .ax-note-toolbar-expand {
-  display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 10px;
-  border:0; border-radius:6px; background:transparent; color:var(--ax-text-secondary);
-  font:inherit; font-size:11.5px; font-weight:500; line-height:1; cursor:pointer;
+  flex:none; width:48px; height:100%; padding:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:3px;
+  border:0; border-left:.5px solid var(--ax-divider); border-radius:0; background:transparent; color:var(--ax-text-secondary);
+  font:inherit; font-size:11px; font-weight:500; line-height:1; white-space:nowrap; cursor:pointer;
   transition:background-color .12s ease, color .12s ease;
 }
-.ax-note-toolbar-expand small { font-size:10.5px; font-weight:400; color:var(--ax-text-tertiary); }
+.ax-note-toolbar-expand small { display:none; }
 .ax-note-toolbar-expand:hover { background:var(--ax-hover); color:var(--ax-text); }
-.ax-note-toolbar-expand:hover small { color:var(--ax-text-secondary); }
-.ax-note-toolbar-expand:focus-visible { outline:2px solid var(--ax-accent); outline-offset:1px; }
+.ax-note-toolbar-expand:focus-visible { outline:2px solid var(--ax-accent); outline-offset:-2px; }
 .ax-note-toolbar-resizer {
   position:absolute; left:0; right:0; bottom:-3px; height:7px; z-index:5;
   display:flex; align-items:center; justify-content:center; cursor:row-resize; touch-action:none; outline:none;

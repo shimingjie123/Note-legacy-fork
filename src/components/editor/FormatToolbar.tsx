@@ -331,9 +331,8 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary, canUndo: c
       <button ref={expandBtnRef} type="button" className="ax-note-toolbar-expand" title={t("展开工具栏（也可向下拖动底边或双击底边）", "Show toolbar (or drag the bottom edge down / double-click it)")}
         aria-label={t("展开工具栏", "Show Toolbar")} aria-expanded={false} onMouseDown={event => event.preventDefault()}
         onClick={event => changeCollapsed(false, event.detail === 0)}>
-        <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />
-        <span>{t("展开工具栏", "Show Toolbar")}</span>
-        <small>{t("或向下拖动底边", "or drag the bottom edge down")}</small>
+        <ChevronDown size={13} strokeWidth={2} aria-hidden="true" />
+        <span>{t("展开", "Show")}</span>
       </button>
     </div>}
     <div className="ax-note-toolbar-resizer" role="separator" aria-orientation="horizontal"

@@ -1,68 +1,31 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Decoration } from "@tiptap/pm/view";
-import { text } from "./model";
 
-// Match RichNoteDecorations.swift. Preserve the delimiter outside the decoration.
-const inlineTag = /(?:^|[\s(\[{"'“‘])#([A-Za-z0-9_\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}][A-Za-z0-9_/\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}-]*)/gu;
-interface Range { from: number; to: number; tag: string }
-interface Run { start: number; end: number; offset: number; protectedText: boolean; explicitTag: boolean }
-const detected = new WeakMap<ProseMirrorNode, Range[]>();
+/** A tag name as typed after `#`: no whitespace, starts with a letter/digit/CJK character. */
+export const TAG_NAME_PATTERN = /^[A-Za-z0-9_\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}][A-Za-z0-9_/\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}-]*$/u;
 
-function isColorOrDigits(tag: string): boolean {
-  if (/^\p{Number}+$/u.test(tag)) return true;
-  if (![3, 4, 6, 8].includes(tag.length) || !/^[0-9a-f]+$/i.test(tag)) return false;
-  return /\d/.test(tag) || tag === tag.toUpperCase() || new Set(tag.toLowerCase()).size === 1;
+const PREPROCESSOR_DIRECTIVES = new Set([
+  "if", "ifdef", "ifndef", "else", "elif", "endif", "define", "undef", "include", "include_next",
+  "import", "pragma", "error", "warning", "line", "assert", "ident", "sccs",
+]);
+export function isTagName(value: string): boolean {
+  return TAG_NAME_PATTERN.test(value) && !PREPROCESSOR_DIRECTIVES.has(value.toLowerCase());
 }
 
-function detect(node: ProseMirrorNode): Range[] {
+// Tags are explicit editor marks (noteStyle.tagName) created through the `#`
+// menu or by typing `#tag `, so plain text like `#include <stdio.h>` in
+// imported documents is never decorated or indexed as a tag.
+
+const inlineWiki = /\[\[([^\n\]]+(?:\](?!\])[^\n\]]*)*)\]\]/g;
+interface Range { from: number; to: number; tag: string }
+interface Run { start: number; end: number; offset: number; protectedText: boolean }
+const detectedWiki = new WeakMap<ProseMirrorNode, Range[]>();
+
+function detectWiki(node: ProseMirrorNode): Range[] {
   const ranges: Range[] = [], runs: Run[] = [];
   let source = "";
   node.forEach((child, offset) => {
     // An empty stored run takes one editor position but contributes no visible text.
-    if (child.type.name === "noteOpaqueInline" && child.attrs.empty) return;
-    const start = source.length;
-    source += child.text ?? "\uFFFC";
-    const protectedText = child.marks.some(mark => mark.type.name === "code" || mark.type.name === "noteLink");
-    const explicitTag = child.marks.some(mark => mark.type.name === "noteStyle" && !!text(mark.attrs.tagName));
-    runs.push({ start, end: source.length, offset, protectedText, explicitTag });
-  });
-  let cursor = 0;
-  for (const match of source.matchAll(inlineTag)) {
-    const tag = match[1];
-    if (isColorOrDigits(tag)) continue;
-    const end = match.index + match[0].length, start = end - tag.length - 1;
-    while (cursor < runs.length && runs[cursor].end <= start) cursor++;
-    if (runs[cursor]?.protectedText) continue;
-    for (let i = cursor; i < runs.length && runs[i].start < end; i++) {
-      const run = runs[i];
-      if (run.protectedText || run.explicitTag) continue;
-      const from = run.offset + Math.max(start - run.start, 0);
-      const to = run.offset + Math.min(run.end, end) - run.start;
-      ranges.push({ from, to, tag });
-    }
-  }
-  return ranges;
-}
-
-/** ProseMirror nodes are immutable. Cache relative UTF-16 ranges across selection changes. */
-export function tagDecorations(node: ProseMirrorNode, position: number): Decoration[] {
-  if (node.attrs.style === "monostyled") return [];
-  let ranges = detected.get(node);
-  if (!ranges) {
-    ranges = node.textContent.includes("#") ? detect(node) : [];
-    detected.set(node, ranges);
-  }
-  return ranges.map(({ from, to, tag }) => Decoration.inline(position + 1 + from, position + 1 + to,
-    { class: "ax-editor-detected-tag", "data-tag": tag }, { inlineKind: "tagOrWiki" }));
-}
-
-const inlineWiki = /\[\[([^\n\]]+(?:\](?!\])[^\n\]]*)*)\]\]/g;
-const detectedWiki = new WeakMap<ProseMirrorNode, Range[]>();
-
-function detectWiki(node: ProseMirrorNode): Range[] {
-  const ranges: Range[] = [], runs: { start: number; end: number; offset: number; protectedText: boolean }[] = [];
-  let source = "";
-  node.forEach((child, offset) => {
     if (child.type.name === "noteOpaqueInline" && child.attrs.empty) return;
     const start = source.length;
     source += child.text ?? "\uFFFC";

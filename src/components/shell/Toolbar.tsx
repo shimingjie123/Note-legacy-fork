@@ -105,7 +105,7 @@ export function Toolbar({
     </div>
     <div className="ax-toolbar-search-slot" style={searchShift ? { transform: `translateX(calc(-50% + ${searchShift}px))` } : undefined}>
       <div data-size={searchLayout.size} className={'ax-toolbar-search' + (searchOpen ? ' is-active' : '') + (searchQuery ? ' has-query' : '')}
-        style={{ minWidth: searchLayout.minWidth, maxWidth: searchLayout.maxWidth, height: Math.round(28 * scale), '--ax-search-scale': scale } as CSSProperties}>
+        style={{ minWidth: searchLayout.minWidth, maxWidth: searchLayout.maxWidth, height: Math.round(32 * scale), '--ax-search-scale': scale } as CSSProperties}>
         <button type="button" className="ax-toolbar-search-trigger" onClick={onSearch} title={searchHint}
           aria-label={t('全局搜索', 'Global Search')} aria-haspopup="dialog" aria-expanded={searchOpen}
           aria-keyshortcuts={mac ? 'Meta+K Meta+O Meta+Shift+F' : 'Control+K Control+O Control+Shift+F'}>

@@ -3,6 +3,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { closeHistory } from "@tiptap/pm/history";
 import { number, record, text } from "./model";
 import type { JsonRecord } from "./types";
+import { isTagName } from "./tagDecorations";
 
 export const BREAK_HISTORY_META = "note-break-history";
 
@@ -120,6 +121,17 @@ export function handleMarkdownInput(view: EditorView, from: number, to: number, 
     || (from < to && inserted.length === replaced.length + 1 && inserted.startsWith(replaced) && isSpaceChar(inserted[inserted.length - 1]));
   if (isTrailingSpace) {
     const before = paragraph.textBetween(0, $to.parentOffset, "", leafVisible).replace(/\u00A0/g, " ");
+    // Typing `#标签 ` commits an explicit tag mark so it is indexed, styled and clickable.
+    const tagMatch = !before.includes("\uFFFC") ? before.match(/(?:^|[\s(\[{"'“‘])#([^\s#]+)$/u) : null;
+    const tagType = state.schema.marks.noteStyle;
+    if (tagMatch && tagType && isTagName(tagMatch[1]) && from >= $from.start() && from === to) {
+      const start = from - tagMatch[1].length - 1;
+      const tr = closeHistory(state.tr.insertText(inserted, from, to));
+      tr.addMark(start, from, tagType.create({ tagName: tagMatch[1] }));
+      tr.setStoredMarks(null);
+      view.dispatch(tr);
+      return true;
+    }
     const matched = !before.includes("\uFFFC") ? paragraphPrefix(before) : null;
     if (matched) {
       const startPos = $from.start();

@@ -5,6 +5,7 @@ use super::SCHEMA_VERSION;
 use crate::{Error, Result};
 
 mod origin_backfill;
+mod tag_cleanup;
 mod reminder_categories;
 mod reminder_documents;
 mod reminders;
@@ -149,6 +150,7 @@ pub(super) fn apply(connection: &mut Connection) -> Result<()> {
     }
     if !existing.is_new {
         origin_backfill::backfill(&transaction)?;
+        tag_cleanup::clean(&transaction)?;
     }
     if existing.version < SCHEMA_VERSION {
         transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;

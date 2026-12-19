@@ -12,7 +12,7 @@ import { sortChangedChecklists } from "./checklist";
 import { editorText } from "./localization";
 import { BREAK_HISTORY_META, codeIndent, handleMarkdownInput, stripTransientTypingMarks } from "./smartInput";
 import { paragraphWidgets } from "./paragraphWidgets";
-import { tagDecorations, wikiLinkDecorations } from "./tagDecorations";
+import { wikiLinkDecorations } from "./tagDecorations";
 import type { EditorCommandName, JsonRecord, TaskCategoryReference } from "./types";
 
 const hiddenAttribute = (defaultValue: unknown) => ({ default: defaultValue, renderHTML: () => ({}) });
@@ -304,7 +304,6 @@ export const NoteInteractions = Extension.create<InteractionOptions>({
           }
         }
         decorations.push(...paragraphWidgets(node, pos, categories));
-        decorations.push(...tagDecorations(node, pos));
         decorations.push(...wikiLinkDecorations(node, pos));
         const attrs: Record<string, string> = {};
         if (hidden) {
@@ -361,7 +360,7 @@ export const NoteInteractions = Extension.create<InteractionOptions>({
               const newNode = newState.doc.child(idx);
               const mapped = prev.set.map(tr.mapping, newState.doc);
               const stale = mapped.find(pPos + 1, pPos + newNode.nodeSize - 1, spec => spec?.inlineKind === "tagOrWiki");
-              const fresh = [...tagDecorations(newNode, pPos), ...wikiLinkDecorations(newNode, pPos)];
+              const fresh = wikiLinkDecorations(newNode, pPos);
               return { set: mapped.remove(stale).add(newState.doc, fresh), activeChecklistPos };
             }
           }

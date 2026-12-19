@@ -266,7 +266,7 @@ fn render_block(docx: &mut Docx, block: &ExportBlock) -> Result<()> {
         ExportBlock::Image { data_uri, alt, width_px } => {
             match decode_image(data_uri) {
                 Some((extension, bytes)) => {
-                    let dimensions = image_dimensions(&bytes, &extension);
+                    let dimensions = image_dimensions(&bytes, extension);
                     let natural = dimensions.unwrap_or((480.0, 300.0));
                     let target_width = width_px.filter(|value| value.is_finite() && *value >= 40.0)
                         .unwrap_or(natural.0);

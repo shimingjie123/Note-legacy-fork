@@ -104,10 +104,9 @@ pub fn analyze(document: &Value) -> Result<Value> {
                             math |= !run["mathResult"].is_null() || !run["latexExpression"].is_null();
                         }
                     }
+                    // Tags are explicit editor marks only. Plain text such as C preprocessor
+                    // directives (#include / #define) or hex literals must never become tags.
                     let text = paragraph_text(paragraph);
-                    for (_, _, tag) in tag_spans(&text) {
-                        push_tag(&mut tags, &mut seen_tags, &tag);
-                    }
                     links |= !text_references(&text).is_empty();
                     // Stored explicit math runs are authoritative; plain expressions are
                     // recognized conservatively so prose ending in '=' is not classified.
