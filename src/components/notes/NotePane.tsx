@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom';
 import type { CSSProperties } from 'react';
 import { FilePlus2, Link2, SquarePen, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '../common/Dialog';
-import { NoteTextSymbol, PadFlowchartSymbol } from '../sidebar/ui';
+import { DocIcon } from '../common/DocIcon';
+import { PadFlowchartSymbol } from '../sidebar/ui';
 import { isMac, modifierLabel } from '../common/models';
 import { dispatchWorkspaceCommand, nodeFlowReturnIndex, useWorkspaceStore, withWorkspaceWriteBarrier } from '../../store';
 import { NodeFlowReturnBanner, NoteTimestamp, NoteStatsStrip } from './NoteChrome';
@@ -87,7 +88,7 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
   if (!selectedId) {
     const mod = modifierLabel();
     return <div className="ax-note-empty-hero">
-      <div className="ax-note-empty-badge" aria-hidden="true"><NoteTextSymbol className="ax-note-empty-symbol" size={34} /></div>
+      <div className="ax-note-empty-badge" aria-hidden="true"><DocIcon kind="note" size={34} className="ax-note-empty-symbol" /></div>
       <div><h2>{t('开始记录灵感', 'Capture Your Ideas')}</h2>
         <p>{t('在左侧选择一篇笔记，或新建空白笔记，支持富文本、数学公式、表格与双向链接。', 'Select a note on the left or create a blank one with rich text, math, tables, and bidirectional links.')}</p></div>
       <div className="ax-note-empty-actions">

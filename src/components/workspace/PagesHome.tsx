@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, CircleEllipsis, FilePlus2, LayoutTemplate, ListChecks, Square, SquareCheck, Sun, Table2 } from 'lucide-react';
 import { formatForDisplay } from '../common/formulaDisplay';
+import { docIconKind } from '../common/DocIcon';
 import { badgeTokenTone, noteBadgeToken } from '../common/fileTypes';
 import { useWorkspaceStore } from '../../store';
 import { workspaceApi } from './api';
@@ -47,9 +48,12 @@ function relativeEdited(seconds: number, now: Date) {
 export function PageLibraryRow({ icon, title, detail, onOpen }: {
   icon?: string; title: string; detail?: string; onOpen: () => void;
 }) {
-  const tone = icon ? badgeTokenTone(icon) : null;
+  // Document tiles carry their own colour; only symbol icons need a tint.
+  const token = icon ?? '';
+  const tile = docIconKind(token) ?? (token === '' ? 'page' : null);
+  const tone = token && !tile ? badgeTokenTone(token) : null;
   return <button className="ax-pages-recent-row" type="button" onClick={onOpen}>
-    <span className={'ax-pages-recent-icon' + (tone ? ' ax-tone-' + tone : '')}><PageBadge icon={icon} size={13} /></span>
+    <span className={'ax-pages-recent-icon' + (tile ? ' is-tile' : tone ? ' ax-tone-' + tone : '')}><PageBadge icon={icon} size={15} /></span>
     <strong>{formatForDisplay(title.trim() || t('无标题页面', 'Untitled Page'))}</strong>
     {detail && <small>{detail}</small>}
     <ChevronRight size={10} strokeWidth={2.5} />

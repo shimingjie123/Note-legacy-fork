@@ -5,6 +5,7 @@ import {
   Presentation, Sigma, Star, Table2, Tag, User, Network,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { DocIcon, docIconKind } from '../common/DocIcon';
 import { noteBadgeToken } from '../common/fileTypes';
 import type { OmniResult } from './useOmniResults';
 
@@ -88,6 +89,8 @@ function artwork(name: string) {
 
 export function OmniSymbol({ name, size = 14 }: { name: string; size?: number }) {
   if (/[^\x00-\x7f]/.test(name) && !name.includes('.')) return <span>{name}</span>;
+  const tile = docIconKind(name);
+  if (tile) return <DocIcon kind={tile} size={size} className="ax-doc-tile" />;
   const base = name.replace(/\.fill$/, '');
   const Icon = Object.hasOwn(symbols, name) ? symbols[name] : Object.hasOwn(symbols, base) ? symbols[base] : undefined;
   if (Icon) return <Icon size={size} strokeWidth={1.9} fill={name.endsWith('.fill') ? 'currentColor' : 'none'} />;

@@ -4,6 +4,7 @@ import {
   FileJson, FileLock2, FileSpreadsheet, FileText, FileType, FileVideo, Folder, GraduationCap, Leaf, Lightbulb,
   PenTool, Presentation, Scale, Sigma, Sparkles, Sun, Table2, Target,
 } from 'lucide-react';
+import { DocIcon, docIconKind } from './DocIcon';
 
 const symbolIcons = new Map<string, LucideIcon>([
   ['sun', Sun], ['cloudsun', Sun], ['sun.max.fill', Sun], ['calendardays', Calendar], ['calendar', Calendar],
@@ -29,9 +30,11 @@ export function PageBadge({ icon, size = 15 }: { icon?: string; size?: number })
     return <span className="ax-entity-emoji" style={{ fontSize: size }} aria-hidden="true">{raw}</span>;
   }
   const symbol = raw.startsWith('icon:') ? raw.split(':')[1].toLowerCase() : raw;
+  // Documents, pages and files use the coloured tile so kinds read at a glance;
+  // an unset page icon falls back to the page tile instead of a bare outline.
+  const tile = docIconKind(symbol) ?? (symbol === '' ? 'page' : null);
+  if (tile) return <DocIcon kind={tile} size={size} className="ax-doc-tile" />;
   const Icon = symbolIcons.get(symbol);
   if (Icon) return <Icon size={size} strokeWidth={2.05} aria-hidden="true" />;
-  // Note pages keep the accent ink so they stand apart from imported documents.
-  if (symbol === 'note.text') return <FileText size={size} strokeWidth={2.05} aria-hidden="true" style={{ color: 'var(--ax-accent-ink, #9a6700)' }} />;
   return <File size={size} strokeWidth={1.9} aria-hidden="true" />;
 }

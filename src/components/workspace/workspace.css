@@ -324,6 +324,7 @@
 .ax-pages-recent-row:active {scale:.985}
 .ax-pages-recent-icon {display:grid;place-items:center;flex:none;width:calc(25px * var(--page-zoom));height:calc(25px * var(--page-zoom));border-radius:6px;background:var(--surface);color:var(--ws-muted)}
 .ax-pages-recent-icon[class*="ax-tone-"] { color: color-mix(in srgb, var(--tone) 82%, var(--ws-muted)); background: color-mix(in srgb, var(--tone) 10%, var(--surface)); }
+.ax-pages-recent-icon.is-tile { background: none; }
 .ax-pages-recent-row strong,.ax-pages-todo-row > button:last-child {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start}
 .ax-pages-recent-row strong {font-size:calc(13.5px * var(--page-zoom));font-weight:500}
 .ax-pages-recent-row small {font-size:calc(11.5px * var(--page-zoom));color:var(--ws-muted);white-space:nowrap}

@@ -4,6 +4,7 @@ import { ChevronRight, FilePlus2, Files, FileText, Plus } from 'lucide-react';
 import { request } from '../../api';
 import { withWorkspaceWriteBarrier } from '../../store';
 import { PageBadge } from '../common/PageBadge';
+import { docIconKind } from '../common/DocIcon';
 import { badgeTokenTone, noteBadgeToken, noteFileKind } from '../common/fileTypes';
 import type { NoteFileKind } from '../common/fileTypes';
 import { ErrorState } from '../common/ResourceState';
@@ -175,10 +176,11 @@ function SubpageIndex({ noteId, revision, readOnly, zoomScale, active = true, on
             : studioKind === 'data' ? t('数据', 'Data')
             : t('页面', 'Page');
           const badgeIcon = child.isLocked ? 'lock.doc' : (child.kind === 'notes' ? noteBadgeToken(child.icon, child.title) : (child.icon.trim() || ''));
-          const badgeTone = badgeIcon ? badgeTokenTone(badgeIcon) : null;
+          const badgeTile = docIconKind(badgeIcon);
+          const badgeTone = badgeIcon && !badgeTile ? badgeTokenTone(badgeIcon) : null;
           return <li key={child.kind + ':' + child.id}>
             <button type="button" className="ax-subpages-row" aria-label={title} onClick={() => onOpen(child.id, child.kind)}>
-              <span className={'ax-subpages-badge' + (badgeTone ? ' ax-tone-' + badgeTone : '')} aria-hidden="true"><PageBadge icon={badgeIcon} size={14} /></span>
+              <span className={'ax-subpages-badge' + (badgeTone ? ' ax-tone-' + badgeTone : '')} aria-hidden="true"><PageBadge icon={badgeIcon} size={15} /></span>
               <span className="ax-subpages-name" style={{ fontSize: 12.5 * scale }}>{title}</span>
               <span className="ax-subpages-kind">{kindLabel}</span>
               <ChevronRight size={11} strokeWidth={2.5} aria-hidden="true" />

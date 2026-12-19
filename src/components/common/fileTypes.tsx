@@ -26,7 +26,8 @@ export interface FileTypeInfo {
   color: string;
 }
 
-const CATEGORY_COLORS: Record<FileCategory, string> = {
+/** Shared type colours: the attachment tiles and the document tiles both read them. */
+export const FILE_CATEGORY_COLORS: Record<FileCategory, string> = {
   word: '#3370ff',
   sheet: '#2ba471',
   slides: '#ff7d00',
@@ -154,7 +155,7 @@ export function describeFileType(filename: string, mimeType = '', kind = ''): Fi
   const fromMime = MIME_CATEGORY.find(([pattern]) => pattern.test(mimeType))?.[1];
   const category = fromKind ?? fromExtension ?? fromMime ?? 'unknown';
   const badge = (extension || KIND_BADGE[kind] || '').toUpperCase().slice(0, 8);
-  return { category, extension, badge, color: CATEGORY_COLORS[category] };
+  return { category, extension, badge, color: FILE_CATEGORY_COLORS[category] };
 }
 
 function glyph(category: FileCategory): ReactElement {
