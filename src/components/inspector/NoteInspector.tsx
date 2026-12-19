@@ -193,15 +193,15 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
       <p>{note.isDeleted === true ? t('已删除的笔记不能查看关联信息', 'Deleted notes cannot be inspected.')
         : t('解锁后查看大纲、标签与关联信息', 'Unlock note to inspect outline, tags, and links')}</p>
     </div> : <>
-      <InspectorSection title={t('大纲', 'Outline')} icon={ListTree}>
+      <InspectorSection title={t('大纲', 'Outline')} icon={ListTree} tone="blue">
         {headings.length === 0 ? <p className="ax-inspector-empty">{t('暂无标题大纲', 'No headings yet')}</p>
           : <div className="ax-inspector-outline">{headings.map((heading) => <button type="button" key={heading.id}
             className={`ax-inspector-heading-row${heading.level === 0 ? ' is-title' : ''}`} title={heading.text}
-            style={{ paddingLeft: `${Math.min(heading.level, 5) * 10}px` }} onClick={() => scrollToHeading(heading.id)}>
+            style={{ paddingLeft: `${8 + Math.min(heading.level, 5) * 12}px` }} onClick={() => scrollToHeading(heading.id)}>
             <span className="ax-inspector-heading-dot" /><span>{heading.text}</span>
           </button>)}</div>}
       </InspectorSection>
-      <InspectorSection title={t('统计', 'Stats')} icon={BarChart3}>
+      <InspectorSection title={t('统计', 'Stats')} icon={BarChart3} tone="green">
         {metrics && <div className="ax-inspector-statistics">
           <div className="ax-inspector-stat-grid">
             <div><strong>{metrics.wordCount}</strong><span>{t('字数', 'Words')}</span></div>
@@ -216,17 +216,17 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
           </div>}
         </div>}
       </InspectorSection>
-      <InspectorSection title={t('标签', 'Tags')} icon={Tag}>
+      <InspectorSection title={t('标签', 'Tags')} icon={Tag} tone="orange">
         <TagsSection key={noteId} noteId={noteId} initialTags={tags} onChanged={onChanged} onError={onError} t={t} />
       </InspectorSection>
-      <InspectorSection title={t('双向链接', 'Links')} icon={Link}>
+      <InspectorSection title={t('双向链接', 'Links')} icon={Link} tone="violet">
         {!linked ? <p className="ax-inspector-empty">{t('输入 [[笔记名]] 创建双链', 'Type [[Note]] to create links')}</p>
           : <div className="ax-inspector-links">
             {relations.outgoing.length > 0 && <><h3>{t('出链', 'Outgoing')} ({relations.outgoing.length})</h3>{relations.outgoing.map((item) => noteRow(item, false))}</>}
             {relations.backlinks.length > 0 && <><h3>{t('反链', 'Backlinks')} ({relations.backlinks.length})</h3>{relations.backlinks.map((item) => noteRow(item, true))}</>}
           </div>}
       </InspectorSection>
-      {(studios.error || studios.value.length > 0 || (studioRetryVisible && studios.loading)) && <InspectorSection title={t('关联工作区', 'Connected Studios')} icon={Layers}>
+      {(studios.error || studios.value.length > 0 || (studioRetryVisible && studios.loading)) && <InspectorSection title={t('关联工作区', 'Connected Studios')} icon={Layers} tone="cyan">
         <InspectorLoadState loading={studios.loading} error={studios.error} onRetry={studios.reload} t={t}>
           <div className="ax-inspector-links">{studios.value.map((item) => {
             const Icon = STUDIO_ICONS[item.kind] ?? Layers;
@@ -237,7 +237,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
           })}</div>
         </InspectorLoadState>
       </InspectorSection>}
-      <InspectorSection title={t('Pad 节点流图', 'Pad Diagrams')} icon="pad">
+      <InspectorSection title={t('Pad 节点流图', 'Pad Diagrams')} icon="pad" tone="cyan">
         <InspectorLoadState loading={bindings.loading} error={bindings.error} onRetry={bindings.reload} t={t}>
           <div className="ax-inspector-links">{bindings.value.map((binding) => <button className="ax-inspector-link-row"
             key={binding.id} type="button" onClick={() => openPad(binding)} title={`${binding.diagramTitle} · ${binding.cellLabel}`}>
@@ -250,7 +250,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
           <PadFlow />{compiling ? t('生成中…', 'Compiling…') : t('生成 Pad 节点流图', 'Compile to Pad Diagram')}
         </button>
       </InspectorSection>
-      <InspectorSection title={t('局部图谱', 'Local Graph')} icon="cluster">
+      <InspectorSection title={t('局部图谱', 'Local Graph')} icon="cluster" tone="indigo">
         {linked ? <LocalGraph noteId={noteId} title={displayTitle} color={color}
           relations={relations} onOpenNote={openNote} label={t('局部图谱', 'Local Graph')} />
           : <p className="ax-inspector-graph-empty">{t('暂无直接关联节点', 'No directly linked notes')}</p>}
@@ -258,7 +258,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
           <GraphCluster filled />{t('在 Map 中打开', 'Open in Map')}
         </button>
       </InspectorSection>
-      <InspectorSection title={t('版本历史', 'History')} icon={History}>
+      <InspectorSection title={t('版本历史', 'History')} icon={History} tone="amber">
         <HistorySection key={noteId} noteId={noteId} revision={revision} currentText={currentText} language={language}
           t={t} onChanged={onChanged} onError={onError} />
       </InspectorSection>
