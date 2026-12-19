@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  BookOpen, Braces, Calendar, Code2, Compass, File, FileCode, FileLock2, FileText, Folder,
-  GraduationCap, Leaf, Lightbulb, PenTool, Presentation, Scale, Sigma, Sparkles, Sun, Table2, Target,
+  AlignLeft, BookOpen, Braces, Calendar, Code2, Compass, File, FileArchive, FileAudio, FileCode, FileImage,
+  FileJson, FileLock2, FileSpreadsheet, FileText, FileType, FileVideo, Folder, GraduationCap, Leaf, Lightbulb,
+  PenTool, Presentation, Scale, Sigma, Sparkles, Sun, Table2, Target,
 } from 'lucide-react';
 
 const symbolIcons = new Map<string, LucideIcon>([
@@ -14,6 +15,12 @@ const symbolIcons = new Map<string, LucideIcon>([
   ['lightbulb.fill', Lightbulb], ['doc.text', FileText], ['lock.doc', FileLock2],
   ['studio.html', Code2], ['studio.markdown', FileCode], ['studio.svg', PenTool],
   ['studio.latex', Sigma], ['studio.slides', Presentation], ['studio.data', Braces],
+  // Imported-note source formats and shorthand tokens (see `noteBadgeToken`).
+  ['note', FileText], ['text', AlignLeft], ['doc.richtext', FileText],
+  ['origin.html', Code2], ['origin.markdown', FileCode], ['origin.json', FileJson], ['origin.rtf', FileType], ['origin.text', AlignLeft],
+  ['file.word', FileType], ['file.sheet', FileSpreadsheet], ['file.slides', Presentation], ['file.pdf', FileText],
+  ['file.image', FileImage], ['file.audio', FileAudio], ['file.video', FileVideo], ['file.archive', FileArchive],
+  ['file.code', FileCode], ['file.markdown', FileCode], ['file.text', AlignLeft], ['file.unknown', File],
 ]);
 
 export function PageBadge({ icon, size = 15 }: { icon?: string; size?: number }) {

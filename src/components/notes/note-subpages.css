@@ -118,6 +118,7 @@
   font-size: 14px;
   line-height: 1;
 }
+.ax-subpages-badge[class*="ax-tone-"] { color: var(--tone); }
 .ax-subpages-name {
   flex: 1;
   min-width: 0;

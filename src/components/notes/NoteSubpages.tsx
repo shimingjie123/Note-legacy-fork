@@ -4,6 +4,8 @@ import { ChevronRight, FilePlus2, Files, FileText, Plus } from 'lucide-react';
 import { request } from '../../api';
 import { withWorkspaceWriteBarrier } from '../../store';
 import { PageBadge } from '../common/PageBadge';
+import { badgeTokenTone, noteBadgeToken, noteFileKind } from '../common/fileTypes';
+import type { NoteFileKind } from '../common/fileTypes';
 import { ErrorState } from '../common/ResourceState';
 import { formatForDisplay } from '../common/formulaDisplay';
 import { message, preferences } from '../common/models';
@@ -157,8 +159,14 @@ function SubpageIndex({ noteId, revision, readOnly, zoomScale, active = true, on
         {children.map(child => {
           const title = formatForDisplay(child.title) || t('无标题页面', 'Untitled Page');
           const studioKind = child.kind === 'notion' ? getStudioPageKind({ icon: child.icon }) : null;
+          const noteFileLabel = (kind: NoteFileKind, t: (zh: string, en: string) => string): string => ({
+            pdf: 'PDF', word: t('Word 文档', 'Word'), sheet: t('表格', 'Sheet'), slides: t('幻灯片', 'Slides'),
+            markdown: 'Markdown', text: t('文本', 'Text'), code: t('代码', 'Code'), image: t('图片', 'Image'),
+            audio: t('音频', 'Audio'), video: t('视频', 'Video'), archive: t('压缩包', 'Archive'), unknown: t('文件', 'File'),
+          }[kind]);
+          const noteKind = child.kind === 'notes' && !child.isLocked ? noteFileKind(child.title) : null;
           const kindLabel = child.kind === 'notes'
-            ? t('笔记', 'Note')
+            ? (noteKind ? noteFileLabel(noteKind, t) : t('笔记', 'Note'))
             : studioKind === 'html' ? 'HTML'
             : studioKind === 'markdown' ? 'MD'
             : studioKind === 'svg' ? 'SVG'
@@ -166,9 +174,11 @@ function SubpageIndex({ noteId, revision, readOnly, zoomScale, active = true, on
             : studioKind === 'slides' ? t('幻灯片', 'Slides')
             : studioKind === 'data' ? t('数据', 'Data')
             : t('页面', 'Page');
+          const badgeIcon = child.isLocked ? 'lock.doc' : (child.kind === 'notes' ? noteBadgeToken(child.icon, child.title) : (child.icon.trim() || ''));
+          const badgeTone = badgeIcon ? badgeTokenTone(badgeIcon) : null;
           return <li key={child.kind + ':' + child.id}>
             <button type="button" className="ax-subpages-row" aria-label={title} onClick={() => onOpen(child.id, child.kind)}>
-              <span className="ax-subpages-badge" aria-hidden="true"><PageBadge icon={child.isLocked ? 'lock.doc' : (child.icon.trim() || (child.kind === 'notes' ? 'note.text' : ''))} size={14} /></span>
+              <span className={'ax-subpages-badge' + (badgeTone ? ' ax-tone-' + badgeTone : '')} aria-hidden="true"><PageBadge icon={badgeIcon} size={14} /></span>
               <span className="ax-subpages-name" style={{ fontSize: 12.5 * scale }}>{title}</span>
               <span className="ax-subpages-kind">{kindLabel}</span>
               <ChevronRight size={11} strokeWidth={2.5} aria-hidden="true" />

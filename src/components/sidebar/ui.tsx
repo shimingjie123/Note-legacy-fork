@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Braces, Check, ChevronRight, Code2, CornerDownRight, Download, Ellipsis, FileCode, FileCode2, FileLock, FileText, FileType, Folder, FolderPlus, Hand, Layers, Paintbrush, PanelLeft, PenTool, Presentation, Sigma, Spline, StickyNote, Workflow, X } from 'lucide-react';
+import { AlignLeft, Braces, Check, ChevronRight, Code2, CornerDownRight, Download, Ellipsis, FileArchive, FileAudio, FileCode, FileCode2, FileImage, FileJson, FileLock, FileSpreadsheet, FileTerminal, FileText, FileType, FileVideo, Folder, FolderPlus, Hand, Layers, Paintbrush, PanelLeft, PenTool, Presentation, Sigma, Spline, StickyNote, Workflow, X } from 'lucide-react';
 import { primaryModifier } from '../../api/platform';
 import { PageBadge } from '../common/PageBadge';
+import { NOTE_FILE_TONE, noteFileKind } from '../common/fileTypes';
+import type { NoteFileKind } from '../common/fileTypes';
 import { isMac as isMacPlatform } from '../common/models';
 import { useLanguage } from '../common/useLanguage';
 import type { TreeRow } from './model';
@@ -65,6 +67,24 @@ function MarkdownFileSymbol({ className = 'ax-sidebar-row-icon is-doc is-origin-
 function LockDocSymbol({ className = 'ax-sidebar-row-icon is-doc is-note' }: { className?: string }) {
   return <FileLock className={className} size={15} strokeWidth={1.7} aria-hidden="true" />;
 }
+/** Distinct Lucide glyph per source-file kind (PDF / Word / table / slides / media / …). */
+function NoteFileSymbol({ kind, className }: { kind: NoteFileKind; className: string }) {
+  const props = { className, size: 15, strokeWidth: 1.7, 'aria-hidden': true } as const;
+  switch (kind) {
+    case 'word': return <FileType {...props} />;
+    case 'sheet': return <FileSpreadsheet {...props} />;
+    case 'slides': return <Presentation {...props} />;
+    case 'pdf': return <FileText {...props} />;
+    case 'image': return <FileImage {...props} />;
+    case 'audio': return <FileAudio {...props} />;
+    case 'video': return <FileVideo {...props} />;
+    case 'archive': return <FileArchive {...props} />;
+    case 'code': return <FileTerminal {...props} />;
+    case 'markdown': return <FileCode {...props} />;
+    case 'text': return <AlignLeft {...props} />;
+    default: return <FileText {...props} />;
+  }
+}
 export function DisclosureChevronSymbol({ expanded }: { expanded: boolean }) {
   return <ChevronRight className={'ax-tree-chevron-icon' + (expanded ? ' is-expanded' : '')} size={11} strokeWidth={2.5} aria-hidden="true" />;
 }
@@ -86,12 +106,23 @@ export function PaintbrushPointedSymbol({ size = 14.5, strokeWidth = 1.7 }: { si
   return <Paintbrush size={size} strokeWidth={strokeWidth} aria-hidden="true" />;
 }
 /** Soft pastel chip hue per document type (Feishu-style colourful glyphs). */
-function rowIconTone(row: Pick<TreeRow, 'kind' | 'icon' | 'isLocked'>, trimmed: string): string | null {
+function rowIconTone(row: Pick<TreeRow, 'kind' | 'icon' | 'isLocked'> & { title?: string }, trimmed: string): string | null {
   // Emoji icons render as-is on a transparent chip.
   if (trimmed && /[^\x00-\x7F]/.test(trimmed) && !trimmed.includes('.')) return null;
   if (row.isLocked) return 'slate';
   if (row.kind === 'folder') return 'amber';
-  if (row.kind === 'notes') return 'blue';
+  if (row.kind === 'notes') {
+    switch (trimmed) {
+      case 'origin.html': return 'orange';
+      case 'origin.markdown': return 'blue';
+      case 'origin.json': return 'violet';
+      case 'origin.rtf': return 'teal';
+      default: break;
+    }
+    const kind = noteFileKind(row.title ?? '');
+    if (kind) return NOTE_FILE_TONE[kind];
+    return trimmed === 'origin.text' ? 'slate' : 'blue';
+  }
   switch (trimmed) {
     case 'origin.html': return 'orange';
     case 'origin.markdown': return 'blue';
@@ -111,11 +142,12 @@ function rowIconTone(row: Pick<TreeRow, 'kind' | 'icon' | 'isLocked'>, trimmed: 
   return 'slate';
 }
 
-export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocked'> }) {
+export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocked'> & { title?: string } }) {
   const trimmed = row.icon.trim();
   const tone = rowIconTone(row, trimmed);
   const isNote = row.kind === 'notes';
   const isBlockPage = row.kind === 'notion';
+  const fileKind = isNote ? noteFileKind(row.title ?? '') : null;
   let glyph: ReactNode;
   if (row.isLocked) {
     glyph = <LockDocSymbol className={isNote ? 'ax-sidebar-row-icon is-doc is-note' : 'ax-sidebar-row-icon is-doc'} />;
@@ -125,6 +157,14 @@ export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocke
     glyph = <FolderSymbol />;
   } else if (isBlockPage && ['', 'doc', 'doc.text', 'doc.richtext', 'note.text'].includes(trimmed)) {
     glyph = <BlockPageSymbol />;
+  } else if (isNote) {
+    if (trimmed === 'origin.html') glyph = <HtmlFileSymbol />;
+    else if (trimmed === 'origin.markdown') glyph = <MarkdownFileSymbol />;
+    else if (trimmed === 'origin.json') glyph = <FileJson className="ax-sidebar-row-icon is-symbol is-origin-json" size={15} strokeWidth={1.7} aria-hidden="true" />;
+    else if (trimmed === 'origin.rtf') glyph = <NoteFileSymbol kind="word" className="ax-sidebar-row-icon is-doc is-origin-rtf" />;
+    else if (fileKind) glyph = <NoteFileSymbol kind={fileKind} className="ax-sidebar-row-icon is-doc" />;
+    else if (trimmed === 'origin.text') glyph = <NoteFileSymbol kind="text" className="ax-sidebar-row-icon is-doc is-origin-text" />;
+    else glyph = <NoteTextSymbol />;
   } else if (trimmed === 'origin.html') {
     glyph = <HtmlFileSymbol />;
   } else if (trimmed === 'origin.markdown') {
@@ -137,8 +177,6 @@ export function RowIcon({ row }: { row: Pick<TreeRow, 'kind' | 'icon' | 'isLocke
     glyph = <Braces className="ax-sidebar-row-icon is-symbol is-origin-json" strokeWidth={1.7} aria-hidden="true" />;
   } else if (trimmed.startsWith('origin.')) {
     glyph = <DocTextSymbol className="ax-sidebar-row-icon is-doc is-origin-text" />;
-  } else if (isNote) {
-    glyph = <NoteTextSymbol />;
   } else if (trimmed === 'square.stack.3d.up') {
     glyph = <Layers className="ax-sidebar-row-icon is-symbol" strokeWidth={1.6} aria-hidden="true" />;
   } else if (trimmed === 'studio.html') {

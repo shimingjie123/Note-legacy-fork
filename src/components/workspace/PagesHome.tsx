@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, CircleEllipsis, FilePlus2, LayoutTemplate, ListChecks, Square, SquareCheck, Sun, Table2 } from 'lucide-react';
 import { formatForDisplay } from '../common/formulaDisplay';
+import { badgeTokenTone, noteBadgeToken } from '../common/fileTypes';
 import { useWorkspaceStore } from '../../store';
 import { workspaceApi } from './api';
 import type { PageTodoSummary } from './api';
@@ -46,8 +47,9 @@ function relativeEdited(seconds: number, now: Date) {
 export function PageLibraryRow({ icon, title, detail, onOpen }: {
   icon?: string; title: string; detail?: string; onOpen: () => void;
 }) {
+  const tone = icon ? badgeTokenTone(icon) : null;
   return <button className="ax-pages-recent-row" type="button" onClick={onOpen}>
-    <span className="ax-pages-recent-icon"><PageBadge icon={icon} size={13} /></span>
+    <span className={'ax-pages-recent-icon' + (tone ? ' ax-tone-' + tone : '')}><PageBadge icon={icon} size={13} /></span>
     <strong>{formatForDisplay(title.trim() || t('无标题页面', 'Untitled Page'))}</strong>
     {detail && <small>{detail}</small>}
     <ChevronRight size={10} strokeWidth={2.5} />
@@ -75,7 +77,7 @@ export function PagesHome({ pages, notes, onCreatePage, onCreateDatabase, busy, 
     const ids = new Set(history.slice().reverse().flatMap(entry => entry.section === 'pages' && entry.id && pageById.has(entry.id) ? [entry.id] : []));
     if (ids.size < 8) pages.slice().sort(compareUpdated).forEach(page => ids.add(page.id));
     const recentPages = Array.from(ids).slice(0, 8).map(id => ({ ...pageById.get(id)!, kind: 'page' as const }));
-    return [...recentPages, ...notes.map(note => ({ ...note, kind: 'note' as const, icon: 'note.text' }))]
+    return [...recentPages, ...notes.map(note => ({ ...note, kind: 'note' as const, icon: noteBadgeToken('', note.title) }))]
       .sort(compareUpdated).slice(0, 8);
   }, [pages, notes, history]);
   const now = new Date();

@@ -95,6 +95,58 @@ export function fileExtension(name: string): string {
   return splitFileName(name).ext.slice(1).toLowerCase();
 }
 
+/** Source-file kind inferred from a note title ("SOURCE: 面经.pdf" → pdf, "README.md" → markdown). */
+export type NoteFileKind = FileCategory | 'markdown';
+
+/** Map a file kind onto the shared sidebar icon/tone vocabulary. */
+export const NOTE_FILE_TONE: Record<NoteFileKind, string> = {
+  word: 'blue', sheet: 'green', slides: 'orange', pdf: 'red', image: 'teal', audio: 'violet',
+  video: 'pink', archive: 'amber', code: 'indigo', text: 'slate', unknown: 'slate', markdown: 'blue',
+};
+
+export function noteFileKind(title: string): NoteFileKind | null {
+  const clean = (title ?? '').replace(/^SOURCE:\s*/i, '').trim();
+  const extension = fileExtension(clean);
+  if (!extension) return null;
+  if (extension === 'md' || extension === 'markdown') return 'markdown';
+  return EXTENSION_CATEGORY.get(extension) ?? null;
+}
+
+/** Tone name (ax-tone-*) for a PageBadge / OmniSymbol token, or null when neutral. */
+export function badgeTokenTone(token: string): string | null {
+  if (token === 'note.text') return 'blue';
+  if (token.startsWith('file.')) return NOTE_FILE_TONE[token.slice(5) as NoteFileKind] ?? 'slate';
+  switch (token) {
+    case 'origin.html': return 'orange';
+    case 'origin.markdown': return 'blue';
+    case 'origin.json': return 'violet';
+    case 'origin.rtf': return 'teal';
+    case 'origin.text': return 'slate';
+    case 'lock.doc': return 'slate';
+    case 'studio.html': return 'orange';
+    case 'studio.markdown': return 'blue';
+    case 'studio.svg': return 'violet';
+    case 'studio.latex': return 'teal';
+    case 'studio.slides': return 'coral';
+    case 'studio.data': return 'green';
+    default: return null;
+  }
+}
+
+/** Token understood by PageBadge / OmniSymbol for a note's source-file icon. */
+export function noteBadgeToken(icon: string, title: string): string {
+  const trimmed = (icon ?? '').trim();
+  const kind = noteFileKind(title);
+  if (trimmed === 'origin.markdown') return 'file.markdown';
+  if (trimmed === 'origin.html') return 'origin.html';
+  if (trimmed === 'origin.json') return 'origin.json';
+  if (trimmed === 'origin.rtf') return 'file.word';
+  if (trimmed === 'origin.text' || trimmed === '' || trimmed === 'note.text' || trimmed === 'doc.text' || trimmed === 'doc') {
+    return kind ? `file.${kind}` : 'note.text';
+  }
+  return trimmed || 'note.text';
+}
+
 export function describeFileType(filename: string, mimeType = '', kind = ''): FileTypeInfo {
   const extension = fileExtension(filename);
   const fromKind = KIND_CATEGORY[kind];

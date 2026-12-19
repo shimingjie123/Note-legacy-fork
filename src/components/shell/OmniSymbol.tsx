@@ -1,9 +1,11 @@
 import {
-  AudioLines, Bookmark, BookOpen, Braces, CalendarDays, Code2, File, FileCode, Flag, Folder,
+  AlignLeft, AudioLines, Bookmark, BookOpen, Braces, CalendarDays, Code2, File, FileArchive, FileAudio, FileCode,
+  FileImage, FileJson, FileSpreadsheet, FileText, FileType, FileVideo, Flag, Folder,
   Globe, Heart, House, Image, Lightbulb, Link, List, ListChecks, Clock3, PencilLine, PenTool,
   Presentation, Sigma, Star, Table2, Tag, User, Network,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { noteBadgeToken } from '../common/fileTypes';
 import type { OmniResult } from './useOmniResults';
 
 const symbols: Record<string, LucideIcon> = {
@@ -13,11 +15,19 @@ const symbols: Record<string, LucideIcon> = {
   lightbulb: Lightbulb, link: Link, 'list.bullet': List, person: User, star: Star, tablecells: Table2, tag: Tag, network: Network,
   'studio.html': Code2, 'studio.markdown': FileCode, 'studio.svg': PenTool,
   'studio.latex': Sigma, 'studio.slides': Presentation, 'studio.data': Braces,
+  'origin.html': Code2, 'origin.markdown': FileCode, 'origin.json': FileJson, 'origin.rtf': FileType, 'origin.text': AlignLeft,
+  'file.word': FileType, 'file.sheet': FileSpreadsheet, 'file.slides': Presentation, 'file.pdf': FileText,
+  'file.image': FileImage, 'file.audio': FileAudio, 'file.video': FileVideo, 'file.archive': FileArchive,
+  'file.code': FileCode, 'file.markdown': FileCode, 'file.text': AlignLeft, 'file.unknown': File,
 };
 
 export function resultSymbol(hit: OmniResult): string {
   switch (hit.kind) {
-    case 'note': return hit.isLocked ? 'lock.doc' : 'doc.text';
+    case 'note': {
+      if (hit.isLocked) return 'lock.doc';
+      const token = noteBadgeToken('note.text', hit.title);
+      return token === 'note.text' ? 'doc.text' : token;
+    }
     case 'page': return hit.icon || 'doc.richtext';
     case 'canvas': return 'rectangle.3.group';
     case 'topology': return 'point.3.connected.trianglepath.dotted';
