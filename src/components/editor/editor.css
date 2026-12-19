@@ -813,3 +813,20 @@ html.ax-note-toolbar-resizing, html.ax-note-toolbar-resizing * { cursor:row-resi
   .ax-note-format-toolbar > .ax-format-group::after { margin:0 3px; }
 }
 [data-resolved-theme="dark"] .ax-color-popover { box-shadow:0 12px 30px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.3); }
+
+/* ---- Colored formatting toolbar glyphs (Feishu/WPS-like, restrained palette) ---- */
+.ax-format-toolbar .ax-format-glyph > .lucide-undo-2 { color: #3370ff; }
+.ax-format-toolbar .ax-format-glyph > .lucide-redo-2 { color: #5b6cf9; }
+.ax-format-toolbar :is([data-format="bold"], [data-format="italic"], [data-format="underline"], [data-format="strike"], [data-format="superscript"], [data-format="subscript"]) .ax-format-glyph,
+.ax-format-toolbar [data-format="inlineCode"] .ax-format-glyph > svg { color: #7c5cfc; }
+.ax-format-toolbar .ax-format-glyph > :is(.lucide-list-checks, .lucide-list, .lucide-list-ordered, .lucide-minus) { color: #f0871f; }
+.ax-format-toolbar .ax-format-glyph > .lucide-quote { color: #0b9bb5; }
+.ax-format-toolbar .ax-format-glyph > :is(.lucide-indent-increase, .lucide-indent-decrease) { color: #0fa697; }
+.ax-format-toolbar .ax-format-glyph > :is(.lucide-align-left, .lucide-align-center, .lucide-align-right) { color: #3370ff; }
+.ax-format-toolbar .ax-format-glyph > .lucide-more-horizontal { color: #6b7280; }
+.ax-format-toolbar .ax-format-insert .ax-format-glyph > .lucide-plus { color: #7c5cfc; }
+.ax-format-toolbar .ax-format-glyph .lucide-highlighter { color: #e29a0b; }
+.ax-format-toolbar .ax-format-glyph .lucide-palette { color: #e5568a; }
+.ax-format-toolbar .ax-format-font-glyph { color: #e29a0b; }
+.ax-format-toolbar .ax-format-color-glyph { color: #e5568a; }
+.ax-note-toolbar-rail > svg { color: #6b7280; }

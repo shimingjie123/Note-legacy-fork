@@ -2,6 +2,8 @@ export { WorkspaceRequestError } from './errors';
 export { revealAttachment, getAttachmentFileIcon, getAttachmentPdfPreview, openNoteSource } from './attachment-output';
 export type { AttachmentArtwork, AttachmentPdfPreview } from './attachment-output';
 export { api, configureRequestTransport, request } from './request';
+export { loadNoteEmbeds, loadContainmentGraph } from './containment';
+export type { ContainmentSubtype, EmbeddedEntity, ContainmentContainer, ContainmentEntity, ContainmentEdge, ContainmentGraph } from './containment';
 export type { RequestPayload, RequestTransport } from './request';
 export type { NoteVisibilityInvalidation } from './visibility-events';
 export { getDrawioEmbedUrl, getDrawioEntryUrl, createDrawioBridge, isDrawioIdentifierDropEvent } from './drawio';

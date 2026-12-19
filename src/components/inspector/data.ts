@@ -1,7 +1,7 @@
 import { request } from '../../api';
 import { isEnglishDocument } from '../common/useLanguage';
 import { array, cssColor, folderColor, number, object, string } from './models';
-import type { FolderInfo, NoteRelations, NoteVersion, PadBinding, RelatedNote, StudioLink } from './models';
+import type { EmbedLink, FolderInfo, NoteRelations, NoteVersion, PadBinding, RelatedNote, StudioLink } from './models';
 
 function isZh(): boolean {
   return !isEnglishDocument();
@@ -82,6 +82,23 @@ export async function loadStudios(noteId: string): Promise<StudioLink[]> {
     };
   }));
   return settled.flatMap((entry): StudioLink[] => entry.status === 'fulfilled' && entry.value ? [entry.value] : []);
+}
+
+/** Diagrams embedded in the note body, derived from the stored document. */
+export async function loadEmbeds(noteId: string): Promise<EmbedLink[]> {
+  const response = object(await request<unknown>('note.embeds', { id: noteId }));
+  return array(response.items).flatMap((value): EmbedLink[] => {
+    const item = object(value);
+    const entityId = string(item.entityId);
+    const kind = item.kind === 'mindMap' ? 'mindMap' : item.kind === 'drawioDiagram' ? 'drawioDiagram' : null;
+    if (!entityId || !kind) return [];
+    const subtype = item.subtype === 'mindMap' || item.subtype === 'canvas' ? item.subtype : 'flowchart';
+    return [{
+      id: `${kind}:${entityId}`, kind, subtype, entityId,
+      title: string(item.title) || (isZh() ? '未命名内容' : 'Untitled'),
+      exists: item.exists !== false,
+    }];
+  });
 }
 
 export async function loadPadBindings(noteId: string): Promise<PadBinding[]> {

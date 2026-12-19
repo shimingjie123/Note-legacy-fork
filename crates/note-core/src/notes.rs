@@ -4,6 +4,7 @@ mod import_folder;
 mod indexes;
 mod edit;
 mod connections;
+pub(crate) mod embeds;
 mod task_categories;
 pub(crate) use connections::set_with_session as set_note_connection;
 pub(crate) use edit::updated_document;

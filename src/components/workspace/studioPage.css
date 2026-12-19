@@ -933,3 +933,12 @@
   color: #fca5a5;
   border-top-color: rgba(248, 113, 113, 0.3);
 }
+
+/* ---- Colored studio toolbar glyphs ---- */
+.ax-studio-toolbar .lucide-code-2 { color: #7c5cfc; }
+.ax-studio-toolbar .lucide-columns-2 { color: #0fa697; }
+.ax-studio-toolbar .lucide-eye { color: #3370ff; }
+.ax-studio-toolbar .lucide-copy { color: #5b6cf9; }
+.ax-studio-toolbar .lucide-check { color: #23a55a; }
+.ax-studio-toolbar .lucide-download { color: #23a55a; }
+.ax-studio-toolbar .lucide-more-horizontal { color: #6b7280; }

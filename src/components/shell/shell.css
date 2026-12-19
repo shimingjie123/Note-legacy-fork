@@ -223,3 +223,10 @@ body[data-workspace-busy="true"] .pad-drawio-frame { pointer-events: none; }
 .ax-about-desc { margin: 6px 0 10px; font-size: 12.5px; line-height: 1.6; color: var(--ax-text-secondary, #777); }
 .ax-about-close { min-width: 88px; height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--ax-accent, #0a84ff); color: #fff; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .ax-about-close:hover { filter: brightness(1.05); }
+
+/* ---- Colored toolbar glyphs (restrained Feishu/WPS-like palette) ---- */
+.ax-toolbar .ax-icon-button.ax-toolbar-toned > svg,
+.ax-toolbar .ax-menu-trigger.ax-toolbar-toned > svg { color: var(--tone, currentColor); transition: color .12s ease; }
+.ax-toolbar-collapse.ax-toolbar-toned > svg { color: var(--tone, currentColor); }
+.ax-toolbar-search-trigger > svg { color: var(--ax-workspace-accent, #3370ff); }
+.ax-toolbar .ax-icon-button.ax-toolbar-labeled.ax-toolbar-toned, .ax-toolbar .ax-menu-trigger.ax-toolbar-labeled.ax-toolbar-toned { color: var(--ax-text, #1f2329); }

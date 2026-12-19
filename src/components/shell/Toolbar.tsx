@@ -97,9 +97,9 @@ export function Toolbar({
     if (searchOpen && event.target instanceof Element && !event.target.closest('.ax-toolbar-search-trigger')) onSearch();
   }}>
     <div ref={navigation} className="ax-toolbar-navigation">
-      <IconButton label={(sidebarVisible ? t('隐藏侧边栏', 'Hide Sidebar') : t('显示侧边栏', 'Show Sidebar')) + ' (' + shortcutLabel('S', { alt: true }) + ')'}
+      <IconButton className="ax-toolbar-toned ax-tone-blue" label={(sidebarVisible ? t('隐藏侧边栏', 'Hide Sidebar') : t('显示侧边栏', 'Show Sidebar')) + ' (' + shortcutLabel('S', { alt: true }) + ')'}
         active={sidebarVisible} onClick={onSidebar}><SidebarLeftSymbol size={16.5} strokeWidth={sidebarVisible ? 1.7 : 1.45} /></IconButton>
-      {(canGoBack || nodeFlowLabel) && <IconButton label={(nodeFlowLabel ? t('返回节点流图 · ', 'Back to Node Flow · ') + nodeFlowLabel : t('返回上一篇', 'Back')) + ' (' + modifier + '[)'}
+      {(canGoBack || nodeFlowLabel) && <IconButton className="ax-toolbar-toned ax-tone-indigo" label={(nodeFlowLabel ? t('返回节点流图 · ', 'Back to Node Flow · ') + nodeFlowLabel : t('返回上一篇', 'Back')) + ' (' + modifier + '[)'}
         active={!!nodeFlowLabel} disabled={!canGoBack} onClick={onBack}>{nodeFlowLabel ? <Undo2 size={16.5} strokeWidth={1.85} /> : <ChevronLeft size={17} strokeWidth={1.6} />}</IconButton>}
       <span className="ax-toolbar-window-title" data-tauri-drag-region>Note</span>
     </div>
@@ -116,26 +116,26 @@ export function Toolbar({
       </div>
     </div>
     <div ref={actions} className="ax-toolbar-actions">
-      {showNewNote && <IconButton className="ax-toolbar-labeled" label={t('新建笔记', 'New Note') + ' (' + modifier + 'N)'} onClick={onNew}>
+      {showNewNote && <IconButton className="ax-toolbar-labeled ax-toolbar-toned ax-tone-blue" label={t('新建笔记', 'New Note') + ' (' + modifier + 'N)'} onClick={onNew}>
         <SquarePen size={16.5} strokeWidth={1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('新建', 'New')}</span></IconButton>}
       {showEditorTools && <>
-        <IconButton className="ax-toolbar-labeled" label={readOnlyMode
+        <IconButton className={`ax-toolbar-labeled ax-toolbar-toned ${readOnlyMode ? 'ax-tone-amber' : 'ax-tone-green'}`} label={readOnlyMode
           ? t('只读模式 · 点击切换为编辑', 'Read-only · Switch to Edit')
           : t('编辑模式 · 点击切换为只读', 'Editing · Switch to Read-only')}
           active={readOnlyMode} disabled={!canToggleReadOnly} onClick={() => onToggleReadOnly?.()}>
           {readOnlyMode ? <Lock size={16.5} strokeWidth={1.65} /> : <LockOpen size={17} strokeWidth={1.55} />}
           <span className="ax-toolbar-label" aria-hidden="true">{readOnlyMode ? t('只读', 'Read-only') : t('编辑', 'Edit')}</span>
         </IconButton>
-        <Dropdown className="ax-toolbar-labeled" label={t('插入', 'Insert')} disabled={!canEdit}
+        <Dropdown className="ax-toolbar-labeled ax-toolbar-toned ax-tone-violet" label={t('插入', 'Insert')} disabled={!canEdit}
           trigger={<><Plus size={17} strokeWidth={1.7} /><span className="ax-toolbar-label" aria-hidden="true">{t('插入', 'Insert')}</span></>} items={insert}
           help={t('插入多维表格、思维导图、流程图、公式、附件等内容', 'Insert bitable views, mind maps, flowcharts, equations, attachments and more')}
           minWidth={300} maxWidth={360} maxHeight={680} resignFirstResponderOnOpen={false} />
       </>}
-      {showInspectorToggle && <IconButton className="ax-toolbar-inspector ax-toolbar-labeled" label={t('切换右侧检查器', 'Toggle Inspector') + ' (' + shortcutLabel('I', { alt: true }) + ')'}
+      {showInspectorToggle && <IconButton className="ax-toolbar-inspector ax-toolbar-labeled ax-toolbar-toned ax-tone-cyan" label={t('切换右侧检查器', 'Toggle Inspector') + ' (' + shortcutLabel('I', { alt: true }) + ')'}
         active={inspectorVisible} onClick={onInspector}><SidebarLeftSymbol size={17} strokeWidth={inspectorVisible ? 1.85 : 1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('检查器', 'Inspector')}</span></IconButton>}
-      <Dropdown className="ax-toolbar-more ax-toolbar-labeled" label={t('更多操作', 'More Actions')} trigger={<><CircleEllipsis size={17.5} strokeWidth={1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('更多', 'More')}</span></>}
+      <Dropdown className="ax-toolbar-more ax-toolbar-labeled ax-toolbar-toned ax-tone-indigo" label={t('更多操作', 'More Actions')} trigger={<><CircleEllipsis size={17.5} strokeWidth={1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('更多', 'More')}</span></>}
         help={t('更多操作（模板、画廊、专注模式、锁定、导出、删除）', 'More Actions (Templates, Gallery, Focus, Lock, Export, Delete)')} items={moreItems} minWidth={288} maxWidth={340} maxHeight={780} resignFirstResponderOnOpen />
-      <button type="button" className="ax-toolbar-collapse ax-toolbar-collapse-end" aria-expanded={true}
+      <button type="button" className="ax-toolbar-collapse ax-toolbar-collapse-end ax-toolbar-toned ax-tone-slate" aria-expanded={true}
         title={t('收起顶部工具栏，释放更多空间', 'Collapse toolbar to free up space')}
         aria-label={t('收起顶部工具栏', 'Collapse Toolbar')} onClick={() => setCollapsed(true)}>
         <ChevronDown size={15} strokeWidth={2} aria-hidden="true" />

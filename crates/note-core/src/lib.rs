@@ -385,6 +385,8 @@ impl NoteStore {
                 Ok(json!({"databasePath": database, "workspacePath": directory, "attachmentsPath": attachments}))
             }
             "note.list" if self.client == Client::PublicCli => notes::list_rows(&self.conn,payload,true),
+            "note.embeds" => notes::embeds::note_embeds(&self.conn,payload),
+            "graph.containment" => notes::embeds::containment_graph(&self.conn),
             "note.get" => crypto::note_get(&self.conn,&mut self.sessions,util::required_str(payload,"id")?),
             "note.compileToCanvas" => {
                 let id=util::required_str(payload,"id")?;
@@ -466,6 +468,7 @@ fn is_read_only(operation: &str) -> bool {
     matches!(operation,
         "status" | "doctor" | "catalog.snapshot" | "search" | "note.history" |
         "note.history.diff" | "note.links" | "note.outgoingLinks" | "note.backlinks" | "note.export" |
+        "note.embeds" | "graph.containment" |
         "note.exportAll" | "note.unlock" | "note.close" | "security.verifyPassword" | "security.status" |
         "workspace.query" | "workspace.summary" | "workspace.formula.evaluate" |
         "workspace.export" | "workspace.export.csv" | "workspace.export.markdown" |

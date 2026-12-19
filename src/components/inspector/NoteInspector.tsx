@@ -1,18 +1,18 @@
 import { flushSync } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, BarChart3, History, FileText, Tag, GitBranch, Layers, Link, ListTodo, ListTree, Lock, Network, RectangleVertical, Table2, Workflow, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, BarChart3, Boxes, GitBranch, History, FileText, Shapes, Tag, Layers, Link, ListTodo, ListTree, Lock, Network, RectangleVertical, Table2, Workflow, X } from 'lucide-react';
 import { DocRichtextSymbol } from '../sidebar/ui';
 import { formatForDisplay } from '../common/formulaDisplay';
 import type { LucideIcon } from 'lucide-react';
 import { request } from '../../api';
 import { useWorkspaceStore, withWorkspaceWriteBarrier } from '../../store';
-import { loadFolders, loadPadBindings, relatedNotes, loadStudios } from './data';
+import { loadEmbeds, loadFolders, loadPadBindings, relatedNotes, loadStudios } from './data';
 import { inspectDocument } from './document';
 import { HistorySection } from './HistorySection';
 import { GraphCluster, InspectorLoadState, InspectorSection, PadFlow } from './InspectorSection';
 import { LocalGraph } from './LocalGraph';
 import { errorMessage, folderColor, object, redacted, string, tagsFor } from './models';
-import type { FolderInfo, NoteInspectorProps, PadBinding, RelatedNote, StudioLink } from './models';
+import type { EmbedLink, FolderInfo, NoteInspectorProps, PadBinding, RelatedNote, StudioLink } from './models';
 import { TagsSection } from './TagsSection';
 import { useInspectorLanguage, useInspectorResource } from './useInspectorResource';
 import './inspector.css';
@@ -22,6 +22,27 @@ interface NavigationOptions { eventName?: string; detail?: unknown; subId?: stri
 const NO_FOLDERS: FolderInfo[] = [];
 const NO_STUDIOS: StudioLink[] = [];
 const NO_BINDINGS: PadBinding[] = [];
+const NO_EMBEDS: EmbedLink[] = [];
+const EMBED_META: Record<EmbedLink['subtype'], { icon: LucideIcon; tone: string }> = {
+  mindMap: { icon: GitBranch, tone: 'orange' },
+  flowchart: { icon: Workflow, tone: 'teal' },
+  canvas: { icon: Shapes, tone: 'cyan' },
+};
+/** Changes whenever an embedded diagram is inserted/removed so the inspector reloads its containment list mid-edit. */
+function embedSignature(document: unknown): string {
+  const segments = object(document).segments;
+  if (!Array.isArray(segments)) return '';
+  const out: string[] = [];
+  for (const raw of segments) {
+    const segment = object(raw);
+    const mapId = string(object(segment.mindMap).mapId);
+    if (mapId) out.push('m:' + mapId);
+    const diagram = object(segment.drawioDiagram);
+    const diagramId = string(diagram.diagramId);
+    if (diagramId) out.push('d:' + diagramId + ':' + string(diagram.mode));
+  }
+  return out.join('|');
+}
 const NOTE_KINDS = new Set(['note', 'notes']);
 const PAGE_KINDS = new Set(['blockPage', 'page', 'notion', 'workspaceDatabase', 'database', 'workspaceItem', 'item']);
 const PAD_KINDS = new Set(['drawioDiagram', 'drawio', 'canvas']);
@@ -60,6 +81,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
   }, [studios.error, studios.loading, studios.value.length]);
   const displayTitle = formatForDisplay(title) || t('无标题笔记', 'Untitled Note');
   const bindings = useInspectorResource(key, readable, NO_BINDINGS, () => loadPadBindings(noteId), noteId);
+  const embeds = useInspectorResource(`${key}:${embedSignature(sourceDocument)}`, readable, NO_EMBEDS, () => loadEmbeds(noteId), noteId);
   const folder = folders.value.find((item) => item.id === string(note.folderId));
   const color = folderColor(string(note.folderId), folder?.colorHex);
   const tags = useMemo(() => [...new Set(tagsFor(noteValue))], [noteValue]);
@@ -88,6 +110,12 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
       })));
     }
     if (eventName) requestAnimationFrame(() => window.dispatchEvent(new CustomEvent(eventName, { detail })));
+  };
+  const openEmbed = (item: EmbedLink) => {
+    if (!item.exists) { report(new Error(t('该内容已被删除，无法打开。', 'This item was deleted and cannot be opened.'))); return; }
+    const section = item.subtype === 'mindMap' ? 'map' : item.subtype === 'canvas' ? 'artboard' : 'pad';
+    onClose?.();
+    void withWorkspaceWriteBarrier(() => { useWorkspaceStore.getState().navigateTo(section, item.entityId); }).catch(report);
   };
   const openNote = (id: string) => {
     if (onOpenNote) { onClose?.(); onOpenNote(id); }
@@ -237,6 +265,19 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
           })}</div>
         </InspectorLoadState>
       </InspectorSection>}
+      <InspectorSection title={t('包含内容', 'Embedded Contents')} icon={Boxes} tone="orange">
+        <InspectorLoadState loading={embeds.loading} error={embeds.error} onRetry={embeds.reload} t={t}>
+          {embeds.value.length === 0 ? <p className="ax-inspector-empty">{t('插入思维导图、流程图或画板后，这里会列出包含关系', 'Mind maps, flowcharts and artboards embedded in this note appear here')}</p>
+            : <div className="ax-inspector-links">{embeds.value.map((item) => {
+              const meta = EMBED_META[item.subtype];
+              const Icon = meta.icon;
+              return <button key={item.id} className={`ax-inspector-link-row ax-tone-${meta.tone}`} type="button"
+                disabled={!item.exists} title={item.exists ? item.title : t(`${item.title}（已删除）`, `${item.title} (deleted)`)} onClick={() => openEmbed(item)}>
+                <Icon size={11} aria-hidden="true" style={{ color: 'var(--tone)' }} /><span className="ax-inspector-row-title">{item.title}</span><ArrowUpRight size={11} aria-hidden="true" />
+              </button>;
+            })}</div>}
+        </InspectorLoadState>
+      </InspectorSection>
       <InspectorSection title={t('Pad 节点流图', 'Pad Diagrams')} icon="pad" tone="cyan">
         <InspectorLoadState loading={bindings.loading} error={bindings.error} onRetry={bindings.reload} t={t}>
           <div className="ax-inspector-links">{bindings.value.map((binding) => <button className="ax-inspector-link-row"

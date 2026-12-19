@@ -13,6 +13,7 @@ import {
 import type { LibraryTreeRow } from '../sidebar/libraryTree';
 import { afterWorkspaceInert, isTextEditingTarget, registerWorkspaceCommand, useWorkspaceStore } from '../../store';
 import { flushWorkspaceChanges } from '../../store/transitions';
+import { CONTAINMENT_ID } from './ContainmentWorkspace';
 import { MapConfirmDialog } from './MapDialog';
 import { MindMapSymbol, TopologySymbol } from './MapSymbols';
 import { errorText, mapApi, requireEntityToken } from './mapApi';
@@ -126,7 +127,10 @@ function MapLibraryOwner({ selectedId, onSelect, kind = 'topology' }: MapWorkspa
   // Select a compatible map on entry, and migrate a stale cross-kind selection away from this section.
   const selectionSyncRef = useRef('');
   useEffect(() => {
-    if (!isMapActive || !maps.length) return;
+    if (!isMapActive) return;
+    // The derived containment view is a valid graph selection that is not a stored map.
+    if (kind === 'topology' && selected === CONTAINMENT_ID) { selectionSyncRef.current = ''; return; }
+    if (!maps.length) return;
     const matchKind = (map: MapSummary) => (map.mapKind === 'mindmap' ? 'mindmap' : 'topology') === kind;
     const current = selected ? maps.find(map => map.id === selected) : undefined;
     if (current && matchKind(current)) { selectionSyncRef.current = ''; return; }

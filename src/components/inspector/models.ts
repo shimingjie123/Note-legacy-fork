@@ -45,6 +45,15 @@ export interface NoteRelations {
   backlinks: RelatedNote[];
 }
 export interface StudioLink { id: string; kind: string; entityId: string; title: string; subId?: string; containerId?: string; }
+/** A mind map, flowchart or artboard embedded in the inspected document. */
+export interface EmbedLink {
+  id: string;
+  kind: 'mindMap' | 'drawioDiagram';
+  subtype: 'mindMap' | 'flowchart' | 'canvas';
+  entityId: string;
+  title: string;
+  exists: boolean;
+}
 export interface PadBinding {
   id: string; diagramId: string; pageId: string; cellId: string; cellLabel: string;
   diagramTitle: string; accentHex: string;

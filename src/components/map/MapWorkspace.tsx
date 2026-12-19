@@ -1,6 +1,6 @@
 import { freeNodePosition } from './geometry';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CodeXml, ChevronDown, FilePlus2, FileText, Link, Link2Off, Pencil, Plus, Redo2, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { Boxes, CodeXml, ChevronDown, ChevronUp, FilePlus2, FileText, Link, Link2Off, Pencil, Plus, Redo2, StickyNote, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { usePersistedFlag } from '../common/usePersistedFlag';
 import { MapFitSymbol, MapLayoutSymbol, MindMapSymbol, TopologySymbol } from './MapSymbols';
 import { MindMapWorkspace } from './MindMapWorkspace';
@@ -11,6 +11,7 @@ import { useWorkspaceStore } from '../../store';
 import { registerWorkspaceCommand } from '../../store/commands';
 import { flushWorkspaceChanges } from '../../store/transitions';
 import { MapBindingPopover } from './MapBindingPopover';
+import { CONTAINMENT_ID, ContainmentWorkspace, MapRibbonButton, MapRibbonGroup } from './ContainmentWorkspace';
 import type { BindingChoice } from './MapBindingPopover';
 import { MapCanvas } from './MapCanvas';
 import { ResizableSplit } from '../workspace/ResizableSplit';
@@ -52,7 +53,8 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   const sharedId = useWorkspaceStore(state => state.selectedId);
   const revision = useWorkspaceStore(state => state.revision);
   const id = selectedId === undefined ? sharedId : selectedId;
-  const state = useMapDocument(id, revision, sectionName);
+  const containment = expectedKind === 'topology' && id === CONTAINMENT_ID;
+  const state = useMapDocument(containment ? null : id, revision, sectionName);
   const visibility = useMapVisibility();
   const t = useMapLanguage();
   const [selection, setSelection] = useState<Selection>(null);
@@ -62,6 +64,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   const [codeTarget, setCodeTarget] = useState<MapDocument | null>(null);
   const [codeVisibility, setCodeVisibility] = useState(visibility);
   const [renamingMap, setRenamingMap] = useState(false);
+  const [topTab, setTopTab] = useState<'home' | 'view' | 'code'>('home');
   const [headerCollapsed, setHeaderCollapsed] = usePersistedFlag('note.ui.mapHeaderCollapsed', false);
   const [confirmUnbind, setConfirmUnbind] = useState<{ node: MapNode; choice: BindingChoice } | null>(null);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
@@ -406,6 +409,12 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   const paneNode = openNode ?? (state.loading && openNodeId && lastOpenNodeRef.current?.mapId === (map?.id ?? id)
     ? lastOpenNodeRef.current.node : null);
 
+  if (containment) {
+    return <section ref={workspace} className="note-map-theme map-workspace" data-workspace-focus="canvas" aria-label={t('文档包含关系', 'Document Containment')}>
+      <ContainmentWorkspace translate={t} onBackToMaps={() => selectMap(null)} />
+    </section>;
+  }
+
   if (map && map.mapKind !== expectedKind) {
     const mindmapMode = expectedKind === 'mindmap';
     return <section ref={workspace} className="note-map-theme map-workspace" data-workspace-focus="canvas" aria-label={mindmapMode ? t('思维导图', 'Mind Map') : t('图谱', 'Graph')}>
@@ -462,7 +471,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
         : t('正在重新核对笔记访问权限。', 'Rechecking note access.')}</span>
       <button className="map-button" type="button" onClick={() => useWorkspaceStore.getState().refresh()}>{t('重试', 'Retry')}</button>
     </div>}
-    <header hidden={masked} inert={masked} style={masked ? { display: 'none' } : undefined} className={'map-header' + (headerCollapsed ? ' is-collapsed' : '')}
+    <header hidden={masked} inert={masked} style={masked ? { display: 'none' } : undefined} className={'map-header map-wps-header' + (headerCollapsed ? ' is-collapsed' : '')}
       onContextMenu={event => {
         if (!map || isTextInput(event.target)) return;
         event.preventDefault();
@@ -472,25 +481,68 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
         title={t('展开顶部工具栏', 'Expand Toolbar')} aria-label={t('展开顶部工具栏', 'Expand Toolbar')} aria-expanded={false}>
         <ChevronDown size={13} strokeWidth={2.2} aria-hidden="true" /><span>{t('展开工具栏', 'Show Toolbar')}</span>
       </button> : <>
-      <TopologySymbol size={19} strokeWidth={1.9} className="map-accent" />
-      {renamingMap && map ? <MapInlineField value={map.title} label={t('图谱名称', 'Map title')} onCancel={() => setRenamingMap(false)}
-        onCommit={title => { setRenamingMap(false); if (title && title !== map.title) run(state.mutate(current => ({ ...current, title })).then(() => useWorkspaceStore.getState().refresh())); }} />
-        : <strong onDoubleClick={() => { if (map) setRenamingMap(true); }}>{map?.title || t('图谱', 'Map')}</strong>}
-      {map && <span className="map-header-count">{map.nodes.length} {t('节点', map.nodes.length === 1 ? 'node' : 'nodes')} · {map.edges.length} {t('连线', map.edges.length === 1 ? 'edge' : 'edges')}</span>}
-      <span className="map-header-spacer" />
-      {state.saving && <span className="map-save-dot" aria-label={t('正在保存', 'Saving')} />}
-      {map && <>
-        <button className="map-pill is-accent" onClick={addAtCenter} title={t('在画布中央快速新建节点（双击空白处也可新建）', 'Create a new node on canvas (or double-click empty space)')}
-          aria-label={t('新建节点', 'New Node')}><Plus size={15} strokeWidth={2.8} /><span>{t('新建节点', 'New Node')}</span></button>
-        <button className="map-icon-button" onClick={() => run(autoLayout())} title={t('自动整理布局', 'Auto Layout')} aria-label={t('自动整理布局', 'Auto Layout')}><MapLayoutSymbol size={19} strokeWidth={1.65} /></button>
-        <button className="map-icon-button" onClick={() => canvas.current?.fit()} title={t('适应画布', 'Fit to View')} aria-label={t('适应画布', 'Fit to View')}><MapFitSymbol size={18} strokeWidth={1.65} /></button>
-        <button className="map-button" onClick={() => run(openCode())} title={t('导出拓扑代码或根据代码渲染图谱', 'Export topology code or render map from code')}><CodeXml size={17} strokeWidth={2} /><span>{t('代码', 'Code')}</span></button>
-      </>}
-      <button type="button" className="ax-toolbar-collapse map-header-collapse" aria-expanded={true}
-        title={t('收起顶部工具栏，释放更多空间', 'Collapse toolbar to free up space')}
-        aria-label={t('收起顶部工具栏', 'Collapse Toolbar')} onClick={() => setHeaderCollapsed(true)}>
-        <ChevronDown size={15} strokeWidth={2} aria-hidden="true" /><span>{t('收起', 'Collapse')}</span>
-      </button>
+      <div className="map-wps-title-row">
+        <div className="map-wps-title-group">
+          <span className="map-wps-mark ax-tone-orange" aria-hidden="true"><TopologySymbol size={18} strokeWidth={1.9} /></span>
+          {renamingMap && map ? <MapInlineField value={map.title} label={t('图谱名称', 'Map title')} onCancel={() => setRenamingMap(false)}
+            onCommit={title => { setRenamingMap(false); if (title && title !== map.title) run(state.mutate(current => ({ ...current, title })).then(() => useWorkspaceStore.getState().refresh())); }} />
+            : <h2 title={map?.title} onDoubleClick={() => { if (map) setRenamingMap(true); }}>{map?.title || (expectedKind === 'mindmap' ? t('思维导图', 'Mind Map') : t('图谱', 'Graph'))}</h2>}
+          {map && <span className="map-header-count">{map.nodes.length} {t('节点', map.nodes.length === 1 ? 'node' : 'nodes')} · {map.edges.length} {t('连线', map.edges.length === 1 ? 'edge' : 'edges')}</span>}
+          {state.saving && <span className="map-save-dot" aria-label={t('正在保存', 'Saving')} />}
+        </div>
+        <div className="map-wps-tabs" role="tablist" aria-label={t('图谱功能区', 'Graph Ribbon')}>
+          {([['home', '开始', 'Home'], ['view', '视图', 'View'], ['code', '代码', 'Code']] as const).map(([key, zh, en]) =>
+            <button key={key} type="button" role="tab" aria-selected={topTab === key} disabled={!map}
+              className={'map-wps-tab' + (topTab === key ? ' is-active' : '')}
+              onClick={() => { setTopTab(key); if (headerCollapsed) setHeaderCollapsed(false); }}
+              onDoubleClick={() => setHeaderCollapsed(!headerCollapsed)}>{t(zh, en)}</button>)}
+        </div>
+        <div className="map-wps-side">
+          <button type="button" className="map-wps-side-btn ax-tone-violet" title={t('查看文档与所嵌入图形的包含关系', 'See which documents embed which diagrams')}
+            onClick={() => selectMap(CONTAINMENT_ID)}><Boxes size={14} strokeWidth={1.9} aria-hidden="true" /><span>{t('文档包含', 'Containment')}</span></button>
+          <button type="button" className="ax-toolbar-collapse map-header-collapse" aria-expanded={true}
+            title={t('收起顶部工具栏，释放更多空间', 'Collapse toolbar to free up space')}
+            aria-label={t('收起顶部工具栏', 'Collapse Toolbar')} onClick={() => setHeaderCollapsed(true)}>
+            <ChevronUp size={15} strokeWidth={2} aria-hidden="true" /><span>{t('收起', 'Collapse')}</span>
+          </button>
+        </div>
+      </div>
+      <div className="map-wps-ribbon" role="tabpanel" aria-label={t(`${topTab === 'home' ? '开始' : topTab === 'view' ? '视图' : '代码'}选项卡`, 'Ribbon tools')}>
+        <div className="map-wps-ribbon-scroll">
+          {topTab === 'home' && <>
+            <MapRibbonGroup caption={t('节点', 'Node')}>
+              <MapRibbonButton icon={<Plus size={17} />} tone="blue" primary label={t('新建节点', 'New Node')} title={t('在画布中央快速新建节点（双击空白处也可新建）', 'Create a new node on canvas (or double-click empty space)')} disabled={!map} onClick={addAtCenter} />
+              <MapRibbonButton icon={<Pencil size={17} />} tone="violet" label={t('重命名', 'Rename')} title={t('重命名图谱（也可双击标题）', 'Rename graph (or double-click the title)')} disabled={!map} onClick={() => { if (map) setRenamingMap(true); }} />
+              <MapRibbonButton icon={<Trash2 size={17} />} tone="red" label={t('删除', 'Delete')} title={t('删除选中的节点或连线 (Delete)', 'Delete selected node or edge (Delete)')} disabled={!selection} onClick={() => run(removeSelection())} />
+            </MapRibbonGroup>
+            <MapRibbonGroup caption={t('图谱', 'Graph')}>
+              <MapRibbonButton icon={<FilePlus2 size={17} />} tone="orange" label={expectedKind === 'mindmap' ? t('新建脑图', 'New Mind Map') : t('新建图谱', 'New Graph')} title={expectedKind === 'mindmap' ? t('新建一个空白思维导图', 'Create a blank mind map') : t('新建一个空白图谱', 'Create a blank graph')} disabled={busy} onClick={() => { void createMap(); }} />
+              {expectedKind === 'topology' && <MapRibbonButton icon={<Boxes size={17} />} tone="violet" label={t('文档包含关系', 'Containment')} title={t('查看笔记、页面与所嵌入思维导图 / 流程图 / 画板之间的包含关系', 'See how notes and pages contain embedded mind maps, flowcharts and artboards')} onClick={() => selectMap(CONTAINMENT_ID)} />}
+            </MapRibbonGroup>
+            <MapRibbonGroup caption={t('历史', 'History')}>
+              <MapRibbonButton icon={<Undo2 size={17} />} tone="blue" label={t('撤销', 'Undo')} title={t('撤销 (Ctrl+Z)', 'Undo (Ctrl+Z)')} disabled={!state.canUndo} onClick={() => run(travelHistory('undo'))} />
+              <MapRibbonButton icon={<Redo2 size={17} />} tone="indigo" label={t('重做', 'Redo')} title={t('重做 (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')} disabled={!state.canRedo} onClick={() => run(travelHistory('redo'))} />
+            </MapRibbonGroup>
+          </>}
+          {topTab === 'view' && <>
+            <MapRibbonGroup caption={t('布局', 'Layout')}>
+              <MapRibbonButton icon={<MapLayoutSymbol size={17} strokeWidth={1.7} />} tone="violet" label={t('自动整理', 'Auto Layout')} title={t('自动整理布局', 'Auto Layout')} disabled={!map} onClick={() => run(autoLayout())} />
+              <MapRibbonButton icon={<MapFitSymbol size={17} strokeWidth={1.7} />} tone="teal" label={t('适应画布', 'Fit')} title={t('适应画布 (Ctrl+0)', 'Fit to View (Ctrl+0)')} disabled={!map} onClick={() => canvas.current?.fit()} />
+            </MapRibbonGroup>
+            <MapRibbonGroup caption={t('缩放', 'Zoom')}>
+              <MapRibbonButton icon={<ZoomIn size={17} />} tone="teal" label={t('放大', 'Zoom In')} title={t('放大 (Ctrl++)', 'Zoom In (Ctrl++)')} disabled={!map} onClick={() => canvas.current?.zoom(0.15)} />
+              <MapRibbonButton icon={<ZoomOut size={17} />} tone="teal" label={t('缩小', 'Zoom Out')} title={t('缩小 (Ctrl+-)', 'Zoom Out (Ctrl+-)')} disabled={!map} onClick={() => canvas.current?.zoom(-0.15)} />
+            </MapRibbonGroup>
+          </>}
+          {topTab === 'code' && <>
+            <MapRibbonGroup caption={t('拓扑代码', 'Topology Code')}>
+              <MapRibbonButton icon={<CodeXml size={17} />} tone="violet" label={t('打开拓扑代码', 'Open Topology Code')} title={t('导出拓扑代码或根据代码渲染图谱', 'Export topology code or render a graph from code')} disabled={!map} onClick={() => run(openCode())} />
+            </MapRibbonGroup>
+          </>}
+        </div>
+        <button type="button" className="map-wps-ribbon-collapse" title={t('收起功能区工具栏', 'Collapse Ribbon')} aria-label={t('收起功能区工具栏', 'Collapse Ribbon')}
+          aria-expanded={true} onClick={() => setHeaderCollapsed(true)}><ChevronUp size={16} strokeWidth={2} aria-hidden="true" /><span>{t('收起', 'Collapse')}</span></button>
+      </div>
       </>}
     </header>
     {!masked && (message || state.error || state.recovery) && <div className="map-error" role="alert" data-conflict-entity={state.conflict?.entity}><span>{state.conflict ? t('图谱已有较新版本；本地草稿已保留。 ', 'A newer map version exists; your local draft is retained. ') : ''}{message || state.error || t('本地草稿已保留，可另存为新图谱。', 'Your local draft is retained and can be saved as a new map.')}</span>
