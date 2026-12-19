@@ -8,7 +8,7 @@ export type HexColor = string;
 
 export type EntityKind = 'notes' | 'notion' | 'drawio' | 'topology' | 'database';
 export type WorkspaceSection =
-  | 'notes' | 'code' | 'pad' | 'artboard' | 'map' | 'pages' | 'tags' | 'smart-folders'
+  | 'notes' | 'code' | 'pad' | 'artboard' | 'map' | 'graph' | 'pages' | 'tags' | 'smart-folders'
   | 'attachments' | 'trash' | 'templates' | 'settings';
 
 export interface EntityRef {

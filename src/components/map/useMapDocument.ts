@@ -37,7 +37,7 @@ function changedFields(before: MapDocument, next: MapDocument): MapPatch {
     ...(before.sortOrder !== next.sortOrder ? { sortOrder: next.sortOrder } : {}),
   };
 }
-export function useMapDocument(id: string | null, revision: number) {
+export function useMapDocument(id: string | null, revision: number, sectionName: 'map' | 'graph' = 'map') {
   const store = useMapStoreLease();
   const visibility = useMapVisibility();
   const [verified, setVerified] = useState<{ id: string; visibility: number } | null>(null);
@@ -86,7 +86,7 @@ export function useMapDocument(id: string | null, revision: number) {
     });
     return () => { mounted.current = false; unregister(); unsubscribe(); if (!store.current()) reset(); };
   }, [store, setRecovery]);
-  const isMapActive = useWorkspaceStore(state => state.section === 'map');
+  const isMapActive = useWorkspaceStore(state => state.section === sectionName);
   const dirtyRef = useRef(true);
   const lastLoadKeyRef = useRef('');
   useEffect(() => {

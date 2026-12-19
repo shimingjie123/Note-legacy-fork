@@ -5,7 +5,7 @@ import { openNoteSource, request } from '../../api';
 import { formatForDisplay } from '../common/formulaDisplay';
 import { FileName } from '../common/fileTypes';
 import { makeRichText } from '../editor/model';
-import { buildPageCreationItems } from './pageMenuItems';
+import { buildNewNoteItems, buildPageCreationItems } from './pageMenuItems';
 import { afterWorkspaceInert, isTextEditingTarget, registerWorkspaceCommand, useWorkspaceStore } from '../../store';
 import type { SidebarProps } from './props';
 import { indexTree, itemKey, parentKey } from './model';
@@ -14,10 +14,10 @@ import * as sidebarApi from './sidebarApi';
 import { SidebarRows } from './SidebarRows';
 import { useInlineRename } from './useInlineRename';
 import { useSidebarProjection } from './useSidebarProjection';
-import { anchorAt, DisclosureChevronSymbol, EllipsisSymbol, FolderBadgePlusSymbol, FolderSymbol, isMacPlatform, primaryKey, primaryModifier, RowIcon, SidebarMenu, useSidebarLabels } from './ui';
+import { anchorAt, DisclosureChevronSymbol, EllipsisSymbol, FolderBadgePlusSymbol, FolderSymbol, isMacPlatform, primaryModifier, RowIcon, SidebarMenu, useSidebarLabels } from './ui';
 import type { MenuAnchor, SidebarMenuItem } from './ui';
 
-interface OpenMenu { anchor: MenuAnchor; row: TreeRow | null; quickAdd?: boolean; noteList?: boolean; rootArea?: boolean; newPageMenu?: boolean }
+interface OpenMenu { anchor: MenuAnchor; row: TreeRow | null; quickAdd?: boolean; noteList?: boolean; rootArea?: boolean; newPageMenu?: boolean; newNoteMenu?: boolean }
 
 interface TreeSidebarProps extends SidebarProps { createFolderRequest?: number | null; onCreateFolderRequestConsumed?: () => void }
 
@@ -435,47 +435,58 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
     });
 
   const menuItems = (): SidebarMenuItem[] => {
+    if (menu?.newNoteMenu) {
+      const dest = destinationFor(selectedRow);
+      return buildNewNoteItems({
+        t: l,
+        onCreateNote: () => create('notes', dest),
+        onCreateBlockPage: () => create('notion', dest),
+        onCreateDatabase: () => createStandaloneDatabase(dest),
+        onOpenTemplates: () => onSectionChange('templates'),
+      });
+    }
     if (menu?.newPageMenu) {
       return pageMenuChildren(destinationFor(selectedRow), undefined, true);
     }
     if (menu?.rootArea) {
       const rootDest = data.defaultFolderId ? { folderId: data.defaultFolderId } : { folderId: null };
       return [
-        { label: l('新建文件夹', 'New Folder'), icon: <FolderBadgePlusSymbol size={14} />, onSelect: () => newFolder() },
-        { label: l('新建笔记', 'New Note'), icon: <SquarePen size={14} />, onSelect: () => create('notes', rootDest) },
-        { label: l('新建页面', 'New Page'), icon: <FilePlus2 size={14} />, submenuWidth: 226, children: pageMenuChildren(rootDest, undefined, true) },
+        { label: l('新建文件夹', 'New Folder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={14} />, onSelect: () => newFolder() },
+        { label: l('新建笔记', 'New Note'), tone: 'blue', icon: <SquarePen size={14} />, onSelect: () => create('notes', rootDest) },
+        { label: l('新建页面', 'New Page'), tone: 'green', icon: <FilePlus2 size={14} />, submenuWidth: 226, children: pageMenuChildren(rootDest, undefined, true) },
       ];
     }
     if (!menu?.row) {
       const focusedFolder = selectedRow?.kind === 'folder' ? selectedRow : null;
       const folderItems: SidebarMenuItem[] = focusedFolder ? [
-        { label: l('在“' + focusedFolder.title + '”中新建子文件夹', 'New Subfolder in “' + focusedFolder.title + '”'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder(focusedFolder.id) },
-        { label: l('新建顶层文件夹', 'New Top-Level Folder'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder() },
-      ] : [{ label: l('新建文件夹', 'New Folder'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder() }];
+        { label: l('在“' + focusedFolder.title + '”中新建子文件夹', 'New Subfolder in “' + focusedFolder.title + '”'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder(focusedFolder.id) },
+        { label: l('新建顶层文件夹', 'New Top-Level Folder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder() },
+      ] : [{ label: l('新建文件夹', 'New Folder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder() }];
       return [...folderItems,
       { type: 'separator' }, { type: 'label', label: l('笔记筛选', 'Notes Filters') },
-      { label: l('全部笔记', 'All Notes'), icon: <FileText size={15} />, selected: scope === 'all', onSelect: () => setScopeAndClear('all') },
-      { label: l('快速笔记', 'Quick Notes'), icon: <Zap size={15} />, selected: scope === 'quick', onSelect: () => setScopeAndClear('quick') },
-      { label: l('锁定笔记', 'Locked Notes'), icon: <LockKeyhole size={15} />, selected: scope === 'locked', onSelect: () => setScopeAndClear('locked') },
+      { label: l('全部笔记', 'All Notes'), tone: 'blue', icon: <FileText size={15} />, selected: scope === 'all', onSelect: () => setScopeAndClear('all') },
+      { label: l('快速笔记', 'Quick Notes'), tone: 'orange', icon: <Zap size={15} />, selected: scope === 'quick', onSelect: () => setScopeAndClear('quick') },
+      { label: l('锁定笔记', 'Locked Notes'), tone: 'amber', icon: <LockKeyhole size={15} />, selected: scope === 'locked', onSelect: () => setScopeAndClear('locked') },
       { type: 'separator' },
-      { label: l('数据库', 'Databases'), icon: <Table2 size={15} />, onSelect: () => onSelect('', 'database') },
-      { label: l('最近删除', 'Recently Deleted'), icon: <Trash2 size={15} />, onSelect: () => onSectionChange('trash') },
+      { label: l('数据库', 'Databases'), tone: 'violet', icon: <Table2 size={15} />, onSelect: () => onSelect('', 'database') },
+      { label: l('最近删除', 'Recently Deleted'), tone: 'red', icon: <Trash2 size={15} />, onSelect: () => onSectionChange('trash') },
       ];
     }
     const row = menu.row;
     if (menu.noteList) {
       const note = data.notes.find(item => item.id === row.id);
       return [
-        { label: note?.isPinned ? l('取消置顶', 'Unpin Note') : l('置顶笔记', 'Pin Note'), icon: <Pin size={14} />, onSelect: () => { void run(() => sidebarApi.pinNote(row.id, !note?.isPinned)); } },
+        { label: note?.isPinned ? l('取消置顶', 'Unpin Note') : l('置顶笔记', 'Pin Note'), tone: 'orange', icon: <Pin size={14} />, onSelect: () => { void run(() => sidebarApi.pinNote(row.id, !note?.isPinned)); } },
         { type: 'separator' },
-        { label: l('删除笔记', 'Delete Note'), icon: <Trash2 size={14} />, destructive: true, onSelect: () => deleteRow(row) },
+        { label: l('删除笔记', 'Delete Note'), tone: 'red', icon: <Trash2 size={14} />, destructive: true, onSelect: () => deleteRow(row) },
       ];
     }
     const childDest = destinationFor(row, true);
     const additions: SidebarMenuItem[] = [
-      { label: row.kind === 'folder' ? l('新建笔记', 'New Note') : l('新建子笔记', 'New Subnote'), icon: <FileText size={15} />, onSelect: () => { expandBranch(row.key); create('notes', childDest); } },
+      { label: row.kind === 'folder' ? l('新建笔记', 'New Note') : l('新建子笔记', 'New Subnote'), tone: 'blue', icon: <FileText size={15} />, onSelect: () => { expandBranch(row.key); create('notes', childDest); } },
       {
         label: row.kind === 'folder' ? l('新建页面', 'New Page') : l('新建子页面', 'New Subpage'),
+        tone: 'green',
         icon: <FilePlus2 size={15} />,
         submenuWidth: 226,
         children: pageMenuChildren(childDest, row.key, row.kind === 'folder'),
@@ -483,27 +494,27 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
     ];
     if (menu.quickAdd) {
       return row.kind === 'folder'
-        ? [...additions, { type: 'separator' }, { label: l('新建子文件夹', 'New Subfolder'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder(row.id) }]
+        ? [...additions, { type: 'separator' }, { label: l('新建子文件夹', 'New Subfolder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder(row.id) }]
         : additions;
     }
-    const items: SidebarMenuItem[] = [{ label: l('重命名', 'Rename'), icon: <Pencil size={15} />, disabled: row.isLocked, onSelect: () => afterRename(() => setRenaming({ row, value: row.title })) }];
+    const items: SidebarMenuItem[] = [{ label: l('重命名', 'Rename'), tone: 'amber', icon: <Pencil size={15} />, disabled: row.isLocked, onSelect: () => afterRename(() => setRenaming({ row, value: row.title })) }];
     if (row.kind !== 'folder' && row.icon === 'origin.html') {
-      items.push({ label: l('用默认浏览器打开', 'Open in Browser'), icon: <ExternalLink size={15} />, onSelect: () => { void run(async () => { await openNoteSource(row.id); }); } });
+      items.push({ label: l('用默认浏览器打开', 'Open in Browser'), tone: 'cyan', icon: <ExternalLink size={15} />, onSelect: () => { void run(async () => { await openNoteSource(row.id); }); } });
     }
     if (row.kind === 'folder') {
-      items.push({ label: l('打开文件夹主页', 'Open Folder Home'), icon: <FolderSymbol className="ax-sidebar-menu-folder" />, onSelect: () => { expandBranch(row.key); onSelect(row.id, 'folder'); } });
+      items.push({ label: l('打开文件夹主页', 'Open Folder Home'), tone: 'amber', icon: <FolderSymbol className="ax-sidebar-menu-folder" />, onSelect: () => { expandBranch(row.key); onSelect(row.id, 'folder'); } });
       if (row.parentKey !== null) {
-        items.push({ label: l('移至顶层', 'Move to Top Level'), icon: <ArrowUpToLine size={15} />, onSelect: () => { void run(() => sidebarApi.moveItem(row, { folderId: null })); } });
+        items.push({ label: l('移至顶层', 'Move to Top Level'), tone: 'blue', icon: <ArrowUpToLine size={15} />, onSelect: () => { void run(() => sidebarApi.moveItem(row, { folderId: null })); } });
       }
-      items.push({ type: 'separator' }, ...additions, { type: 'separator' }, { label: l('新建子文件夹', 'New Subfolder'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder(row.id) });
+      items.push({ type: 'separator' }, ...additions, { type: 'separator' }, { label: l('新建子文件夹', 'New Subfolder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => newFolder(row.id) });
     } else {
       items.push({ type: 'separator' }, ...additions);
-      items.push({ label: row.hasChildren ? l('复制页面及子页', 'Duplicate Page & Subpages') : l('复制页面', 'Duplicate Page'), icon: <Copy size={15} />, disabled: row.isLocked, onSelect: () => { void run(async () => { const ref = await sidebarApi.duplicateItem(row); if (isCurrent()) onSelect(ref.id, ref.kind); }); } });
+      items.push({ label: row.hasChildren ? l('复制页面及子页', 'Duplicate Page & Subpages') : l('复制页面', 'Duplicate Page'), tone: 'teal', icon: <Copy size={15} />, disabled: row.isLocked, onSelect: () => { void run(async () => { const ref = await sidebarApi.duplicateItem(row); if (isCurrent()) onSelect(ref.id, ref.kind); }); } });
       items.push({ type: 'separator' }, { type: 'label', label: l('移动到', 'Move to') },
-        { label: l('顶层', 'Top Level'), icon: <ArrowUpToLine size={15} />, onSelect: () => { void run(() => sidebarApi.moveItem(row, { folderId: data.defaultFolderId })); } });
+        { label: l('顶层', 'Top Level'), tone: 'blue', icon: <ArrowUpToLine size={15} />, onSelect: () => { void run(() => sidebarApi.moveItem(row, { folderId: data.defaultFolderId })); } });
       for (const folder of data.folders.filter(folder => folder.id !== data.defaultFolderId)) {
         const target: TreeRow = { key: itemKey('folder', folder.id), id: folder.id, kind: 'folder', title: folder.name, icon: folder.icon, depth: 0, parentKey: null, hasChildren: false, isLocked: false };
-        if (branches.canDrop(row, target)) items.push({ label: folder.name, icon: <FolderSymbol className="ax-sidebar-menu-folder" />, onSelect: () => { void run(() => sidebarApi.moveItem(row, { folderId: folder.id })); } });
+        if (branches.canDrop(row, target)) items.push({ label: folder.name, tone: 'amber', icon: <FolderSymbol className="ax-sidebar-menu-folder" />, onSelect: () => { void run(() => sidebarApi.moveItem(row, { folderId: folder.id })); } });
       }
       const nestCandidates: SidebarMenuItem[] = data.entries
         .filter(entry => !entry.isDeleted)
@@ -511,19 +522,21 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
         .filter(target => branches.canDrop(row, target))
         .map(target => ({
           label: target.title || l('无标题页面', 'Untitled Page'),
+          tone: 'blue',
           icon: <FileText size={14} />,
           onSelect: () => { void run(async () => { await sidebarApi.moveItem(row, { parent: { id: target.id, kind: target.kind as TreeKind } }); expandBranch(target.key); }); },
         }));
       if (nestCandidates.length) {
         items.push({
           label: l('放入页面', 'Nest inside Page'),
+          tone: 'blue',
           icon: <FilePlus2 size={15} />,
           submenuWidth: 230,
           children: nestCandidates,
         });
       }
     }
-    items.push({ type: 'separator' }, { label: row.kind === 'folder' ? l('删除文件夹', 'Delete Folder') : l('移到最近删除', 'Move to Recently Deleted'), icon: <Trash2 size={15} />, destructive: true, onSelect: () => deleteRow(row) });
+    items.push({ type: 'separator' }, { label: row.kind === 'folder' ? l('删除文件夹', 'Delete Folder') : l('移到最近删除', 'Move to Recently Deleted'), tone: 'red', icon: <Trash2 size={15} />, destructive: true, onSelect: () => deleteRow(row) });
     return items;
   };
   const scopeNotes = useMemo(() => data.notes.filter(note => !note.isDeleted && (noteScope !== 'quick' || note.isQuickNote) && (noteScope !== 'locked' || note.isLocked)), [data.notes, noteScope]);
@@ -558,7 +571,7 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
         <button type="button" className="ax-sidebar-icon-button" title={l('页面选项', 'Page Options')} aria-label={l('页面选项', 'Page Options')} aria-haspopup="menu" onClick={event => { const el = event.currentTarget; setMenu(prev => prev?.anchor.trigger === el ? null : { anchor: anchorAt(el), row: null }); }}><EllipsisSymbol className="ax-hdr-ellipsis" /></button></>
         : <button type="button" className="ax-sidebar-icon-button" aria-label={l('新建笔记', 'New Note')} disabled={busy} onClick={() => create('notes')}><FilePlus2 size={16} strokeWidth={1.65} /></button>}
     </div></header>
-    {scope === 'tree' ? <div className="ax-sidebar-create-row"><button type="button" disabled={busy} title={l('新建笔记', 'New Note') + '  ' + primaryKey() + 'N'} onClick={() => create('notes')}><Plus className="ax-create-plus" strokeWidth={2.4} /><span>{l('新建笔记', 'New Note')}</span></button><button type="button" disabled={busy} aria-haspopup="menu" title={l('新建页面与渲染视图', 'New Page & Live Render')} onClick={event => { const el = event.currentTarget; setMenu(prev => prev?.anchor.trigger === el ? null : { anchor: anchorAt(el), row: null, newPageMenu: true }); }}><Plus className="ax-create-plus" strokeWidth={2.4} /><span>{l('新建页面', 'New Page')}</span><ChevronDown size={11} strokeWidth={2.2} style={{ opacity: 0.55, marginLeft: -2 }} /></button></div>
+    {scope === 'tree' ? <div className="ax-sidebar-create-row ax-sidebar-create-single"><button type="button" disabled={busy} aria-haspopup="menu" aria-label={l('新建笔记', 'New Note')} title={l('新建笔记：选择笔记类型', 'New Note: choose a type')} onClick={event => { const el = event.currentTarget; setMenu(prev => prev?.anchor.trigger === el ? null : { anchor: anchorAt(el), row: null, newNoteMenu: true }); }}><Plus className="ax-create-plus" strokeWidth={2.4} /><span>{l('新建笔记', 'New Note')}</span><ChevronDown size={11} strokeWidth={2.2} style={{ opacity: 0.55, marginLeft: -1 }} /></button></div>
       : <div className="ax-sidebar-scope"><span>{scope === 'all' ? l('全部笔记', 'All Notes') : scope === 'quick' ? l('快速笔记', 'Quick Notes') : l('已加密', 'Locked Notes')}</span><button type="button" onClick={() => setScopeAndClear('tree')}><ArrowLeft size={11} />{l('返回目录', 'Tree')}</button></div>}
     <div className="ax-sidebar-hairline" />
     {(scope !== 'tree' || showTreeSearch) && searchField}
@@ -616,6 +629,6 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
       onContextMenu={event => { event.preventDefault(); const row = data.entries.find(entry => entry.kind === 'notes' && entry.id === note.id); if (row) setMenu({ anchor: { left: event.clientX, top: event.clientY, bottom: event.clientY }, row: { ...row, key: itemKey('notes', note.id), depth: 0, parentKey: null, hasChildren: false }, noteList: true }); }}>
       <span className="ax-sidebar-note-title">{note.isPinned && <Pin size={10} />}{note.isLocked && <LockKeyhole size={11} />}{formatForDisplay(note.title) || l('无标题笔记', 'Untitled Note')}</span>{!loading && !note.isLocked && note.snippet && <span className="ax-sidebar-note-snippet">{formatForDisplay(note.snippet)}</span>}
     </button>}</SidebarRows>{!loading && visibleNotes.length === 0 && !error && <div className="ax-sidebar-empty"><FileText size={24} /><span>{l('没有笔记', 'No Notes')}</span></div>}</div>}
-    {menu && <SidebarMenu anchor={menu.anchor} items={menuItems()} onClose={closeMenu} width={menu.newPageMenu ? 226 : menu.rootArea ? 196 : menu.quickAdd ? 216 : 244} />}
+    {menu && <SidebarMenu anchor={menu.anchor} items={menuItems()} onClose={closeMenu} width={menu.newNoteMenu ? 286 : menu.newPageMenu ? 226 : menu.rootArea ? 196 : menu.quickAdd ? 216 : 244} />}
   </section>;
 }

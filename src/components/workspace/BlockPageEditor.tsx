@@ -597,24 +597,24 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
           <label className="ax-check-line"><input type="checkbox" disabled={readOnly} checked={small} onChange={event => { if (!readOnly) updateProperties({ _smallText: event.target.checked ? 'true' : undefined }); }} />{t('小字号', 'Small text')}</label>
           <label className="ax-check-line"><input type="checkbox" disabled={readOnly} checked={draft.isFullWidth} onChange={event => { if (!readOnly) change(value => ({ ...value, isFullWidth: event.target.checked })); }} />{t('全宽页面', 'Full width')}</label>
           <label className="ax-control-line">{t('缩放', 'Zoom')}<input type="range" min=".8" max="1.4" step=".05" value={zoom} onChange={event => setPageScale(Number(event.target.value))} /><span>{Math.round(zoom * 100)}%</span></label></div>
-        <MenuRow icon={centered ? AlignLeft : AlignCenter} disabled={readOnly} onClick={() => { if (readOnly) return; updateProperties({ layoutAlign: centered ? 'full' : 'centered' }); change(value => ({ ...value, isFullWidth: false })); close(); }}>{centered ? t('左对齐', 'Align Left') : t('居中排版', 'Center Layout')}</MenuRow>
-        <MenuRow icon={Pin} selected={outlinePinned} disabled={!headings.length} onClick={() => { setOutlinePinned(value => !value); close(); }}>{t('固定展开大纲', 'Pin Outline Open')}</MenuRow>
-        {linkedNoteId && onOpenNote && <MenuRow icon={FileText} onClick={() => { void flush().then(() => onOpenNote(linkedNoteId)).catch(onError); close(); }}>{t('打开关联笔记', 'Open Linked Note')}</MenuRow>}
-        <MenuRow icon={RefreshCw} disabled={readOnly} onClick={() => { if (!readOnly) void flush().then(onConvert).catch(onError); close(); }}>{linkedNoteId
+        <MenuRow icon={centered ? AlignLeft : AlignCenter} tone="blue" disabled={readOnly} onClick={() => { if (readOnly) return; updateProperties({ layoutAlign: centered ? 'full' : 'centered' }); change(value => ({ ...value, isFullWidth: false })); close(); }}>{centered ? t('左对齐', 'Align Left') : t('居中排版', 'Center Layout')}</MenuRow>
+        <MenuRow icon={Pin} tone="amber" selected={outlinePinned} disabled={!headings.length} onClick={() => { setOutlinePinned(value => !value); close(); }}>{t('固定展开大纲', 'Pin Outline Open')}</MenuRow>
+        {linkedNoteId && onOpenNote && <MenuRow icon={FileText} tone="blue" onClick={() => { void flush().then(() => onOpenNote(linkedNoteId)).catch(onError); close(); }}>{t('打开关联笔记', 'Open Linked Note')}</MenuRow>}
+        <MenuRow icon={RefreshCw} tone="teal" disabled={readOnly} onClick={() => { if (!readOnly) void flush().then(onConvert).catch(onError); close(); }}>{linkedNoteId
           ? t('重新同步内容至关联笔记', 'Re-sync Content to Linked Note') : t('转为传统笔记', 'Convert to Note')}</MenuRow>
-        <MenuRow icon={Sparkles} disabled={readOnly} onClick={() => { onApplyTemplate(); close(); }}>{t('从模板库套用…', 'Apply Template…')}</MenuRow>
+        <MenuRow icon={Sparkles} tone="pink" disabled={readOnly} onClick={() => { onApplyTemplate(); close(); }}>{t('从模板库套用…', 'Apply Template…')}</MenuRow>
         <div className="ax-menu-divider" />
-        <MenuRow icon={FileText} onClick={() => { void exportPageFile('markdown').catch(onError); close(); }}>{t('导出 Markdown (.md)', 'Export Markdown (.md)')}</MenuRow>
-        <MenuRow icon={FileText} onClick={() => { void exportPageFile('docx').catch(onError); close(); }}>{t('导出 Word (.docx)', 'Export Word (.docx)')}</MenuRow>
-        <MenuRow icon={FileDown} onClick={() => { void exportPageFile('pdf').catch(onError); close(); }}>{t('导出 PDF (.pdf)', 'Export PDF (.pdf)')}</MenuRow>
-        <MenuRow icon={Copy} onClick={() => { void copyMarkdown().catch(onError); close(); }}>{t('复制 Markdown 到剪贴板', 'Copy Markdown to Clipboard')}</MenuRow>
+        <MenuRow icon={FileText} tone="blue" onClick={() => { void exportPageFile('markdown').catch(onError); close(); }}>{t('导出 Markdown (.md)', 'Export Markdown (.md)')}</MenuRow>
+        <MenuRow icon={FileText} tone="indigo" onClick={() => { void exportPageFile('docx').catch(onError); close(); }}>{t('导出 Word (.docx)', 'Export Word (.docx)')}</MenuRow>
+        <MenuRow icon={FileDown} tone="red" onClick={() => { void exportPageFile('pdf').catch(onError); close(); }}>{t('导出 PDF (.pdf)', 'Export PDF (.pdf)')}</MenuRow>
+        <MenuRow icon={Copy} tone="teal" onClick={() => { void copyMarkdown().catch(onError); close(); }}>{t('复制 Markdown 到剪贴板', 'Copy Markdown to Clipboard')}</MenuRow>
         <div className="ax-menu-divider" />
-        <MenuRow icon={Table2} disabled={readOnly} onClick={() => { onEmbedDatabase(); close(); }}>{t('嵌入新建 6 视图数据库', 'Embed New 6-View Database')}</MenuRow>
-        <MenuRow icon={FileText} disabled={readOnly || navigation.creating} onClick={() => { navigation.onCreateChild({ kind: 'notes' }); close(); }}>{t('新建子笔记', 'New Subnote')}</MenuRow>
-        <MenuRow icon={FilePlus2} disabled={readOnly || navigation.creating} onClick={() => { navigation.onCreateChild({ kind: 'notion' }); close(); }}>{t('新建子块页面', 'New Block Subpage')}</MenuRow>
-        <MenuRow icon={Copy} onClick={() => { void flush().then(onDuplicate).catch(onError); close(); }}>{t('复制页面及子页', 'Duplicate with Subpages')}</MenuRow>
-        <MenuRow icon={Star} disabled={readOnly} selected={draft.isTemplate} onClick={() => { if (!readOnly) change(value => ({ ...value, isTemplate: !value.isTemplate })); close(); }}>{t('保存为模板', 'Save as Template')}</MenuRow>
-        <div className="ax-menu-divider" /><MenuRow icon={Trash2} danger onClick={() => { setDeleteOpen(true); close(); }}>{t('删除页面', 'Delete Page')}</MenuRow>
+        <MenuRow icon={Table2} tone="violet" disabled={readOnly} onClick={() => { onEmbedDatabase(); close(); }}>{t('嵌入新建 6 视图数据库', 'Embed New 6-View Database')}</MenuRow>
+        <MenuRow icon={FileText} tone="blue" disabled={readOnly || navigation.creating} onClick={() => { navigation.onCreateChild({ kind: 'notes' }); close(); }}>{t('新建子笔记', 'New Subnote')}</MenuRow>
+        <MenuRow icon={FilePlus2} tone="green" disabled={readOnly || navigation.creating} onClick={() => { navigation.onCreateChild({ kind: 'notion' }); close(); }}>{t('新建子块页面', 'New Block Subpage')}</MenuRow>
+        <MenuRow icon={Copy} tone="teal" onClick={() => { void flush().then(onDuplicate).catch(onError); close(); }}>{t('复制页面及子页', 'Duplicate with Subpages')}</MenuRow>
+        <MenuRow icon={Star} tone="amber" disabled={readOnly} selected={draft.isTemplate} onClick={() => { if (!readOnly) change(value => ({ ...value, isTemplate: !value.isTemplate })); close(); }}>{t('保存为模板', 'Save as Template')}</MenuRow>
+        <div className="ax-menu-divider" /><MenuRow icon={Trash2} tone="red" danger onClick={() => { setDeleteOpen(true); close(); }}>{t('删除页面', 'Delete Page')}</MenuRow>
       </>}</Popover>
       </div>
     </header>

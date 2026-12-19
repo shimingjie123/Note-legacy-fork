@@ -27,16 +27,17 @@ interface Props {
   onClose: () => void; onOpenNote: (id: string) => void; onDetachedSaved: (note: DetachedNote) => void;
   onNoteSaved: (note: NoteSummary) => void;
   onActionNoteChange?: (note: NoteActionTarget | null) => void;
+  sectionName?: 'map' | 'graph';
 }
 const isReadable = (note: NoteResult): boolean => !note.isDeleted && !note.isRedacted && (!note.isLocked || Boolean(note.isUnlocked));
-export function MapNotePane({ node, notes, revision, translate: t, masked, onClose, onOpenNote, onDetachedSaved, onNoteSaved, onActionNoteChange }: Props) {
+export function MapNotePane({ node, notes, revision, translate: t, masked, onClose, onOpenNote, onDetachedSaved, onNoteSaved, onActionNoteChange, sectionName = 'map' }: Props) {
   const store = useMapStoreLease();
   const visibility = useMapVisibility();
   const [verifiedVisibility, setVerifiedVisibility] = useState(-1);
   const request = store.request;
   const id = bindingId(node.noteBinding);
   const detached = node.noteBinding.kind === 'detachedMapNote';
-  const active = useWorkspaceStore(state => state.section === 'map');
+  const active = useWorkspaceStore(state => state.section === sectionName);
   const [note, setNote] = useState<NoteResult | null>(null);
   const [document, setDocument] = useState<unknown>(null);
   const [categories, setCategories] = useState<TaskCategoryReference[]>([]);
@@ -363,8 +364,8 @@ export function MapNotePane({ node, notes, revision, translate: t, masked, onClo
       event.stopPropagation();
       close();
     }}
-    onCompositionStart={() => { if (useWorkspaceStore.getState().section === 'map') useWorkspaceStore.getState().setComposing(true); }}
-    onCompositionEnd={() => { if (useWorkspaceStore.getState().section === 'map') useWorkspaceStore.getState().setComposing(false); }}
+    onCompositionStart={() => { if (useWorkspaceStore.getState().section === sectionName) useWorkspaceStore.getState().setComposing(true); }}
+    onCompositionEnd={() => { if (useWorkspaceStore.getState().section === sectionName) useWorkspaceStore.getState().setComposing(false); }}
     onBlurCapture={event => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) useWorkspaceStore.getState().setComposing(false);
     }}>

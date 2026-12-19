@@ -176,7 +176,10 @@ export type SidebarMenuItem =
   | {
       type?: 'item';
       label: string;
+      description?: string;
       icon?: ReactNode;
+      /** Semantic icon tone (Feishu-style colored menu glyphs). */
+      tone?: string;
       shortcut?: string;
       selected?: boolean;
       destructive?: boolean;
@@ -469,8 +472,11 @@ function SidebarMenuPanel({
                 item.onSelect?.();
               }}
             >
-              <span className="ax-sidebar-menu-icon">{item.icon}</span>
-              <span className="ax-sidebar-menu-title">{item.label}</span>
+              <span className={'ax-sidebar-menu-icon' + (item.tone ? ` ax-tint ax-tone-${item.tone}` : '')}>{item.icon}</span>
+              <span className="ax-sidebar-menu-copy">
+                <span className="ax-sidebar-menu-title">{item.label}</span>
+                {item.description && <span className="ax-sidebar-menu-desc">{item.description}</span>}
+              </span>
               {item.shortcut && <kbd>{item.shortcut}</kbd>}
               {item.selected && <Check className="ax-sidebar-menu-check" size={railLabel ? 11 : 13} strokeWidth={railLabel ? 3 : 2} aria-hidden="true" />}
               {hasSub && <ChevronRight className="ax-sidebar-menu-chevron" size={13} strokeWidth={2} aria-hidden="true" />}

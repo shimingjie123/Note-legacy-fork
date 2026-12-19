@@ -408,6 +408,7 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
     const noteTitle = activeNote.title.trim() || t('当前笔记', 'Current Note');
     return {
       label: t(`将「${noteTitle}」转为流程图`, `Convert “${noteTitle}” to Flowchart`),
+      tone: 'teal',
       icon: <WandSparkles size={14} />,
       onSelect: () => {
         act(() => withWorkspaceWriteBarrier(async () => {
@@ -421,8 +422,9 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
 
   const buildTemplateSubmenu = (dest: { padFolderId: string | null; parentDiagramId: string | null }, expandRowKey?: string): SidebarMenuItem[] => [
     { type: 'label', label: t('从精选模板新建', 'New from Template') },
-    ...seedTemplates.filter(({ id }) => id !== 'blankCanvas').map(({ id, title, Icon }) => ({
+    ...seedTemplates.filter(({ id }) => id !== 'blankCanvas').map(({ id, title, Icon }, index) => ({
       label: t(title[0], title[1]),
+      tone: ['orange', 'teal', 'violet', 'pink', 'blue', 'amber'][index % 6],
       icon: <Icon size={14} />,
       onSelect: () => {
         if (expandRowKey) expandBranch(expandRowKey);
@@ -436,24 +438,24 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
     if (menu.mode === 'rootArea') {
       const rootDest = { padFolderId: null, parentDiagramId: null };
       return [
-        { label: t('新建文件夹', 'New Folder'), icon: <FolderBadgePlusSymbol size={14} />, onSelect: () => createFolder(null) },
-        { label: newLabel, icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => createDiagram(rootDest) },
+        { label: t('新建文件夹', 'New Folder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={14} />, onSelect: () => createFolder(null) },
+        { label: newLabel, tone: artboard ? 'cyan' : 'teal', icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => createDiagram(rootDest) },
       ];
     }
     if (menu.mode === 'header') {
       const focusedRow = focusedKey ? allRowsByKey.get(focusedKey) : null;
       const focusedFolderRow = focusedRow?.folder ? focusedRow : null;
       const items: SidebarMenuItem[] = focusedFolderRow ? [
-        { label: t(`在“${focusedFolderRow.title}”中新建子文件夹`, `New Subfolder in “${focusedFolderRow.title}”`), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(focusedFolderRow.id) },
-        { label: t('新建顶层文件夹', 'New Top-Level Folder'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(null) },
+        { label: t(`在“${focusedFolderRow.title}”中新建子文件夹`, `New Subfolder in “${focusedFolderRow.title}”`), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(focusedFolderRow.id) },
+        { label: t('新建顶层文件夹', 'New Top-Level Folder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(null) },
       ] : [
-        { label: t('新建文件夹', 'New Folder'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(null) },
+        { label: t('新建文件夹', 'New Folder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(null) },
       ];
       items.push(
         { type: 'separator' },
-        { label: artboard ? t('筛选画板…', 'Filter Canvases…') : t('筛选流程图…', 'Filter Flowcharts…'), icon: <Search size={14} />, onSelect: () => { setShowSearch(true); requestAnimationFrame(() => searchInput.current?.focus()); } },
+        { label: artboard ? t('筛选画板…', 'Filter Canvases…') : t('筛选流程图…', 'Filter Flowcharts…'), tone: 'blue', icon: <Search size={14} />, onSelect: () => { setShowSearch(true); requestAnimationFrame(() => searchInput.current?.focus()); } },
       );
-      if (!artboard) items.push({ label: t('导入流程图 (.drawio / .xml)…', 'Import Flowchart (.drawio / .xml)…'), icon: <SquareAndArrowDownSymbol size={14} />, onSelect: () => window.dispatchEvent(new Event('note:pad-import')) });
+      if (!artboard) items.push({ label: t('导入流程图 (.drawio / .xml)…', 'Import Flowchart (.drawio / .xml)…'), tone: 'teal', icon: <SquareAndArrowDownSymbol size={14} />, onSelect: () => window.dispatchEvent(new Event('note:pad-import')) });
       const convert = convertCurrentNoteItem();
       if (convert) items.push({ type: 'separator' }, convert);
       return items;
@@ -462,27 +464,28 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
     const childDest = row.folder
       ? { padFolderId: row.id, parentDiagramId: null }
       : { padFolderId: row.padFolderId, parentDiagramId: row.id };
+    const padTone = artboard ? 'cyan' : 'teal';
     const additions: SidebarMenuItem[] = [
-      { label: row.folder ? newLabel : (artboard ? t('新建子画板', 'New Sub-Canvas') : t('新建子流程图', 'New Sub-Flowchart')), icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => { expandBranch(row.key); createDiagram(childDest); } },
-      ...(artboard ? [] : [{ label: t('从模板新建', 'New from Template'), icon: <WandSparkles size={14} />, submenuWidth: 224, children: buildTemplateSubmenu(childDest, row.key) }]),
+      { label: row.folder ? newLabel : (artboard ? t('新建子画板', 'New Sub-Canvas') : t('新建子流程图', 'New Sub-Flowchart')), tone: padTone, icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => { expandBranch(row.key); createDiagram(childDest); } },
+      ...(artboard ? [] : [{ label: t('从模板新建', 'New from Template'), tone: 'amber', icon: <WandSparkles size={14} />, submenuWidth: 224, children: buildTemplateSubmenu(childDest, row.key) }]),
     ];
     if (menu.mode === 'quickAdd') {
       return row.folder
-        ? [...additions, { type: 'separator' }, { label: t('新建子文件夹', 'New Subfolder'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(row.id) }]
+        ? [...additions, { type: 'separator' }, { label: t('新建子文件夹', 'New Subfolder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(row.id) }]
         : additions;
     }
     const items: SidebarMenuItem[] = [
-      { label: t('重命名', 'Rename'), icon: <Pencil size={15} />, onSelect: () => beginRename(row) },
+      { label: t('重命名', 'Rename'), tone: 'amber', icon: <Pencil size={15} />, onSelect: () => beginRename(row) },
     ];
     if (row.folder) {
       if (row.parentKey !== null) {
-        items.push({ label: t('移至顶层', 'Move to Top Level'), icon: <ArrowUpToLine size={15} />, onSelect: () => moveRow(row, null, 'inside') });
+        items.push({ label: t('移至顶层', 'Move to Top Level'), tone: 'blue', icon: <ArrowUpToLine size={15} />, onSelect: () => moveRow(row, null, 'inside') });
       }
       items.push(
         { type: 'separator' },
         ...additions,
         { type: 'separator' },
-        { label: t('新建子文件夹', 'New Subfolder'), icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(row.id) },
+        { label: t('新建子文件夹', 'New Subfolder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={15} />, onSelect: () => createFolder(row.id) },
       );
     } else {
       items.push(
@@ -490,24 +493,26 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
         ...additions,
         { type: 'separator' },
         { type: 'label', label: t('移动到', 'Move to') },
-        { label: t('顶层', 'Top Level'), icon: <ArrowUpToLine size={15} />, onSelect: () => moveRow(row, null, 'inside') },
+        { label: t('顶层', 'Top Level'), tone: 'blue', icon: <ArrowUpToLine size={15} />, onSelect: () => moveRow(row, null, 'inside') },
       );
       for (const folder of folders) {
         const target = allRowsByKey.get(folderKey(folder.id));
         if (target && canDrop(row, target)) {
-          items.push({ label: folder.name, icon: <FolderSymbol className="ax-sidebar-menu-folder" />, onSelect: () => moveRow(row, target, 'inside') });
+          items.push({ label: folder.name, tone: 'amber', icon: <FolderSymbol className="ax-sidebar-menu-folder" />, onSelect: () => moveRow(row, target, 'inside') });
         }
       }
       const nestCandidates: SidebarMenuItem[] = [...allRowsByKey.values()]
         .filter((c) => !c.folder && canDrop(row, c))
         .map((target) => ({
           label: target.title.trim() || (artboard ? t('未命名画板', 'Untitled Canvas') : t('未命名流程图', 'Untitled Flowchart')),
+          tone: padTone,
           icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />,
           onSelect: () => moveRow(row, target, 'inside'),
         }));
       if (nestCandidates.length) {
         items.push({
           label: artboard ? t('放入画板', 'Nest inside Canvas') : t('放入流程图', 'Nest inside Flowchart'),
+          tone: padTone,
           icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />,
           submenuWidth: 230,
           children: nestCandidates,
@@ -516,7 +521,7 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
     }
     items.push(
       { type: 'separator' },
-      { label: row.folder ? t('删除文件夹', 'Delete Folder') : (artboard ? t('删除画板', 'Delete Canvas') : t('删除流程图', 'Delete Flowchart')), icon: <Trash2 size={15} />, destructive: true, onSelect: () => requestDelete(row) },
+      { label: row.folder ? t('删除文件夹', 'Delete Folder') : (artboard ? t('删除画板', 'Delete Canvas') : t('删除流程图', 'Delete Flowchart')), tone: 'red', icon: <Trash2 size={15} />, destructive: true, onSelect: () => requestDelete(row) },
     );
     return items;
   };

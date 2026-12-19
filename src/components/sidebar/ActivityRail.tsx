@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Code, FileText, LayoutTemplate, Network, Paperclip, Settings, Shapes, Tag, Trash2, Workflow } from 'lucide-react';
+import { Code, FileText, LayoutTemplate, Network, Paperclip, Settings, Shapes, Tag, Trash2, Waypoints, Workflow } from 'lucide-react';
 import { request } from '../../api';
 import type { WorkspaceSection } from '../../types';
 import { isMacPlatform, primaryKey, useSidebarLabels } from './ui';
@@ -66,7 +66,8 @@ export function ActivityRail({ section, onSectionChange, onSettings, sidebarExpa
   // drawing canvases (mind map → flowchart → artboard), then code-driven pages.
   const primaryEntries = [
     { section: 'notes', label: l('笔记', 'Notes'), tone: 'blue', icon: <FileText size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('笔记与页面', 'Notes & Pages') + ' (' + utilityKey + '1)' },
-    { section: 'map', label: l('思维导图', 'Mind Map'), tone: 'orange', icon: <Network size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('思维导图与知识图谱', 'Mind Maps & Topology') + ' (' + primaryKey() + '4)' },
+    { section: 'map', label: l('思维导图', 'Mind Map'), tone: 'orange', icon: <Network size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('思维导图', 'Mind Map') + ' (' + primaryKey() + '4)' },
+    { section: 'graph', label: l('图谱', 'Graph'), tone: 'indigo', icon: <Waypoints size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('图谱 · 知识拓扑', 'Graph · Knowledge Topology') + ' (' + primaryKey() + '9)' },
     { section: 'pad', label: l('流程图', 'Flowchart'), tone: 'teal', icon: <Workflow size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('流程图 · 节点流画布', 'Flowchart · Node Canvas') + ' (' + primaryKey() + '5)' },
     { section: 'artboard', label: l('画板', 'Artboard'), tone: 'cyan', icon: <Shapes size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('画板 · 自由绘图画布', 'Artboard · Free Canvas') + ' (' + primaryKey() + '8)' },
     { section: 'code', label: l('代码页面', 'Code'), tone: 'violet', icon: <Code size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('代码页面 · 实时渲染与代码绘图', 'Code Pages · Live Preview & Diagrams') + ' (' + primaryKey() + '6)' },

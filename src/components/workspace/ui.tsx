@@ -130,11 +130,11 @@ export function Popover({ label, children, title, className = '', menuClassName 
     {open && createPortal(<LayerContext.Provider value={id}><div id={id} ref={menu} className={`ax-workspace ax-floating-menu ${menuClassName}`}
       style={position} role="dialog" aria-label={title}>{typeof children === 'function' ? children(close) : children}</div></LayerContext.Provider>, document.body)}</>;
 }
-export function MenuRow({ children, icon: Icon, selected, danger, disabled, onClick }: {
-  children: ReactNode; icon?: LucideIcon; selected?: boolean; danger?: boolean; disabled?: boolean; onClick: () => void;
+export function MenuRow({ children, icon: Icon, tone, selected, danger, disabled, onClick }: {
+  children: ReactNode; icon?: LucideIcon; tone?: string; selected?: boolean; danger?: boolean; disabled?: boolean; onClick: () => void;
 }) {
   return <button type="button" className={`ax-menu-row ${danger ? 'is-danger' : ''}`} disabled={disabled} role="menuitem"
-    onClick={onClick}>{Icon && <Icon size={14} />}<span>{children}</span>{selected && <Check size={13} />}</button>;
+    onClick={onClick}>{Icon && <span className={'ax-menu-row-icon ax-tint' + (tone ? ` ax-tone-${tone}` : '')}><Icon size={14} /></span>}<span>{children}</span>{selected && <Check size={13} />}</button>;
 }
 interface SelectProps {
   value: string; options: { value: string; label: string; color?: string }[]; onChange: (value: string) => void;

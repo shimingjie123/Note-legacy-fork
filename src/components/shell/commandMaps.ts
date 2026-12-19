@@ -48,7 +48,7 @@ export const SECONDARY_MAIN_COMMANDS = [
   'file.newNote', 'file.newPage', 'file.newQuickNote', 'file.newFolder', 'file.newSmartFolder', 'file.fromTemplate', 'file.quickOpen',
   'file.import', 'file.importFolder', 'file.exportAll', 'file.backup', 'file.restore',
   'app.settings', 'edit.searchNotes', 'edit.searchEverything',
-  'view.notes', 'view.pages', 'view.pad', 'view.artboard', 'view.map', 'view.tags', 'view.attachments', 'view.sidebarAttachments', 'view.trash',
+  'view.notes', 'view.pages', 'view.pad', 'view.artboard', 'view.map', 'view.graph', 'view.tags', 'view.attachments', 'view.sidebarAttachments', 'view.trash',
   'view.sidebar', 'view.inspector', 'view.focus', 'view.list', 'view.gallery',
   'window.quickNote', 'help.shortcuts', 'help.welcome', 'help.loadShowcase',
 ] as const;
@@ -60,7 +60,7 @@ export const SETTINGS_FORWARDED_COMMANDS = [
   'file.exportAll', 'file.backup', 'file.restore', 'file.closeLocked',
   'window.quickNote', 'help.welcome', 'help.shortcuts', 'help.loadShowcase',
   'edit.link', 'edit.searchNotes', 'edit.searchEverything',
-  'view.list', 'view.gallery', 'view.attachments', 'view.sidebarAttachments', 'view.map',
+  'view.list', 'view.gallery', 'view.attachments', 'view.sidebarAttachments', 'view.map', 'view.graph',
   'view.pages', 'view.pad', 'view.artboard', 'view.notes', 'view.tags', 'view.trash',
   'view.language.system', 'view.language.zhHans', 'view.language.en',
 ] as const;

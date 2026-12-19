@@ -23,6 +23,7 @@ import type { ShellCommand } from './useShellCommands';
 import type { EditorCommandName } from '../editor/types';
 import { assignEditorCommandHandlers } from './commandMaps';
 import { makeRichText } from '../editor/model';
+import { createDefaultMindSheet } from '../map/mindmapTypes';
 import { backupWorkspace, exportAllNotes, importNoteFiles, importNoteFolderSummary, importNotePath } from '../common/files';
 import type { NoteExportFormat, PageExportFormat } from '../common/files';
 import { isTextInput, message, record, text } from '../common/models';
@@ -31,7 +32,7 @@ import type { NoteActionTarget } from '../common/models';
 
 export interface CreationDestination { folderId?: string; parent?: { kind: 'notes' | 'notion'; id: string } | null; }
 export interface SidebarFilter { attachmentKind?: string | null; trashKind?: 'notes' | 'notion' | null; }
-const studioSections = ['pages', 'pad', 'map'] as const;
+const studioSections = ['pages', 'pad'] as const;
 type StudioSection = (typeof studioSections)[number];
 
 export function useAppController() {
@@ -147,7 +148,7 @@ export function useAppController() {
   const [padActionNote, setPadActionNote] = useState<NoteActionTarget | null>(null);
   const [mapActionNote, setMapActionNote] = useState<NoteActionTarget | null>(null);
   const sceneActionNote = notesActive ? (session.note?.id === selectedId ? session.note : null)
-    : section === 'pad' ? padActionNote : section === 'map' ? mapActionNote : null;
+    : section === 'pad' ? padActionNote : section === 'map' || section === 'graph' ? mapActionNote : null;
   const { password, setPassword, submitPassword, master, openMasterPassword, unlock } = useNotePassword({
     recoverAccess: session.recoverAccess,
     auth: authentication.status, useBiometrics: preferences.value.useBiometricsForLockedNotes, refresh: state.refresh, onError,
@@ -273,8 +274,16 @@ export function useAppController() {
         if (text(info.padKind) === 'artboard') padTarget = 'artboard';
       } catch { /* fall back to the flowchart section when the diagram cannot be read yet */ }
     }
+    let mapTarget: WorkspaceSection = 'graph';
+    if (normalized === 'map' && targetId) {
+      try {
+        const info = record(await request('topology.get', { id: targetId }));
+        if (storeGeneration.current !== generation) return;
+        mapTarget = info.mapKind === 'mindmap' ? 'map' : 'graph';
+      } catch { /* fall back to the graph section when the map cannot be read yet */ }
+    }
     const target: WorkspaceSection = ['notion', 'folder', 'database', 'item'].includes(normalized) ? 'pages'
-      : normalized === 'drawio' || normalized === 'pad' ? padTarget : normalized === 'map' ? 'map'
+      : normalized === 'drawio' || normalized === 'pad' ? padTarget : normalized === 'map' ? mapTarget : normalized === 'graph' ? 'graph'
       : normalized === 'attachment' ? 'attachments' : notesActive ? section : 'notes';
     const separator = subId?.indexOf(':') ?? -1;
     const pageId = (target === 'pad' || target === 'artboard') && separator >= 0 ? subId?.slice(0, separator) || undefined : undefined;
@@ -337,7 +346,7 @@ export function useAppController() {
         current.setSidebarVisible(true); current.setFocusMode(false); current.navigateTo(next);
         options?.onCommit?.();
       };
-      if ((next === 'pages' || next === 'pad' || next === 'map') && !initializedStudios.current.has(next)) {
+      if ((next === 'pages' || next === 'pad') && !initializedStudios.current.has(next)) {
         return initializeStudios([next]).then(commit);
       }
       commit();
@@ -355,7 +364,7 @@ export function useAppController() {
       toggleSidebar();
     } else changeSection(next);
   };
-  const create = async (kind: 'notes' | 'pages' | 'pad' | 'map') => {
+  const create = async (kind: 'notes' | 'pages' | 'pad' | 'map' | 'graph') => {
     await withWorkspaceWriteBarrier(async () => {
       let entity: Record<string, unknown>;
       if (kind === 'notes' || kind === 'pages') {
@@ -363,7 +372,14 @@ export function useAppController() {
         entity = record(await request('tree.create', { kind: kind === 'pages' ? 'notion' : 'notes', ...context, ...(kind === 'notes' ? { document: { schemaVersion: 1, segments: [makeRichText('', preferences.value.newNoteStartsWith)] }, language: isEnglishDocument() ? 'en' : 'zhHans' } : {}) }));
       } else if (kind === 'pad') {
         entity = record(await request('canvas.create', { autoBindNewNodes: false, syncEdgesToNoteLinks: false }));
-      } else entity = record(await request('topology.create', {}));
+      } else if (kind === 'map') {
+        const english = isEnglishDocument();
+        const title = english ? 'Untitled Mind Map' : '未命名脑图';
+        entity = record(await request('topology.create', { title, mapKind: 'mindmap', mindmap: createDefaultMindSheet(title, !english) }));
+      } else {
+        const english = isEnglishDocument();
+        entity = record(await request('topology.create', { title: english ? 'Untitled Graph' : '未命名图谱', mapKind: 'topology' }));
+      }
       const id = text(entity.id);
       if (!id) throw new Error(isEnglishDocument() ? 'The creation response is missing a valid ID.' : '创建响应缺少有效 ID。');
       setViewMode('list'); useWorkspaceStore.getState().navigateTo(kind, id); state.refresh();
@@ -499,7 +515,7 @@ export function useAppController() {
     'file.exportPdf': () => exportCurrent('pdf'),
     'file.openInWindow': async () => { if (!sceneActionNote) return false; await openWindow(sceneActionNote.id); },
     'view.list': () => changeView('list'), 'view.gallery': () => changeView('gallery'),
-    'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('pad'), 'view.artboard': () => changeSection('artboard'), 'view.map': () => changeSection('map'),
+    'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('pad'), 'view.artboard': () => changeSection('artboard'), 'view.map': () => changeSection('map'), 'view.graph': () => changeSection('graph'),
     'view.tags': () => changeSection('tags'), 'view.attachments': () => changeSection('attachments'), 'view.sidebarAttachments': () => changeSection('attachments'), 'view.trash': () => changeSection('trash'),
     'view.sidebar': () => exitFocusOrRun(() => { useWorkspaceStore.getState().toggleSidebar(); }),
     'view.inspector': () => {

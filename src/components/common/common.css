@@ -181,6 +181,12 @@ html.ax-dock-resizing iframe { pointer-events: none !important; }
 .ax-tone-indigo { --tone: #5b6cf9; }
 .ax-tone-coral { --tone: #ea580c; }
 
+/* Colored functional glyphs in menus, dropdowns and pickers (Feishu-style). */
+.ax-tint { display: inline-flex; align-items: center; justify-content: center; color: var(--tone, #3370ff) !important; }
+.ax-tint > svg { color: inherit; }
+.ax-menu-row > .ax-menu-row-icon { display: inline-flex; flex: 0 0 14px; align-items: center; justify-content: center; width: 14px; height: 14px; }
+.ax-menu-row.is-danger > .ax-menu-row-icon { color: var(--danger, #e14135) !important; }
+
 .ax-doc-chip {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 24px; height: 24px; border-radius: 7px;

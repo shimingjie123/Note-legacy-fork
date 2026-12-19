@@ -101,6 +101,7 @@ export function emptySectionSelections(): Record<WorkspaceSection, string | null
     pad: null,
     artboard: null,
     map: null,
+    graph: null,
     pages: null,
     tags: null,
     'smart-folders': null,

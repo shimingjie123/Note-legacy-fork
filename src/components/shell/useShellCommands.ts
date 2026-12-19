@@ -120,7 +120,7 @@ export function useShellCommands(handlers: Record<string, ShellCommand>, onError
         'ctrl+alt+n': 'file.newQuickNote', 'alt+shift+n': 'file.newQuickNote',
         o: 'file.quickOpen', k: 'edit.link', 'shift+f': 'edit.searchEverything', 'alt+f': 'edit.searchNotes',
         f: 'edit.find', p: 'file.print', l: 'file.closeLocked', ',': 'app.settings', '/': 'help.shortcuts',
-        '1': 'view.list', '2': 'view.gallery', '3': 'view.attachments', '4': 'view.map', '5': 'view.pad', '6': 'view.code', '7': 'view.pages', '8': 'view.artboard',
+        '1': 'view.list', '2': 'view.gallery', '3': 'view.attachments', '4': 'view.map', '5': 'view.pad', '6': 'view.code', '7': 'view.pages', '8': 'view.artboard', '9': 'view.graph',
         '[': 'view.back', ']': 'view.forward', 'alt+arrowleft': 'view.back', 'alt+arrowright': 'view.forward',
         'alt+s': 'view.sidebar', 'alt+i': 'view.inspector', 'alt+d': 'view.focus',
         'shift+t': 'format.title', 'shift+h': 'format.heading', 'shift+j': 'format.subheading', 'shift+b': 'format.body', 'shift+m': 'format.monostyled', 'shift+x': 'format.strikethrough',

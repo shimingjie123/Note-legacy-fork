@@ -6,6 +6,8 @@ import { isTextInput } from './models';
 
 export interface MenuItem {
   id: string; label?: string; icon?: ReactNode; shortcut?: string;
+  /** Semantic icon tone (Feishu-style colored menu glyphs). */
+  tone?: string;
   checked?: boolean; disabled?: boolean; danger?: boolean; separator?: boolean; section?: string;
   onSelect?: () => void;
 }
@@ -188,7 +190,7 @@ export function Dropdown({
           role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked}
           disabled={item.disabled} className={`ax-menu-item${item.danger ? ' ax-destructive' : ''}`}
           onClick={() => { close(); item.onSelect?.(); }}>
-          {item.icon && <span className="ax-menu-icon" aria-hidden="true">{item.icon}</span>}
+          {item.icon && <span className={'ax-menu-icon' + (item.tone ? ` ax-tint ax-tone-${item.tone}` : '')} aria-hidden="true">{item.icon}</span>}
           <span className="ax-menu-label">{item.label}</span>
           {item.shortcut && <kbd>{item.shortcut}</kbd>}
           {item.checked && <Check className="ax-menu-check" size={11} strokeWidth={3} aria-hidden="true" />}

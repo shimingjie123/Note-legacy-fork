@@ -43,14 +43,16 @@ export function MapWorkspace(props: MapWorkspaceProps = {}) {
   const generation = useMapStoreGeneration();
   return <MapWorkspaceOwner key={generation} {...props} />;
 }
-function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChange }: MapWorkspaceProps) {
+function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChange, kind = 'topology' }: MapWorkspaceProps) {
+  const expectedKind = kind;
+  const sectionName: 'map' | 'graph' = expectedKind === 'mindmap' ? 'map' : 'graph';
   const store = useMapStoreLease();
   const request = store.request;
   const flush = useCallback(async () => { store.assert(); await flushWorkspaceChanges(); store.assert(); }, [store]);
   const sharedId = useWorkspaceStore(state => state.selectedId);
   const revision = useWorkspaceStore(state => state.revision);
   const id = selectedId === undefined ? sharedId : selectedId;
-  const state = useMapDocument(id, revision);
+  const state = useMapDocument(id, revision, sectionName);
   const visibility = useMapVisibility();
   const t = useMapLanguage();
   const [selection, setSelection] = useState<Selection>(null);
@@ -81,8 +83,8 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   const selectMap = useCallback((nextId: string | null) => {
     store.assert();
     if (onSelect) onSelect(nextId);
-    else useWorkspaceStore.getState().navigateTo('map', nextId);
-  }, [onSelect]);
+    else useWorkspaceStore.getState().navigateTo(sectionName, nextId);
+  }, [onSelect, sectionName, store]);
   const openNote = useCallback((noteId: string) => {
     run(flush().then(() => {
       if (onOpenNote) onOpenNote(noteId);
@@ -91,7 +93,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
       }
     }));
   }, [onOpenNote, run]);
-  const isMapActive = useWorkspaceStore(state => state.section === 'map');
+  const isMapActive = useWorkspaceStore(state => state.section === sectionName);
   useEffect(() => {
     if (!isMapActive) {
       setMenu(null); setConfirmUnbind(null); setEditing(null); setRenamingMap(false); setCodeTarget(null);
@@ -193,7 +195,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   const updateEdge = (edgeId: string, patch: Partial<MapEdge>) => state.mutate(current => ({
     ...current, edges: current.edges.map(edge => edge.id === edgeId ? { ...edge, ...patch } : edge),
   }));
-  const createMap = async (kind: 'topology' | 'mindmap' = 'topology') => {
+  const createMap = async (kind: 'topology' | 'mindmap' = expectedKind) => {
     setBusy(true); setMessage(null);
     try {
       await flush();
@@ -368,7 +370,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   isMindMapRef.current = map?.mapKind === 'mindmap';
   actions.current = { undo: () => travelHistory('undo'), redo: () => travelHistory('redo'), create: addAtCenter, remove: () => run(removeSelection()) };
   useEffect(() => {
-    const when = () => !isMindMapRef.current && !maskedRef.current && store.current() && useWorkspaceStore.getState().section === 'map' && !useWorkspaceStore.getState().isComposing
+    const when = () => !isMindMapRef.current && !maskedRef.current && store.current() && useWorkspaceStore.getState().section === sectionName && !useWorkspaceStore.getState().isComposing
       && useWorkspaceStore.getState().focusContext !== 'editor' && !isTextInput(document.activeElement) && !document.querySelector('[role="dialog"][aria-modal="true"]');
     const canvasFocused = () => when() && useWorkspaceStore.getState().focusContext === 'canvas';
     const registrations = [
@@ -403,6 +405,17 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   }, [state.loading, map, openNodeId, openNode]);
   const paneNode = openNode ?? (state.loading && openNodeId && lastOpenNodeRef.current?.mapId === (map?.id ?? id)
     ? lastOpenNodeRef.current.node : null);
+
+  if (map && map.mapKind !== expectedKind) {
+    const mindmapMode = expectedKind === 'mindmap';
+    return <section ref={workspace} className="note-map-theme map-workspace" data-workspace-focus="canvas" aria-label={mindmapMode ? t('思维导图', 'Mind Map') : t('图谱', 'Graph')}>
+      <div className="map-workspace-empty">
+        {mindmapMode ? <MindMapSymbol size={36} strokeWidth={1.2} /> : <TopologySymbol size={36} strokeWidth={1.2} />}
+        <h2>{mindmapMode ? t('请选择一个思维导图', 'Select a mind map') : t('请选择一个图谱', 'Select a graph')}</h2>
+        <button className="map-button is-primary" disabled={busy} onClick={() => { void createMap(); }}><Plus size={17} />{mindmapMode ? t('新建脑图', 'New Mind Map') : t('新建图谱', 'New Graph')}</button>
+      </div>
+    </section>;
+  }
 
   if (map && map.mapKind === 'mindmap') {
     return <section ref={workspace} className="note-map-theme map-workspace" data-workspace-focus="canvas" aria-label={t('思维导图', 'Mind Map')}>
@@ -520,16 +533,17 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
           splitWrite.current = write;
           run(write);
         }}>
-        <MapNotePane key={bindingId(paneNode.noteBinding)} node={paneNode} notes={projectedNotes} revision={revision} translate={t} masked={masked} onActionNoteChange={onActionNoteChange}
+        <MapNotePane key={bindingId(paneNode.noteBinding)} node={paneNode} notes={projectedNotes} revision={revision} translate={t} masked={masked} sectionName={sectionName} onActionNoteChange={onActionNoteChange}
           onClose={() => { lastOpenNodeRef.current = null; setOpenNodeId(null); }} onOpenNote={openNote} onDetachedSaved={state.registerDetached}
           onNoteSaved={saved => {
             if (visibility === mapVisibility()) setNotes(current => [...current.filter(note => note.id !== saved.id), projectNoteSummary(saved)]);
           }} />
       </ResizableSplit>}
-    </div> : !masked && <div className="map-workspace-empty"><TopologySymbol size={36} strokeWidth={1.2} /><h2>{t('暂无图谱或脑图', 'No Map Selected')}</h2>
+    </div> : !masked && <div className="map-workspace-empty">
+      {expectedKind === 'mindmap' ? <MindMapSymbol size={36} strokeWidth={1.2} /> : <TopologySymbol size={36} strokeWidth={1.2} />}
+      <h2>{expectedKind === 'mindmap' ? t('暂无思维导图', 'No Mind Maps') : t('暂无图谱', 'No Graphs')}</h2>
       <div style={{ display: 'flex', gap: 10 }}>
-        <button className="map-button is-primary" disabled={busy} onClick={() => { void createMap('topology'); }}><Plus size={17} />{t('新建图谱', 'New Map')}</button>
-        <button className="map-button" disabled={busy} onClick={() => { void createMap('mindmap'); }}><MindMapSymbol size={17} />{t('新建脑图', 'New Mind Map')}</button>
+        <button className="map-button is-primary" disabled={busy} onClick={() => { void createMap(expectedKind); }}><Plus size={17} />{expectedKind === 'mindmap' ? t('新建脑图', 'New Mind Map') : t('新建图谱', 'New Graph')}</button>
       </div></div>}
     {!masked && menu?.kind === 'binding' && bindingNode && <MapBindingPopover anchor={menu.anchor} node={bindingNode} notes={projectedNotes} busy={busy} translate={t}
       onChoose={choice => { void bind(bindingNode.id, choice); }} onClose={() => setMenu(null)} />}

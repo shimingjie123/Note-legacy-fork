@@ -137,12 +137,12 @@ export function CodePagesSidebar({ onNotice, onError = () => undefined }: { onNo
 
   const rowMenuItems = (entry: CodePageEntry): SidebarMenuItem[] => [
     {
-      label: t('重命名', 'Rename'), icon: <Pencil size={14} />,
+      label: t('重命名', 'Rename'), tone: 'amber', icon: <Pencil size={14} />,
       onSelect: () => setRenaming({ entry, value: titleOf(entry) }),
     },
     { type: 'separator' },
     {
-      label: t('删除', 'Delete'), icon: <Trash2 size={14} />, destructive: true,
+      label: t('删除', 'Delete'), tone: 'red', icon: <Trash2 size={14} />, destructive: true,
       onSelect: () => setDeleting(entry),
     },
   ];

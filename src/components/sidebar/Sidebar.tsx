@@ -78,9 +78,11 @@ function SidebarSession(props: SidebarProps) {
   const padSelectedId = useWorkspaceStore(state => state.selectedBySection.pad);
   const artboardSelectedId = useWorkspaceStore(state => state.selectedBySection.artboard);
   const mapSelectedId = useWorkspaceStore(state => state.selectedBySection.map);
+  const graphSelectedId = useWorkspaceStore(state => state.selectedBySection.graph);
   const group = props.section === 'pad' ? 'pad'
     : props.section === 'artboard' ? 'artboard'
     : props.section === 'map' ? 'map'
+    : props.section === 'graph' ? 'graph'
     : props.section === 'code' ? 'code'
     : props.section === 'tags' || props.section === 'smart-folders' ? 'tags'
     : props.section === 'attachments' ? 'attachments'
@@ -88,14 +90,14 @@ function SidebarSession(props: SidebarProps) {
     : 'tree';
   const lastTreeSelectedRef = useRef<string | null>(props.selectedId);
   if (group === 'tree') lastTreeSelectedRef.current = props.selectedId;
-  const [mounted, setMounted] = useState<{ tree: boolean; pad: boolean; artboard: boolean; map: boolean; code: boolean }>(() => ({
-    tree: group === 'tree', pad: group === 'pad', artboard: group === 'artboard', map: group === 'map', code: group === 'code',
+  const [mounted, setMounted] = useState<{ tree: boolean; pad: boolean; artboard: boolean; map: boolean; graph: boolean; code: boolean }>(() => ({
+    tree: group === 'tree', pad: group === 'pad', artboard: group === 'artboard', map: group === 'map', graph: group === 'graph', code: group === 'code',
   }));
   useEffect(() => {
-    if ((group === 'tree' && !mounted.tree) || (group === 'pad' && !mounted.pad) || (group === 'artboard' && !mounted.artboard) || (group === 'map' && !mounted.map) || (group === 'code' && !mounted.code)) {
+    if ((group === 'tree' && !mounted.tree) || (group === 'pad' && !mounted.pad) || (group === 'artboard' && !mounted.artboard) || (group === 'map' && !mounted.map) || (group === 'graph' && !mounted.graph) || (group === 'code' && !mounted.code)) {
       setMounted(current => ({ ...current, [group]: true }));
     }
-  }, [group, mounted.tree, mounted.pad, mounted.artboard, mounted.map, mounted.code]);
+  }, [group, mounted.tree, mounted.pad, mounted.artboard, mounted.map, mounted.graph, mounted.code]);
   return <>
     {(mounted.tree || group === 'tree') && <div className="ax-sidebar-slot" hidden={group !== 'tree'} inert={group !== 'tree'} aria-hidden={group !== 'tree'}>
       <TreeSidebar {...props} selectedId={group === 'tree' ? props.selectedId : lastTreeSelectedRef.current} onSelect={(id, kind) => { if (useWorkspaceStore.getState().section === props.section) props.onSelect(id, kind); }} onReserveSectionIntent={props.onReserveSectionIntent ? () => { const originSection = props.section; return useWorkspaceStore.getState().section === originSection ? props.onReserveSectionIntent!() : () => false; } : undefined} onSectionChange={(next, options) => { const originSection = props.section; if (useWorkspaceStore.getState().section === originSection) props.onSectionChange(next, { ...options, canCommit: () => useWorkspaceStore.getState().section === originSection && options?.canCommit?.() !== false }); }} createFolderRequest={folderRequest} onCreateFolderRequestConsumed={() => setFolderRequest(null)} />
@@ -107,7 +109,10 @@ function SidebarSession(props: SidebarProps) {
       <Suspense><PadLibrary kind="artboard" selectedId={artboardSelectedId} onSelect={id => { if (useWorkspaceStore.getState().section === 'artboard') props.onSelect(id ?? '', id ? 'drawio' : 'none'); }} /></Suspense>
     </div>}
     {(mounted.map || group === 'map') && <div className="ax-sidebar-slot" hidden={group !== 'map'} inert={group !== 'map'} aria-hidden={group !== 'map'}>
-      <Suspense><MapLibrary selectedId={mapSelectedId} onSelect={id => { if (useWorkspaceStore.getState().section === 'map') props.onSelect(id ?? '', id ? 'topology' : 'none'); }} /></Suspense>
+      <Suspense><MapLibrary kind="mindmap" selectedId={mapSelectedId} onSelect={id => { if (useWorkspaceStore.getState().section === 'map') props.onSelect(id ?? '', id ? 'topology' : 'none'); }} /></Suspense>
+    </div>}
+    {(mounted.graph || group === 'graph') && <div className="ax-sidebar-slot" hidden={group !== 'graph'} inert={group !== 'graph'} aria-hidden={group !== 'graph'}>
+      <Suspense><MapLibrary kind="topology" selectedId={graphSelectedId} onSelect={id => { if (useWorkspaceStore.getState().section === 'graph') props.onSelect(id ?? '', id ? 'topology' : 'none'); }} /></Suspense>
     </div>}
     {(mounted.code || group === 'code') && <div className="ax-sidebar-slot" hidden={group !== 'code'} inert={group !== 'code'} aria-hidden={group !== 'code'}>
       <Suspense><CodePagesSidebar onError={props.onError} onNotice={props.onNotice} /></Suspense>

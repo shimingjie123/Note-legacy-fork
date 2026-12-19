@@ -84,6 +84,8 @@ export interface ParsedTopology {
   nodeIdsNeedingDetachedNote: string[];
 }
 export interface MapWorkspaceProps {
+  /** Restricts the workspace/library to one kind of map: mind maps live in `map`, topology graphs in `graph`. */
+  kind?: MapKind;
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
   onOpenNote?: (noteId: string) => void;
