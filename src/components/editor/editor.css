@@ -645,14 +645,15 @@ html.ax-note-toolbar-resizing, html.ax-note-toolbar-resizing * { cursor:row-resi
    soft floating menus instead of always-expanded rows.
    --------------------------------------------------------------------------- */
 .ax-note-toolbar-main { border-bottom:1px solid var(--ax-divider, rgba(31,35,41,.1)); }
+.ax-note-toolbar-content { container-type:inline-size; }
 .ax-note-format-toolbar {
-  display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; align-content:flex-start;
-  gap:3px 0; padding:6px 8px 6px 10px; background:var(--ax-editor-bg);
+  display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; align-content:center;
+  gap:0; padding:6px 8px 6px 10px; background:var(--ax-editor-bg);
   color:var(--ax-text-secondary, #646a73);
 }
 .ax-note-format-toolbar > .ax-format-group { gap:1px; align-items:center; }
 .ax-note-format-toolbar > .ax-format-group::after {
-  content:""; flex:none; align-self:center; width:1px; height:22px; margin:0 5px;
+  content:""; flex:none; align-self:center; width:1px; height:22px; margin:0 4px;
   background:color-mix(in srgb, var(--ax-text, #1f2329) 9%, transparent);
 }
 .ax-note-format-toolbar > .ax-format-group:last-child::after { display:none; }
@@ -790,6 +791,23 @@ html.ax-note-toolbar-resizing, html.ax-note-toolbar-resizing * { cursor:row-resi
 .ax-format-menu-glyph[data-style="heading5"] { font-size:12.5px; font-weight:600; }
 .ax-format-menu-glyph[data-style="heading6"] { font-size:12px; font-weight:600; }
 .ax-format-menu-glyph[data-style="monostyled"] { font-family:Menlo, Consolas, monospace; font-size:11px; }
+/* Narrow editor columns (e.g. 1280px laptop with sidebar): tighten the ribbon
+   so all captioned controls keep a single Feishu-style row instead of wrapping. */
+@container (max-width: 960px) {
+  .ax-note-format-toolbar { padding:5px 6px 5px 8px; }
+  .ax-note-format-toolbar > .ax-format-group::after { height:20px; margin:0 3px; }
+  .ax-note-format-toolbar .ax-format-item,
+  .ax-note-format-toolbar .ax-format-item.ax-popover-trigger,
+  .ax-note-format-toolbar .ax-format-item.ax-menu-trigger { min-width:33px; height:38px; min-height:38px; padding:2px 4px; }
+  .ax-note-format-toolbar .ax-format-label { font-size:9.5px; }
+  .ax-note-format-toolbar .ax-format-item.ax-format-style-picker { min-width:84px; max-width:118px; height:30px; min-height:30px; padding:0 6px; gap:4px; }
+  .ax-note-format-toolbar .ax-format-style-name { font-size:12px; }
+  .ax-note-format-toolbar .ax-format-item.ax-format-insert { min-width:36px; min-height:38px; padding:2px 4px; }
+  .ax-note-format-toolbar .ax-format-item.ax-format-color-trigger { min-width:40px; padding-inline:4px; }
+}
+@container (max-width: 860px) {
+  .ax-note-format-toolbar { flex-wrap:wrap; row-gap:2px; }
+}
 @media (max-width:760px) {
   .ax-note-format-toolbar { padding:5px 6px 5px 8px; }
   .ax-note-format-toolbar > .ax-format-group::after { margin:0 3px; }

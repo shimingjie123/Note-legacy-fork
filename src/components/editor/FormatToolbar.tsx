@@ -240,7 +240,7 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary, canUndo: c
     id: command,
     label: title,
     icon: <span className="ax-format-menu-glyph" data-style={command} aria-hidden="true">{glyph}</span>,
-    checked: paragraph.style === command,
+    checked: (paragraph.style ?? "body") === command,
     onSelect: () => onCommand(command),
   }));
   const inline: [EditorCommandName, string, string, string][] = [

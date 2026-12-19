@@ -45,6 +45,12 @@ interface Props {
   onBusyChange?: (busy: boolean) => void;
 }
 
+function prettyPath(path: string): string {
+  if (path.startsWith('\\\\?\\UNC\\')) return '\\\\' + path.slice(8);
+  if (path.startsWith('\\\\?\\')) return path.slice(4);
+  return path;
+}
+
 function Row({ title, children }: { title: string; children: ReactNode }) {
   return <div className="ax-setting-row"><div><span>{title}</span></div><div className="ax-setting-control">{children}</div></div>;
 }
@@ -135,6 +141,7 @@ export function SettingsPanel({ standalone = false, authentication, value, error
   const [storageInfo, setStorageInfo] = useState<WorkspaceStorageInfo | null>(null);
   const [storageError, setStorageError] = useState('');
   const [dataEpoch, setDataEpoch] = useState(0);
+  const [confirmRelocate, setConfirmRelocate] = useState(false);
   const effectiveBusy = busy || updating;
   useEffect(() => { onBusyChange?.(effectiveBusy); }, [effectiveBusy, onBusyChange]);
   const databaseCopy = useDatabaseCopy({ active: tab === 3, busy: effectiveBusy, setBusy, onError: setActionError });
@@ -397,10 +404,10 @@ export function SettingsPanel({ standalone = false, authentication, value, error
         {tab === 3 && <>
           <Section title={t('存储位置', 'Storage Location')}>
             <Row title={t('当前数据文件夹', 'Current data folder')}>
-              <span className="ax-storage-path" title={storageInfo?.databasePath}>
+              <span className="ax-storage-path" title={storageInfo ? prettyPath(storageInfo.databasePath) : undefined}>
                 {!isTauri() ? t('仅桌面应用可用', 'Desktop app only')
                   : storageError ? t('无法读取', 'Unavailable')
-                    : storageInfo ? storageInfo.workspacePath : t('正在读取…', 'Checking…')}
+                    : storageInfo ? prettyPath(storageInfo.workspacePath) : t('正在读取…', 'Checking…')}
               </span>
             </Row>
             {storageInfo && <div className="ax-storage-note"><small>{t(
@@ -409,16 +416,11 @@ export function SettingsPanel({ standalone = false, authentication, value, error
             )}</small></div>}
             <Row title={t('更改保存位置', 'Change storage location')}>
               <button type="button" className="ax-button" disabled={effectiveBusy || !storageInfo?.canRelocate}
-                onClick={() => void run(async () => {
-                  const result = await chooseWorkspaceLocation();
-                  if (!result) return false;
-                  setDataEpoch(value => value + 1);
-                  return t(`已切换到新位置：${result.workspacePath}（原位置数据已保留）`, `Storage location changed to ${result.workspacePath} (previous data kept).`);
-                }, t('保存位置已切换', 'Storage location changed'))}>{t('更改位置…', 'Change Location…')}</button>
+                onClick={() => setConfirmRelocate(true)}>{t('更改位置…', 'Change Location…')}</button>
             </Row>
             {storageInfo?.canRelocate && <div className="ax-storage-note"><small>{t(
-              '选择一个空文件夹，应用会把当前数据库和全部附件完整复制过去并立即切换；原位置的数据会保留，可自行备份或删除。',
-              'Choose an empty folder. Note copies the database and all attachments there and switches immediately; the previous folder is kept for you to back up or remove.',
+              '选择一个空文件夹，应用会把当前数据库和全部附件完整复制过去并立即切换；迁移成功后，原位置中的数据库和附件会自动删除，且无法恢复。',
+              'Choose an empty folder. Note copies the database and all attachments there and switches immediately. After the switch succeeds, the old database and attachments are deleted automatically and cannot be recovered.',
             )}</small></div>}
             {storageInfo && !storageInfo.canRelocate && <div className="ax-storage-note"><small>{t(
               '当前通过数据库或附件路径覆盖启动，无法在应用内更改保存位置。',
@@ -468,6 +470,33 @@ export function SettingsPanel({ standalone = false, authentication, value, error
         await withWorkspaceWriteBarrier(async () => {
           if (await backupWorkspace(true)) { onChanged(); onNotice(t('工作区已恢复', 'Workspace restored')); }
         });
+      }} />}
+    {confirmRelocate && <ConfirmDialog title={t('更改保存位置', 'Change Storage Location')} destructive
+      description={t(
+        '下一步请选择一个空文件夹。应用会把当前数据库和全部附件完整复制到新位置并切换；迁移成功后，原位置中的数据库和附件会被自动删除，且无法恢复。原文件夹中你自己放入的其他文件会保留。',
+        'Next, choose an empty folder. Note copies the current database and all attachments to the new location and switches immediately. After the switch succeeds, the old database and attachments are deleted automatically and cannot be recovered. Other files you placed in the old folder are kept.',
+      )}
+      confirmLabel={t('选择新位置…', 'Choose New Location…')}
+      onClose={() => { if (!effectiveBusy) setConfirmRelocate(false); }}
+      onConfirm={async () => {
+        setBusy(true);
+        try {
+          const result = await withWorkspaceWriteBarrier(() => chooseWorkspaceLocation());
+          if (!result) return;
+          const nextPath = prettyPath(result.workspacePath);
+          setDataEpoch(value => value + 1);
+          if (result.oldWorkspaceRemoved === false) {
+            onNotice(t(`已切换到新位置：${nextPath}；原位置数据未能完全删除${result.cleanupWarning ? '：' + result.cleanupWarning : '，请手动清理。'}`,
+              `Storage location changed to ${nextPath}, but some old files could not be removed${result.cleanupWarning ? ': ' + result.cleanupWarning : '. Clean them up manually.'}`));
+          } else {
+            onNotice(t(`已切换到新位置：${nextPath}，原位置数据已删除。`, `Storage location changed to ${nextPath}; previous data deleted.`));
+          }
+        } catch (failure) {
+          throw failure;
+        } finally {
+          setBusy(false);
+          onChanged();
+        }
       }} />}
   </>;
 }

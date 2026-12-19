@@ -14,6 +14,10 @@ export interface WorkspaceRelocationResult {
   attachmentsPath: string;
   noteCount: number;
   attachmentFiles: number;
+  /** Whether the previous workspace database and attachments were removed. */
+  oldWorkspaceRemoved?: boolean;
+  oldWorkspacePath?: string;
+  cleanupWarning?: string;
 }
 
 export async function workspaceStorageInfo(): Promise<WorkspaceStorageInfo> {
