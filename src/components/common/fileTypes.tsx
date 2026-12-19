@@ -85,7 +85,9 @@ export function splitFileName(name: string): { base: string; ext: string } {
   // Leading-dot names (.gitignore) and trailing dots carry no extension.
   if (dot <= 0 || dot === clean.length - 1) return { base: clean, ext: '' };
   const ext = clean.slice(dot);
-  if (/[\\/]/.test(ext)) return { base: clean, ext: '' };
+  // Only a plain ASCII file extension counts; dotted titles like "3. 定时器 TIM：…"
+  // must stay one unbroken string instead of splitting off the leading digit.
+  if (/[\\/]/.test(ext) || !/^\.[A-Za-z0-9]{1,10}$/.test(ext)) return { base: clean, ext: '' };
   return { base: clean.slice(0, dot), ext };
 }
 

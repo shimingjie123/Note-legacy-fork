@@ -3,7 +3,6 @@ import type { CSSProperties, DragEvent, KeyboardEvent } from 'react';
 import { ArrowLeft, ArrowUpToLine, ChevronDown, Copy, ExternalLink, FilePlus2, FileText, Home, LoaderCircle, LockKeyhole, MoreHorizontal, Pencil, Pin, Plus, Search, SquarePen, Table2, Trash2, X, Zap } from 'lucide-react';
 import { openNoteSource, request } from '../../api';
 import { formatForDisplay } from '../common/formulaDisplay';
-import { FileName } from '../common/fileTypes';
 import { makeRichText } from '../editor/model';
 import { buildNewNoteItems, buildPageCreationItems } from './pageMenuItems';
 import { afterWorkspaceInert, isTextEditingTarget, registerWorkspaceCommand, useWorkspaceStore } from '../../store';
@@ -597,7 +596,7 @@ export function TreeSidebar({ library: data, onLibraryChange: setData, section, 
           {row.hasChildren ? <button type="button" className="ax-tree-chevron" aria-label={(expanded.has(row.key) ? l('折叠 ', 'Collapse ') : l('展开 ', 'Expand ')) + title} onClick={() => afterRename(() => { toggle(row.key); treeRef.current?.focus({ preventScroll: true }); })}><DisclosureChevronSymbol expanded={expanded.has(row.key)} /></button> : <span className="ax-tree-chevron-placeholder" />}
           {renaming?.row.key === row.key ? <div className="ax-tree-rename"><RowIcon row={row} /><input autoFocus aria-label={l('名称', 'Name')} disabled={renameSession.saving} value={renaming.value} onFocus={event => event.currentTarget.select()} onChange={event => setRenaming({ row, value: event.currentTarget.value })} onBlur={commitRename}
             onKeyDown={event => { event.stopPropagation(); if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Enter') { event.preventDefault(); commitRename(); } else if (event.key === 'Escape' && !renameSession.saving) { event.preventDefault(); setRenaming(null); treeRef.current?.focus(); } }} /></div>
-            : <button type="button" className="ax-tree-label" onClick={() => selectRow(row)} onDoubleClick={event => { event.stopPropagation(); if (!row.isLocked && !busy) setRenaming({ row, value: row.title }); }} title={row.hasChildren ? title + l('（点击展开/折叠）', ' (Click to expand/collapse)') : title}><RowIcon row={row} /><FileName name={title} /></button>}
+            : <button type="button" className="ax-tree-label" onClick={() => selectRow(row)} onDoubleClick={event => { event.stopPropagation(); if (!row.isLocked && !busy) setRenaming({ row, value: row.title }); }} title={row.hasChildren ? title + l('（点击展开/折叠）', ' (Click to expand/collapse)') : title}><RowIcon row={row} /><span className="ax-tree-title">{title}</span></button>}
           {!renaming && <span className="ax-tree-actions"><button type="button" aria-label={l('更多操作：', 'More actions: ') + title} onClick={event => { const el = event.currentTarget; setMenu(prev => prev?.anchor.trigger === el ? null : { anchor: anchorAt(el, true), row }); }}><MoreHorizontal size={12} /></button><button type="button" aria-label={(row.kind === 'folder' ? l('添加到文件夹：', 'Add to folder: ') : l('添加子页面：', 'Add subpage: ')) + title} onClick={event => { const el = event.currentTarget; setMenu(prev => prev?.anchor.trigger === el ? null : { anchor: anchorAt(el, true), row, quickAdd: true }); }}><Plus size={12} /></button></span>}
         </div>;
       }}</SidebarRows>

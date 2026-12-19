@@ -298,10 +298,32 @@ function recognizedCommand(input: string): boolean {
   return false;
 }
 
+const ARTIFACT_HEADING = /^#{1,6} (?=[^\s#│└├─┌┐┘┬┴┼])/;
+/**
+ * Remove machine import artifacts that leaked into stored text: a UTF-8 BOM,
+ * `[00000] ` paragraph anchors and the raw `#` Markdown heading marker that
+ * follows them. A bare `# ` line without anchor/BOM is ordinary shell-comment
+ * or ASCII-art content and is left untouched.
+ */
+export function stripImportArtifacts(raw: string): string {
+  let value = raw;
+  for (;;) {
+    const before = value;
+    const hadBom = value.startsWith('\uFEFF');
+    value = value.replace(/^\uFEFF+/, '');
+    const anchor = /^\s*\[\d{5}\] /.test(value);
+    value = value.replace(/^\s*\[\d{5}\] /, '');
+    if (anchor || hadBom) value = value.replace(ARTIFACT_HEADING, '');
+    if (value === before) break;
+  }
+  return value;
+}
+
 export function formatForDisplay(raw: string): string {
-  if (!raw || !/[\\_^$]/.test(raw)) return raw;
-  if (!raw.includes('\\') && !raw.includes('$') && !raw.includes('^') && !hasScriptCandidate(raw, true)) return raw;
-  const value = raw.includes('$') ? dollarSpans(raw) : raw;
+  const cleaned = stripImportArtifacts(raw);
+  if (!cleaned || !/[\\_^$]/.test(cleaned)) return cleaned;
+  if (!cleaned.includes('\\') && !cleaned.includes('$') && !cleaned.includes('^') && !hasScriptCandidate(cleaned, true)) return cleaned;
+  const value = cleaned.includes('$') ? dollarSpans(cleaned) : cleaned;
   const bare = recognizedCommand(value) || value.includes('_{') || value.includes('^{');
   return bare || hasScriptCandidate(value, true) || hasScriptCandidate(value, false) ? mathFragment(value, bare) : value;
 }
