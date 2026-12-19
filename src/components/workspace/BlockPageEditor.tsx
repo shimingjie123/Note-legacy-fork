@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { save } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
-import { AlignCenter, AlignLeft, Copy, FilePlus2, FileText, ImagePlus, List, Lock, LockOpen, MoreHorizontal, PanelRightClose, PanelRightOpen, Plus, RefreshCw, Smile, Sparkles, Star, Table2, Trash2, Type, X } from 'lucide-react';
+import { AlignCenter, AlignLeft, Copy, FilePlus2, FileText, ImagePlus, List, Lock, LockOpen, MoreHorizontal, Pin, Plus, RefreshCw, Smile, Sparkles, Star, Table2, Trash2, Type, X } from 'lucide-react';
 import { flushWorkspaceChanges, registerWorkspaceFlush, useWorkspaceStore } from '../../store';
 import { writeClipboardText } from '../common/clipboard';
 import { useBlockHistory } from './useBlockHistory';
@@ -20,7 +20,6 @@ import type { PageNavigationProps } from './PageNavigation';
 import { DeferredHeadingsContext } from './BlockEmbeds';
 import type { BlockContext, DiagramEmbedKind } from './BlockEmbeds';
 import { IconButton, MenuRow, Modal, Popover, t } from './ui';
-import { usePersistedFlag } from '../common/usePersistedFlag';
 import { ImeInput, ImeTextarea } from './DeferredField';
 import { useDurableDraft } from './useDurableDraft';
 import { acknowledged, discardEntityWrite, hasPendingOrFailedWrite, renderSnapshot, retryEntityWrites } from './persistence';
@@ -147,7 +146,7 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     if (replaced) clearHistoryRef.current();
   }, [page, syncExternal]);
   const { onFocus: focusBlock, onChange: setBlocks } = tree;
-  const [outlineCollapsed, setOutlineCollapsed] = usePersistedFlag('note.ui.blockOutlineCollapsed', false);
+  const [outlinePinned, setOutlinePinned] = useState(false);
   const [descriptionVisible, setDescriptionVisible] = useState(!!page.properties._description);
   useEffect(() => { if (draft.properties._description) setDescriptionVisible(true); }, [draft.properties._description]);
   const [propertyOpen, setPropertyOpen] = useState(false), [propertyName, setPropertyName] = useState('');
@@ -548,7 +547,7 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
       <div className="ax-icon-presets">{['📄', '📚', '📝', '🎯', '💡', '🗂️', '🌱', '🚀', '⭐', '📐', '🔬', '🎨'].map(icon => <button key={icon} onClick={() => change(value => ({ ...value, icon }))}>{icon}</button>)}</div>
       <button className="ax-text-button" onClick={() => change(value => ({ ...value, icon: '' }))}>{t('移除图标', 'Remove Icon')}</button></div>
   </Popover>;
-  return <article ref={articleRef} className={`ax-block-page ${readOnly ? 'is-read-only' : ''} ${centered ? 'is-centered' : 'is-full-width'} ${small ? 'is-small-text' : ''} ${outlineCollapsed ? 'outline-collapsed' : 'outline-docked'} font-${font}`}
+  return <article ref={articleRef} className={`ax-block-page ${readOnly ? 'is-read-only' : ''} ${centered ? 'is-centered' : 'is-full-width'} ${small ? 'is-small-text' : ''} ${outlinePinned && headings.length ? 'outline-pinned' : ''} font-${font}`}
     style={{ '--page-zoom': zoom } as CSSProperties}
     data-block-history onKeyDownCapture={onKeyDownCapture}
     onPaste={event => {
@@ -593,7 +592,7 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
           <label className="ax-check-line"><input type="checkbox" disabled={readOnly} checked={draft.isFullWidth} onChange={event => { if (!readOnly) change(value => ({ ...value, isFullWidth: event.target.checked })); }} />{t('全宽页面', 'Full width')}</label>
           <label className="ax-control-line">{t('缩放', 'Zoom')}<input type="range" min=".8" max="1.4" step=".05" value={zoom} onChange={event => setPageScale(Number(event.target.value))} /><span>{Math.round(zoom * 100)}%</span></label></div>
         <MenuRow icon={centered ? AlignLeft : AlignCenter} disabled={readOnly} onClick={() => { if (readOnly) return; updateProperties({ layoutAlign: centered ? 'full' : 'centered' }); change(value => ({ ...value, isFullWidth: false })); close(); }}>{centered ? t('左对齐', 'Align Left') : t('居中排版', 'Center Layout')}</MenuRow>
-        <MenuRow icon={outlineCollapsed ? PanelRightOpen : PanelRightClose} selected={!outlineCollapsed} onClick={() => { setOutlineCollapsed(!outlineCollapsed); close(); }}>{outlineCollapsed ? t('展开右侧目录导航', 'Expand Right Outline') : t('收起右侧目录导航', 'Collapse Right Outline')}</MenuRow>
+        <MenuRow icon={Pin} selected={outlinePinned} disabled={!headings.length} onClick={() => { setOutlinePinned(value => !value); close(); }}>{t('固定展开大纲', 'Pin Outline Open')}</MenuRow>
         {linkedNoteId && onOpenNote && <MenuRow icon={FileText} onClick={() => { void flush().then(() => onOpenNote(linkedNoteId)).catch(onError); close(); }}>{t('打开关联笔记', 'Open Linked Note')}</MenuRow>}
         <MenuRow icon={RefreshCw} disabled={readOnly} onClick={() => { if (!readOnly) void flush().then(onConvert).catch(onError); close(); }}>{linkedNoteId
           ? t('重新同步内容至关联笔记', 'Re-sync Content to Linked Note') : t('转为传统笔记', 'Convert to Note')}</MenuRow>
@@ -696,8 +695,8 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
         <footer className="ax-page-stats"><span>{metrics.blocks} {t('个块', 'blocks')}</span><span>{new Date(draft.updatedAt * 1000).toLocaleString()}</span></footer>
       </div>
     </div>
-    <PageOutline headings={headings} activeId={activeHeading} metrics={metrics}
-      collapsed={outlineCollapsed} onToggle={() => setOutlineCollapsed(!outlineCollapsed)} onJump={jump} />
+    <PageOutline headings={headings} activeId={activeHeading} metrics={metrics} hasCover={!!draft.coverStyle}
+      pinned={outlinePinned} onPin={() => setOutlinePinned(value => !value)} onJump={jump} />
     </div>
     {deleteOpen && <Modal title={t('删除页面？', 'Delete Page?')} onClose={() => setDeleteOpen(false)} footer={<>
       <button className="ax-secondary-button" onClick={() => setDeleteOpen(false)}>{t('取消', 'Cancel')}</button>
