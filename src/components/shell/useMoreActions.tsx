@@ -45,6 +45,7 @@ export function useMoreActions(app: ReturnType<typeof useAppController>): MenuIt
     { id: 'print', label: t('打印 / 存储为 PDF…', 'Print / Save as PDF…'), icon: <Printer size={15} />, shortcut: modifier + 'P', onSelect: () => app.run(app.noteActions.printCurrent) },
     { id: 'export-divider', separator: true }, { id: 'export', section: t('导出笔记', 'Export Note') },
     { id: 'markdown', label: 'Markdown (.md)', icon: <FileText size={15} />, shortcut: '.md', onSelect: () => app.run(() => app.exportActive('markdown')) },
+    { id: 'docx', label: 'Word (.docx)', icon: <FileText size={15} />, shortcut: '.docx', onSelect: () => app.run(() => app.exportActive('docx')) },
     { id: 'html', label: 'HTML (.html)', icon: <Globe size={15} />, shortcut: '.html', onSelect: () => app.run(() => app.exportActive('html')) },
     { id: 'pdf', label: 'PDF (.pdf)', icon: <FileDown size={15} />, shortcut: '.pdf', onSelect: () => app.run(app.noteActions.exportPdf) },
     { id: 'rtf', label: t('富文本 (.rtf)', 'Rich Text (.rtf)'), icon: <FileText size={15} />, shortcut: '.rtf', onSelect: () => app.run(() => app.exportActive('rtf')) },

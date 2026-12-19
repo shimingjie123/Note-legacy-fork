@@ -2,11 +2,11 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import type { CSSProperties } from 'react';
 import type { Editor } from '@tiptap/core';
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { save } from '@tauri-apps/plugin-dialog';
-import { writeTextFile } from '@tauri-apps/plugin-fs';
-import { AlignCenter, AlignLeft, Copy, FilePlus2, FileText, ImagePlus, List, Lock, LockOpen, MoreHorizontal, Pin, Plus, RefreshCw, Smile, Sparkles, Star, Table2, Trash2, Type, X } from 'lucide-react';
+import { AlignCenter, AlignLeft, Copy, FileDown, FilePlus2, FileText, ImagePlus, List, Lock, LockOpen, MoreHorizontal, Pin, Plus, RefreshCw, Smile, Sparkles, Star, Table2, Trash2, Type, X } from 'lucide-react';
 import { flushWorkspaceChanges, registerWorkspaceFlush, useWorkspaceStore } from '../../store';
 import { writeClipboardText } from '../common/clipboard';
+import { exportPage } from '../common/files';
+import type { PageExportFormat } from '../common/files';
 import { useBlockHistory } from './useBlockHistory';
 import { workspaceRequest as request } from './api';
 import { reconcilePageDraft, workspaceApi } from './api';
@@ -511,18 +511,24 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     await flushWorkspaceChanges(); assertWorkspaceGeneration(owner.current);
     return (await request<{ content: string }>('pages.export', { id: draft.id })).content;
   };
-  const exportMarkdown = async () => {
-    const content = await markdown();
-    const name = (draft.title || 'Untitled').replace(/[\\/:*?"<>|]/g, '_') + '.md';
-    if ('__TAURI_INTERNALS__' in window) {
-      const path = await save({ defaultPath: name, filters: [{ name: 'Markdown', extensions: ['md'] }] });
-      assertWorkspaceGeneration(owner.current);
-      if (path) await writeTextFile(path, content);
-    } else {
-      const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }));
-      const anchor = document.createElement('a'); anchor.href = url; anchor.download = name; anchor.click(); URL.revokeObjectURL(url);
-    }
+  const exportPageFile = async (format: PageExportFormat) => {
+    await flushWorkspaceChanges(); assertWorkspaceGeneration(owner.current);
+    const title = draftRef.current.title || t('未命名页面', 'Untitled Page');
+    if (!await exportPage(draftRef.current.id, title, format)) return;
+    onNotice(format === 'pdf' ? t('PDF 已导出', 'PDF exported')
+      : format === 'docx' ? t('Word 文档已导出', 'Word document exported')
+      : format === 'markdown' ? t('Markdown 已导出', 'Markdown exported')
+      : t('页面已导出', 'Page exported'));
   };
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const format = (event as CustomEvent<{ format?: PageExportFormat }>).detail?.format;
+      if (!format) return;
+      void exportPageFile(format).catch(onError);
+    };
+    window.addEventListener('note:page-export', handler);
+    return () => window.removeEventListener('note:page-export', handler);
+  }, [onError, onNotice, t]);
   const copyMarkdown = async () => {
     await writeClipboardText(await markdown());
     onNotice(t('已复制 Markdown 到剪贴板', 'Copied Markdown to clipboard'));
@@ -598,7 +604,9 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
           ? t('重新同步内容至关联笔记', 'Re-sync Content to Linked Note') : t('转为传统笔记', 'Convert to Note')}</MenuRow>
         <MenuRow icon={Sparkles} disabled={readOnly} onClick={() => { onApplyTemplate(); close(); }}>{t('从模板库套用…', 'Apply Template…')}</MenuRow>
         <div className="ax-menu-divider" />
-        <MenuRow icon={FileText} onClick={() => { void exportMarkdown().catch(onError); close(); }}>{t('导出 Markdown', 'Export Markdown')}</MenuRow>
+        <MenuRow icon={FileText} onClick={() => { void exportPageFile('markdown').catch(onError); close(); }}>{t('导出 Markdown (.md)', 'Export Markdown (.md)')}</MenuRow>
+        <MenuRow icon={FileText} onClick={() => { void exportPageFile('docx').catch(onError); close(); }}>{t('导出 Word (.docx)', 'Export Word (.docx)')}</MenuRow>
+        <MenuRow icon={FileDown} onClick={() => { void exportPageFile('pdf').catch(onError); close(); }}>{t('导出 PDF (.pdf)', 'Export PDF (.pdf)')}</MenuRow>
         <MenuRow icon={Copy} onClick={() => { void copyMarkdown().catch(onError); close(); }}>{t('复制 Markdown 到剪贴板', 'Copy Markdown to Clipboard')}</MenuRow>
         <div className="ax-menu-divider" />
         <MenuRow icon={Table2} disabled={readOnly} onClick={() => { onEmbedDatabase(); close(); }}>{t('嵌入新建 6 视图数据库', 'Embed New 6-View Database')}</MenuRow>

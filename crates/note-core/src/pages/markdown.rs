@@ -118,10 +118,11 @@ fn render_blocks(conn:&Connection,list:&[Value],indent:usize,out:&mut Vec<String
             "bookmark"=>out.push(format!("{pad}[{text}]({})",string(block,"bookmarkURL").unwrap_or(&text))),
             "simpleTable"=>{
                 let rows=blocks::table_rows(block);
+                let cell=|value:&str|value.replace('|',"\\|").replace(['\r','\n']," ");
                 if let Some(first)=rows.first(){
-                    out.push(format!("{pad}| {} |",first.join(" | ")));
+                    out.push(format!("{pad}| {} |",first.iter().map(|value|cell(value)).collect::<Vec<_>>().join(" | ")));
                     out.push(format!("{pad}| {} |",first.iter().map(|_|"---").collect::<Vec<_>>().join(" | ")));
-                    for row in rows.iter().skip(1){out.push(format!("{pad}| {} |",row.join(" | ")));}
+                    for row in rows.iter().skip(1){out.push(format!("{pad}| {} |",row.iter().map(|value|cell(value)).collect::<Vec<_>>().join(" | ")));}
                 }
             }
             _=>out.push(if text.is_empty(){String::new()}else{format!("{pad}{text}")}),

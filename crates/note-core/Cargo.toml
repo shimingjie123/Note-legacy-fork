@@ -25,6 +25,7 @@ unicode-segmentation.workspace = true
 unicode-normalization.workspace = true
 quick-xml.workspace = true
 flate2.workspace = true
+zip.workspace = true
 symphonia.workspace = true
 same-file.workspace = true
 encoding_rs.workspace = true

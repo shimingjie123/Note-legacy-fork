@@ -11,6 +11,7 @@ use crate::rich_text::{document::ExportSpan, macos::attributed_string};
 
 pub(super) async fn export_pdf(
     _app: &AppHandle,
+    _html: String,
     spans: Vec<ExportSpan>,
     _title: String,
 ) -> Result<Vec<u8>, String> {
@@ -20,6 +21,7 @@ pub(super) async fn export_pdf(
 
 pub(super) async fn print(
     app: &AppHandle,
+    _html: String,
     spans: Vec<ExportSpan>,
     title: String,
 ) -> Result<Option<String>, String> {
@@ -31,6 +33,14 @@ pub(super) async fn print(
     receiver.recv().await
         .ok_or_else(|| "The native print request ended unexpectedly.".to_owned())??;
     Ok(None)
+}
+
+pub(super) async fn export_html_pdf(
+    _app: &AppHandle,
+    _html: String,
+    _title: String,
+) -> Result<Vec<u8>, String> {
+    Err("Block page PDF export is available on Windows.".to_owned())
 }
 
 fn print_on_main_thread(spans: &[ExportSpan], title: &str) -> Result<(), String> {

@@ -196,6 +196,7 @@ export function QuickNoteWindow({ noteId: initialId }: QuickNoteWindowProps) {
     'file.newQuickNote': () => showQuickNote(false), 'window.quickNote': () => showQuickNote(false),
     'file.openInWindow': () => withWorkspaceWriteBarrier(async () => { await openNoteWindow(noteId); }),
     'file.print': printCurrent, 'file.exportPdf': exportPdf, 'file.export': () => exportCurrent('markdown'),
+    'file.exportDocx': () => exportCurrent('docx'),
     'file.exportText': () => exportCurrent('text'), 'file.exportHtml': () => exportCurrent('html'), 'file.exportRtf': () => exportCurrent('rtf'), 'file.duplicate': duplicate,
     'file.closeLocked': () => withWorkspaceWriteBarrier(async () => { await request('note.close'); refresh(); }),
     'edit.link': () => { if (isTextInput(document.activeElement) && window.getSelection()?.isCollapsed === false && command('link')) return true; return sendToMain({ command: 'edit.link' }); },

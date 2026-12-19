@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { ArrowUpLeft, Copy, Ellipsis, FileDown, Link, ListChecks, LockKeyhole, PenTool, Pin, Printer, Table2, Trash2, UnlockKeyhole, X } from 'lucide-react';
+import { ArrowUpLeft, Copy, Ellipsis, FileDown, FileText, Globe, Link, ListChecks, LockKeyhole, PenTool, Pin, Printer, Table2, Trash2, UnlockKeyhole, X } from 'lucide-react';
 import { request } from '../../api';
 import { useNotePassword } from '../notes/useNotePassword';
 import { openNoteWindow, printNote } from '../../api/note-output';
@@ -158,6 +158,7 @@ export function DetachedNoteWindow({ noteId }: DetachedNoteWindowProps) {
     'file.save': beforeMutation, 'file.close': closeWindow, 'window.floatOnTop': toggleFloat,
     'file.openInWindow': () => withWorkspaceWriteBarrier(async () => { await openNoteWindow(noteId); }),
     'file.print': printCurrent, 'file.exportPdf': exportPdf, 'file.export': () => exportCurrent('markdown'),
+    'file.exportDocx': () => exportCurrent('docx'),
     'file.exportText': () => exportCurrent('text'), 'file.exportHtml': () => exportCurrent('html'), 'file.exportRtf': () => exportCurrent('rtf'),
     'file.duplicate': duplicate, 'file.closeLocked': closeLockedNotes,
     'edit.link': () => { if (isTextInput(document.activeElement) && window.getSelection()?.isCollapsed === false && command('link')) return true; return sendToMain({ command: 'edit.link' }); },
@@ -182,6 +183,9 @@ export function DetachedNoteWindow({ noteId }: DetachedNoteWindowProps) {
     { id: 'print', label: t('打印 / 存储为 PDF…', 'Print / Save as PDF…'), icon: <Printer size={15} />, shortcut: modifier + 'P', disabled: !canEdit || !isTauri() || busy, onSelect: () => run(printCurrent) },
     { id: 'pdf', label: t('导出 PDF…', 'Export PDF…'), icon: <FileDown size={15} />, disabled: !canEdit || !isTauri() || busy, onSelect: () => run(exportPdf) },
     { id: 'markdown', label: t('导出 Markdown…', 'Export Markdown…'), icon: <FileDown size={15} />, disabled: !canEdit || busy, onSelect: () => run(() => exportCurrent('markdown')) },
+    { id: 'docx', label: t('导出 Word（.docx）…', 'Export Word (.docx)…'), icon: <FileDown size={15} />, disabled: !canEdit || busy, onSelect: () => run(() => exportCurrent('docx')) },
+    { id: 'html', label: t('导出 HTML…', 'Export HTML…'), icon: <Globe size={15} />, disabled: !canEdit || busy, onSelect: () => run(() => exportCurrent('html')) },
+    { id: 'text', label: t('导出纯文本（.txt）…', 'Export Plain Text (.txt)…'), icon: <FileText size={15} />, disabled: !canEdit || busy, onSelect: () => run(() => exportCurrent('text')) },
     { id: 'rtf', label: t('导出富文本（RTF）…', 'Export Rich Text (RTF)…'), icon: <FileDown size={15} />, disabled: !canEdit || !isTauri() || busy, onSelect: () => run(() => exportCurrent('rtf')) },
     { id: 'd3', separator: true },
     { id: 'close', label: t('关闭窗口', 'Close Window'), icon: <X size={15} />, shortcut: modifier + 'W', disabled: busy || !isTauri(), onSelect: () => run(closeWindow) },

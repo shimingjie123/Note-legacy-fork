@@ -24,6 +24,7 @@ import type { EditorCommandName } from '../editor/types';
 import { assignEditorCommandHandlers } from './commandMaps';
 import { makeRichText } from '../editor/model';
 import { backupWorkspace, exportAllNotes, importNoteFiles, importNoteFolderSummary, importNotePath } from '../common/files';
+import type { NoteExportFormat, PageExportFormat } from '../common/files';
 import { isTextInput, message, record, text } from '../common/models';
 import { isEnglishDocument } from '../common/useLanguage';
 import type { NoteActionTarget } from '../common/models';
@@ -155,6 +156,21 @@ export function useAppController() {
   const welcomeOpen = welcome.open, setWelcomeOpen = welcome.setOpen;
   const noteActions = useNoteActions(sceneActionNote, { onChanged: state.refresh, onOpen: (target, id) => state.navigateTo(target, id), onNotice: notify });
   const { exportActive, openWindow } = noteActions;
+  const exportCurrent = (format: NoteExportFormat | PageExportFormat): boolean | Promise<boolean> => {
+    if (useWorkspaceStore.getState().section === 'pages') {
+      if (format === 'rtf') {
+        notify(isEnglishDocument() ? 'RTF export is available for notes only.' : 'RTF 导出仅支持普通笔记。');
+        return false;
+      }
+      if (!document.querySelector('.ax-block-page')) {
+        notify(isEnglishDocument() ? 'Open a block page before exporting.' : '请先打开一个块页面再导出。');
+        return false;
+      }
+      window.dispatchEvent(new CustomEvent('note:page-export', { detail: { format } }));
+      return true;
+    }
+    return exportActive(format as NoteExportFormat);
+  };
   const openQuickNote = useQuickNoteLauncher(preferences.value, state.refresh);
   useIdleLock(preferences.value.autoLockMinutes, onError);
   const { flush, hasPending } = session;
@@ -472,11 +488,15 @@ export function useAppController() {
       if (summary) { state.refresh(); notify(summary); }
     },
     'file.exportAll': async () => { await withWorkspaceWriteBarrier(async () => { if (await exportAllNotes()) notify(isEnglishDocument() ? 'Notes exported' : '笔记已导出'); }); },
-    'file.export': () => exportActive('markdown'), 'file.exportText': () => exportActive('text'), 'file.exportHtml': () => exportActive('html'), 'file.exportRtf': () => exportActive('rtf'),
+    'file.export': () => exportCurrent('markdown'),
+    'file.exportDocx': () => exportCurrent('docx'),
+    'file.exportText': () => exportCurrent('text'),
+    'file.exportHtml': () => exportCurrent('html'),
+    'file.exportRtf': () => exportCurrent('rtf'),
     'file.backup': async () => { await withWorkspaceWriteBarrier(async () => { if (await backupWorkspace(false)) notify(isEnglishDocument() ? 'Backup created' : '备份已创建'); }); },
     'file.restore': () => { setRestoreOpen(true); },
-    'file.print': noteActions.printCurrent,
-    'file.exportPdf': noteActions.exportPdf,
+    'file.print': () => useWorkspaceStore.getState().section === 'pages' ? exportCurrent('pdf') : noteActions.printCurrent(),
+    'file.exportPdf': () => exportCurrent('pdf'),
     'file.openInWindow': async () => { if (!sceneActionNote) return false; await openWindow(sceneActionNote.id); },
     'view.list': () => changeView('list'), 'view.gallery': () => changeView('gallery'),
     'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('pad'), 'view.artboard': () => changeSection('artboard'), 'view.map': () => changeSection('map'),

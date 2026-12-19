@@ -283,6 +283,7 @@ fn file_menu(app: &AppHandle, english: bool) -> tauri::Result<Submenu<tauri::Wry
     ])?)?;
     menu.append(&submenu(app, "menu.export", "导出", "Export", english, &[
         ("file.export", "Markdown (.md)", "Markdown (.md)", None),
+        ("file.exportDocx", "Word (.docx)", "Word (.docx)", None),
         ("file.exportHtml", "HTML (.html)", "HTML (.html)", None),
         ("file.exportPdf", "PDF (.pdf)", "PDF (.pdf)", None),
         ("file.exportRtf", "富文本 (.rtf)", "Rich Text (.rtf)", None),

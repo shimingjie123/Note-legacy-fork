@@ -124,10 +124,38 @@ pub(crate) async fn export_note_pdf(app: AppHandle, id: String) -> Result<NotePd
     let english = crate::menu::is_english(&app);
     let note = prepare(&app, &store, id).await?;
     let filename = document::pdf_filename(&note.title, english);
-    let bytes = platform::export_pdf(&app, note.spans, note.title).await?;
+    let bytes = platform::export_pdf(&app, note.html, note.spans, note.title).await?;
     store.require_current()?;
     Ok(NotePdfFile {
         id: note.id,
+        filename,
+        format: "pdf",
+        mime_type: "application/pdf",
+        is_base64: true,
+        data: base64::engine::general_purpose::STANDARD.encode(bytes),
+    })
+}
+
+#[tauri::command]
+pub(crate) async fn export_page_pdf(app: AppHandle, id: String) -> Result<NotePdfFile, String> {
+    let store = app.state::<Store>().snapshot();
+    let reader = store.clone();
+    let english = crate::menu::is_english(&app);
+    let page_id = id.clone();
+    let (title, html) = tauri::async_runtime::spawn_blocking(move || {
+        let exported = reader.execute_core("pages.export", serde_json::json!({ "id": page_id, "format": "html" }))?;
+        let title = exported["title"].as_str().filter(|value| !value.trim().is_empty())
+            .unwrap_or(if english { "Untitled Page" } else { "未命名页面" }).to_owned();
+        let html = exported["content"].as_str()
+            .ok_or_else(|| "The block page HTML export has no content.".to_owned())?.to_owned();
+        Ok::<_, String>((title, html))
+    }).await.map_err(|error| format!("The block page export task failed: {error}"))??;
+    store.require_current()?;
+    let filename = document::pdf_filename(&title, english);
+    let bytes = platform::export_html_pdf(&app, html, title).await?;
+    store.require_current()?;
+    Ok(NotePdfFile {
+        id,
         filename,
         format: "pdf",
         mime_type: "application/pdf",
@@ -141,7 +169,7 @@ pub(crate) async fn print_note(app: AppHandle, id: String) -> Result<NotePrintRe
     interactive_allowed(&app)?;
     let store = app.state::<Store>().snapshot();
     let note = prepare(&app, &store, id).await?;
-    let window_label = platform::print(&app, note.spans, note.title).await?;
+    let window_label = platform::print(&app, note.html, note.spans, note.title).await?;
     // This acknowledges the native dialog request only, never a printed or saved document.
     Ok(NotePrintResult { id: note.id, dialog_opened: true, window_label })
 }

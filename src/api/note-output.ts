@@ -42,6 +42,12 @@ export async function exportNotePdf(id: string): Promise<NotePdfFile> {
   return invoke<NotePdfFile>('export_note_pdf', { id });
 }
 
+/** Flush the page before calling. Rust renders the persisted block page HTML to PDF. */
+export async function exportPagePdf(id: string): Promise<NotePdfFile> {
+  requireDesktop();
+  return invoke<NotePdfFile>('export_page_pdf', { id });
+}
+
 /** Presents actual platform print UI only after an explicit user action. */
 export async function printNote(id: string): Promise<NotePrintResult> {
   requireDesktop();

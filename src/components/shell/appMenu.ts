@@ -53,6 +53,7 @@ export function buildAppMenu(t: T, state: AppMenuState): MenuGroup[] {
     ]),
     sub('file.export', t('导出', 'Export'), [
       item('file.export', 'Markdown (.md)'),
+      item('file.exportDocx', 'Word (.docx)'),
       item('file.exportHtml', 'HTML (.html)'),
       item('file.exportPdf', 'PDF (.pdf)'),
       item('file.exportRtf', t('富文本 (.rtf)', 'Rich Text (.rtf)')),

@@ -1,15 +1,28 @@
 import { convertFileSrc, isTauri } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { writeFile } from '@tauri-apps/plugin-fs';
-import { exportNotePdf } from '../../api/note-output';
+import { exportNotePdf, exportPagePdf } from '../../api/note-output';
 import { decodeRichTextFile, decodeRichTextFolder, exportNoteRtf } from '../../api/rich-text';
 import { request } from '../../api';
 import { record, text } from './models';
 import { isEnglishDocument } from './useLanguage';
 
-export type NoteExportFormat = 'markdown' | 'text' | 'html' | 'json' | 'rtf';
-const extensions: Record<NoteExportFormat, string> = { markdown: 'md', text: 'txt', html: 'html', json: 'json', rtf: 'rtf' };
-const mimeTypes: Record<NoteExportFormat, string> = { markdown: 'text/markdown;charset=utf-8', text: 'text/plain;charset=utf-8', html: 'text/html;charset=utf-8', json: 'application/json;charset=utf-8', rtf: 'application/rtf' };
+export type NoteExportFormat = 'markdown' | 'text' | 'html' | 'json' | 'rtf' | 'docx';
+export type PageExportFormat = 'markdown' | 'text' | 'html' | 'docx' | 'pdf';
+const extensions: Record<NoteExportFormat, string> = { markdown: 'md', text: 'txt', html: 'html', json: 'json', rtf: 'rtf', docx: 'docx' };
+const mimeTypes: Record<NoteExportFormat, string> = {
+  markdown: 'text/markdown;charset=utf-8', text: 'text/plain;charset=utf-8', html: 'text/html;charset=utf-8',
+  json: 'application/json;charset=utf-8', rtf: 'application/rtf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+const DOCX_MIME = mimeTypes.docx;
+function base64Bytes(data: string): Uint8Array<ArrayBuffer> {
+  const raw = atob(data);
+  const buffer = new ArrayBuffer(raw.length);
+  const bytes = new Uint8Array(buffer);
+  for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index);
+  return bytes;
+}
 export function safeFilename(name: string, fallback = 'Untitled'): string {
   const cleaned = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/g, '').trim().slice(0, 160) || fallback;
   return /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(cleaned) ? '_' + cleaned : cleaned;
@@ -103,11 +116,19 @@ export async function exportNote(id: string, title: string, format: NoteExportFo
     if (format === 'rtf') {
       const file = await exportNoteRtf(id);
       if (file.isBase64 !== true || file.mimeType !== 'application/rtf' || typeof file.data !== 'string') throw new Error(loc('RTF 导出响应无效。', 'Invalid RTF export response.'));
-      await writeFile(path, Uint8Array.from(atob(file.data), (character) => character.charCodeAt(0)));
+      await writeFile(path, base64Bytes(file.data));
+    } else if (format === 'docx') {
+      // The core writes the binary DOCX directly to the chosen destination.
+      await request('note.export', { id, format: 'docx', path });
     } else await request('note.export', { id, format, path });
   } else {
     if (format === 'rtf') throw new Error(loc('RTF 导出需要桌面应用。', 'RTF export requires the desktop app.'));
     const result = record(await request('note.export', { id, format }));
+    if (format === 'docx') {
+      if (typeof result.data !== 'string') throw new Error(loc('Word 导出响应缺少文件内容。', 'Word export response is missing file content.'));
+      downloadBlob(new Blob([base64Bytes(result.data)], { type: DOCX_MIME }), filename);
+      return true;
+    }
     if (typeof result.content !== 'string') throw new Error(loc('导出响应缺少文件内容。', 'Export response is missing file content.'));
     downloadBlob(new Blob([result.content], { type: mimeTypes[format] }), filename);
   }
@@ -188,8 +209,39 @@ export async function saveNotePdf(id: string, title: string): Promise<boolean> {
   if (!path) return false;
   const file = await exportNotePdf(id);
   if (file.isBase64 !== true || file.mimeType !== 'application/pdf' || typeof file.data !== 'string') throw new Error(loc('PDF 导出响应无效。', 'Invalid PDF export response.'));
-  const bytes = Uint8Array.from(atob(file.data), (character) => character.charCodeAt(0));
-  await writeFile(path, bytes);
+  await writeFile(path, base64Bytes(file.data));
+  return true;
+}
+
+export async function exportPage(id: string, title: string, format: PageExportFormat): Promise<boolean> {
+  if (format === 'pdf') return savePagePdf(id, title);
+  const extension = format === 'markdown' ? 'md' : format === 'text' ? 'txt' : format;
+  const filename = `${safeFilename(title)}.${extension}`;
+  if (isTauri()) {
+    const path = await save({ defaultPath: filename, filters: [{ name: format, extensions: [extension] }] });
+    if (!path) return false;
+    await request('pages.export', { id, format, path });
+    return true;
+  }
+  const result = record(await request('pages.export', { id, format }));
+  if (format === 'docx') {
+    if (typeof result.data !== 'string') throw new Error(loc('Word 导出响应缺少文件内容。', 'Word export response is missing file content.'));
+    downloadBlob(new Blob([base64Bytes(result.data)], { type: DOCX_MIME }), filename);
+    return true;
+  }
+  if (typeof result.content !== 'string') throw new Error(loc('导出响应缺少文件内容。', 'Export response is missing file content.'));
+  const mime = format === 'markdown' ? 'text/markdown;charset=utf-8' : format === 'html' ? 'text/html;charset=utf-8' : 'text/plain;charset=utf-8';
+  downloadBlob(new Blob([result.content], { type: mime }), filename);
+  return true;
+}
+
+export async function savePagePdf(id: string, title: string): Promise<boolean> {
+  if (!isTauri()) throw new Error(loc('PDF 导出需要桌面应用。', 'PDF export requires the desktop app.'));
+  const path = await save({ defaultPath: safeFilename(title) + '.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (!path) return false;
+  const file = await exportPagePdf(id);
+  if (file.isBase64 !== true || file.mimeType !== 'application/pdf' || typeof file.data !== 'string') throw new Error(loc('PDF 导出响应无效。', 'Invalid PDF export response.'));
+  await writeFile(path, base64Bytes(file.data));
   return true;
 }
 

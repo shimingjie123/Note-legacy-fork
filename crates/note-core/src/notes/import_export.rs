@@ -1,6 +1,7 @@
 //! File import and portable note exports. No database transaction is started here.
 use crate::document;
 use crate::util::{expanded_path, optional_str, required_str};
+use base64::Engine as _;
 use crate::{Error, Result};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -23,6 +24,7 @@ fn format_name(raw: &str) -> Result<&'static str> {
         "txt" | "text" | "plain" => Ok("text"),
         "html" | "htm" => Ok("html"),
         "json" => Ok("json"),
+        "richhtml" | "export-html" => Ok("richhtml"),
         _ => Err(Error::Message(format!("Unsupported note format: {raw}"))),
     }
 }
@@ -207,7 +209,7 @@ fn render(conn: &Connection, note: &Value, format: &str) -> Result<String> {
     let doc = &note["document"];
     match format {
         "markdown" => document::to_markdown(Some(conn), doc),
-        "html" => document::to_html(Some(conn), doc,note["title"].as_str().unwrap_or("New Note")),
+        "html" | "richhtml" => crate::document::export::note_html(conn, note),
         "json" => Ok(serde_json::to_string_pretty(note)?),
         "text" => {
             let metrics = document::analyze(doc)?;
@@ -229,9 +231,31 @@ pub(crate) fn export_authorized(conn: &Connection, p: &Value, note: &Value) -> R
     if optional_str(p,"id").is_some_and(|requested| !requested.eq_ignore_ascii_case(id)) {
         return Err(Error::Message("Export projection does not match the requested note.".into()));
     }
-    let format = format_name(optional_str(p,"format").unwrap_or("markdown"))?;
+    let raw_format = optional_str(p,"format").unwrap_or("markdown").to_ascii_lowercase();
+    let title = note["title"].as_str().filter(|value| !value.trim().is_empty()).unwrap_or("未命名笔记");
+    if note["isLocked"].as_bool() == Some(true) && note["isUnlocked"].as_bool() != Some(true) {
+        return Err(Error::Message("Unlock the note before exporting stored content.".into()));
+    }
+    if matches!(raw_format.as_str(), "docx" | "word") {
+        let bytes = crate::document::export::note_docx(conn, note)?;
+        let filename = format!("{}.docx", crate::document::export::sanitize_filename(title, "未命名笔记"));
+        let mut result = json!({
+            "id": id, "format": "docx", "title": title, "filename": filename,
+            "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "isBase64": true
+        });
+        if let Some(raw) = optional_str(p,"path") {
+            let path = expanded_path(raw)?;
+            atomic_write(&path, &bytes, true)?;
+            result["path"] = json!(path.to_string_lossy());
+        } else {
+            result["data"] = json!(base64::engine::general_purpose::STANDARD.encode(bytes));
+        }
+        return Ok(result);
+    }
+    let format = format_name(&raw_format)?;
     let content = render(conn,note,format)?;
-    let mut result = json!({"id":id,"format":format,"content":content});
+    let mut result = json!({"id":id,"format":format,"title":title,"content":content});
     if let Some(raw) = optional_str(p,"path") {
         let path = expanded_path(raw)?;
         atomic_write(&path,content.as_bytes(),true)?;
@@ -243,7 +267,11 @@ pub(crate) fn export_authorized(conn: &Connection, p: &Value, note: &Value) -> R
 fn export_all(conn: &Connection, p: &Value) -> Result<Value> {
     let raw = optional_str(p,"path").or_else(|| optional_str(p,"directory")).ok_or_else(|| Error::Message("Export all requires a destination path.".into()))?;
     let root = expanded_path(raw)?;
-    let format = format_name(optional_str(p,"format").unwrap_or("markdown"))?;
+    let raw_format = optional_str(p,"format").unwrap_or("markdown").to_ascii_lowercase();
+    if matches!(raw_format.as_str(), "docx" | "word" | "richhtml" | "export-html") {
+        return Err(Error::Message("Batch export supports Markdown, text, HTML and JSON; export Word files individually.".into()));
+    }
+    let format = format_name(&raw_format)?;
     let extension = match format {"markdown"=>".md","text"=>".txt","html"=>".html",_=>".json"};
     let folder_values = crate::folders::list(conn)?;
     let mut folders: Vec<Value> = folder_values.as_array().cloned().unwrap_or_default();

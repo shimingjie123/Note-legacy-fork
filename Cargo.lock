@@ -162,6 +162,7 @@ dependencies = [
  "unicode-normalization",
  "unicode-segmentation",
  "uuid",
+ "zip",
 ]
 
 [[package]]

@@ -8,6 +8,7 @@ mod templates;
 
 use crate::workspace::{array, boolean, decode_json, number, required, string};
 use crate::{Error, Result};
+use base64::Engine as _;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde_json::{json, Value};
 use unicode_segmentation::UnicodeSegmentation;
@@ -50,14 +51,42 @@ pub(crate) fn execute(conn: &Connection, operation: &str, payload: &Value) -> Re
         "pages.fromNote" => bridge::import_note(conn,payload),
         "pages.export" => {
             let page=get(conn,required(payload,"id")?)?;
-            let format=string(payload,"format").unwrap_or("markdown");
-            let content=match format{
+            let raw_format=string(payload,"format").unwrap_or("markdown").to_ascii_lowercase();
+            let title=string(&page,"title").filter(|value|!value.trim().is_empty()).unwrap_or("未命名页面");
+            let stem=crate::document::export::sanitize_filename(title,"未命名页面");
+            if matches!(raw_format.as_str(),"docx"|"word") {
+                let bytes=crate::document::export::page_docx(conn,&page)?;
+                let mut result=json!({
+                    "id":page["id"],"format":"docx","title":title,"filename":format!("{stem}.docx"),
+                    "mimeType":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","isBase64":true
+                });
+                if let Some(raw)=string(payload,"path") {
+                    let path=crate::util::expanded_path(raw)?;
+                    crate::asset_files::export_bytes(&path,&bytes)?;
+                    result["path"]=json!(path.to_string_lossy());
+                } else {
+                    result["data"]=json!(base64::engine::general_purpose::STANDARD.encode(bytes));
+                }
+                return Ok(result);
+            }
+            let content=match raw_format.as_str(){
                 "markdown"|"md"=>markdown::render(conn,&page),
-                "text"|"txt"=>string(&page,"plainText").unwrap_or("").to_owned(),
+                "html"|"htm"=>crate::document::export::page_html(conn,&page)?,
+                "text"|"txt" => {
+                    let blocks=page["blocks"].as_array().map(Vec::as_slice).unwrap_or_default();
+                    let text=blocks::plain_text(blocks);
+                    if text.trim().is_empty(){title.to_owned()}else{text}
+                }
                 "json"=>serde_json::to_string_pretty(&page)?,
-                _=>return Err(Error::Message(format!("Unsupported page export format: {format}")))
+                _=>return Err(Error::Message(format!("Unsupported page export format: {raw_format}")))
             };
-            Ok(json!({"id":page["id"],"format":format,"content":content}))
+            let mut result=json!({"id":page["id"],"format":raw_format,"title":title,"content":content});
+            if let Some(raw)=string(payload,"path") {
+                let path=crate::util::expanded_path(raw)?;
+                crate::asset_files::export_bytes(&path,content.as_bytes())?;
+                result["path"]=json!(path.to_string_lossy());
+            }
+            Ok(result)
         }
         "pages.template.apply" => templates::apply(conn,payload),
         "pages.embedDatabase" => embed_database(conn,payload),

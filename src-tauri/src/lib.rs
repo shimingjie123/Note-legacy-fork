@@ -240,6 +240,7 @@ pub fn run() {
                 pdf::export_vector_pdf,
                 pdf::studio_preview_register,
                 note_output::export_note_pdf,
+                note_output::export_page_pdf,
                 note_output::print_note,
                 note_output::open_note_window,
                 note_output::open_quick_note_window,

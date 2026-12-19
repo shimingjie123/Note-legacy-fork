@@ -1,4 +1,5 @@
 //! Lossless Swift NoteDocument helpers. Database schema v7 still stores body schema v1.
+pub(crate) mod export;
 pub(crate) mod html;
 pub(crate) mod rtf;
 mod markdown;
