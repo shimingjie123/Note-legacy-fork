@@ -208,8 +208,7 @@ fn link_target(raw: &str) -> Option<String> {
     if href.is_empty() || href.starts_with('#') {
         return None;
     }
-    let lower = href.to_ascii_lowercase();
-    if lower.starts_with("javascript:") || lower.starts_with("data:") || lower.starts_with("vbscript:") {
+    if super::url::is_blocked_href(href) {
         return None;
     }
     Some(href.to_owned())
@@ -1033,8 +1032,18 @@ fn write_svg_node(node: &Handle, out: &mut String, root: bool) -> bool {
                     continue;
                 }
                 let value = attribute.value.to_string();
-                if (local == "href" || local.ends_with(":href")) && value.trim().to_ascii_lowercase().starts_with("javascript:") {
-                    continue;
+                if local == "href" || local.ends_with(":href") {
+                    // Navigation-bearing elements must not keep script or data
+                    // targets; `<image>` keeps its data: raster payload.
+                    let navigates = tag.eq_ignore_ascii_case("a") || tag.eq_ignore_ascii_case("use");
+                    let blocked = if navigates {
+                        super::url::is_blocked_href(&value)
+                    } else {
+                        super::url::is_script_url(&value)
+                    };
+                    if blocked {
+                        continue;
+                    }
                 }
                 out.push(' ');
                 if let Some(prefix) = &attribute.name.prefix {

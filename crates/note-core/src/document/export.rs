@@ -252,8 +252,7 @@ pub(crate) fn sanitize_filename(raw: &str, fallback: &str) -> String {
 
 pub(crate) fn safe_href(url: &str) -> booleanish::Href {
     let trimmed = url.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    if lower.starts_with("javascript:") || lower.starts_with("vbscript:") || lower.starts_with("data:text/html") {
+    if super::url::is_blocked_href(trimmed) {
         booleanish::Href::Unsafe
     } else {
         booleanish::Href::Safe(trimmed.to_owned())
@@ -655,7 +654,9 @@ mod tests {
                         {"id": "p3", "style": "body", "runs": [
                             {"id": "r3", "text": "粗体", "isBold": true},
                             {"id": "r4", "text": " 链接", "link": {"url": {"_0": "https://example.com/a?b=1&c=2"}}},
-                            {"id": "r5", "text": " 危险", "link": {"url": {"_0": "javascript:alert(1)"}}}
+                            {"id": "r5", "text": " 危险", "link": {"url": {"_0": "javascript:alert(1)"}}},
+                            {"id": "r7", "text": " 混淆", "link": {"url": {"_0": "java\tscript:alert(2)"}}},
+                            {"id": "r8", "text": " 数据", "link": {"url": {"_0": "data:image/svg+xml;base64,PHN2Zy8+"}}}
                         ], "isChecked": false, "indentLevel": 0, "alignment": "leading"},
                         {"id": "p4", "style": "checklist", "runs": [{"id": "r6", "text": "待办"}], "isChecked": true, "indentLevel": 0, "alignment": "leading"}
                     ]}},
@@ -672,6 +673,8 @@ mod tests {
         assert!(html.contains("<strong>粗体</strong>"));
         assert!(html.contains("https://example.com/a?b=1&amp;c=2"));
         assert!(!html.contains("javascript:alert"));
+        assert!(!html.contains("script:alert(2)"), "obfuscated scheme must not survive");
+        assert!(!html.contains("data:image/svg+xml;base64,PHN2Zy8+"), "data: hyperlink must not survive");
         assert!(html.contains("<table class=\"ax-table\">"));
         assert!(html.contains("☑"));
 
@@ -687,6 +690,8 @@ mod tests {
         assert!(document.contains("Heading2"));
         assert!(rels.contains("https://example.com/a?b=1&amp;c=2"));
         assert!(!rels.contains("javascript:alert"));
+        assert!(!rels.contains("script:alert(2)"), "obfuscated scheme must not survive");
+        assert!(!rels.contains("data:image/svg+xml"), "data: hyperlink must not survive");
     }
 
     #[test]

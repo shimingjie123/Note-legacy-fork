@@ -2,6 +2,7 @@
 pub(crate) mod export;
 pub(crate) mod html;
 pub(crate) mod rtf;
+pub(crate) mod url;
 mod markdown;
 mod render;
 pub(crate) use markdown::{from_markdown, inline_runs};
