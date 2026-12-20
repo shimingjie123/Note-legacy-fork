@@ -227,7 +227,7 @@ export function QuickNoteWindow({ noteId: initialId }: QuickNoteWindowProps) {
     </header>
     <main className="ax-quick-body" data-workspace-focus="editor">
       {note && readable && !session.revalidatingMask && <div className="ax-quick-timestamp">{t('编辑于 ', 'Edited ')}{dateLabel(note.updatedAt, true)}</div>}
-      <NotePane note={note} selectedId={noteId} loading={session.loading} revalidatingMask={session.revalidatingMask} error={session.error} saveState={session.saveState} saveError={session.saveError} saveConflict={session.saveConflict} revision={revision} preferences={{ ...preferences.value, showWordCountBar: false }} onZoom={preferences.zoom}
+      <NotePane note={note} selectedId={noteId} loading={session.loading} revalidatingMask={session.revalidatingMask} error={session.error} saveState={session.saveState} saveError={session.saveError} saveConflict={session.saveConflict} revision={revision} preferences={{ ...preferences.value, showWordCountBar: false }}
         onChange={session.updateDocument} onRetry={session.reload} onRetrySave={() => run(session.retrySave)} onDiscardDraft={() => setDiscardDraft(true)} onSaveDraftAsNew={() => run(recoverAsNew)}
         onNew={() => run(() => showQuickNote(true))} onSelectTag={tag => run(() => sendToMain({ id: noteId, kind: 'notes', tag }))}
         unlock={unlock}

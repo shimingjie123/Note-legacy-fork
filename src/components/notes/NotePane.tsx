@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { CSSProperties } from 'react';
-import { FilePlus2, Link2, Minus, Plus, SquarePen, Trash2 } from 'lucide-react';
+import { FilePlus2, Link2, SquarePen, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '../common/Dialog';
 import { DocIcon } from '../common/DocIcon';
 import { PadFlowchartSymbol } from '../sidebar/ui';
@@ -26,7 +26,6 @@ import { request } from '../../api';
 import type { LibraryData } from '../sidebar/model';
 import { defaultConfig, selectView } from '../workspace/domain';
 import { createDefaultMindSheet } from '../map/mindmapTypes';
-import { editorTypographyVars } from '../../styles/theme';
 
 type NoteLibrary = Pick<LibraryData, 'notes' | 'folders'>;
 
@@ -43,24 +42,11 @@ interface Props {
   unlock: NoteUnlockActions;
   onNew: () => void; onRestore: () => void; onOpen: (id: string, kind?: string, subId?: string) => void;
   onError: (message: string) => void; onChanged: () => void;
-  /** Page zoom delta in 10% steps (-1 out, +1 in, 0 reset; any integer accepted). */
-  onZoom?: (steps: number) => void | Promise<void>;
 }
-export function NotePane({ mainScene = false, library, active = true, note, selectedId, scrollTargetId, loading, revalidatingMask = false, error, saveState, saveError, saveConflict, revision, preferences, readOnlyMode = false, onChange, onRetry, onRetrySave, onDiscardDraft, onSaveDraftAsNew, onSelectTag, unlock, onNew, onRestore, onOpen, onError, onChanged, onZoom }: Props) {
+export function NotePane({ mainScene = false, library, active = true, note, selectedId, scrollTargetId, loading, revalidatingMask = false, error, saveState, saveError, saveConflict, revision, preferences, readOnlyMode = false, onChange, onRetry, onRetrySave, onDiscardDraft, onSaveDraftAsNew, onSelectTag, unlock, onNew, onRestore, onOpen, onError, onChanged }: Props) {
   const t = useLanguage();
   const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
   useEffect(() => { setConfirmPermanentDelete(false); }, [selectedId]);
-  const paneRef = useRef<HTMLElement>(null);
-  const zoomRef = useRef(onZoom); zoomRef.current = onZoom;
-  const preferencesRef = useRef(preferences); preferencesRef.current = preferences;
-  const hudRef = useRef<HTMLDivElement>(null);
-  const hudPercentRef = useRef<HTMLSpanElement>(null);
-  const hudMinusRef = useRef<HTMLButtonElement>(null);
-  const hudPlusRef = useRef<HTMLButtonElement>(null);
-  const liveZoomRef = useRef(Math.round(preferences.zoomScale * 100));
-  const pendingStepsRef = useRef(0);
-  const hideHudTimerRef = useRef(0);
-  const commitZoomTimerRef = useRef(0);
   const focus = useWorkspaceStore((state) => state.focusMode);
   const origin = useWorkspaceStore(state => mainScene ? state.navigationHistory[nodeFlowReturnIndex(state)]?.nodeFlowOrigin : undefined);
   const previous = useWorkspaceStore(state => {
@@ -69,129 +55,6 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
   });
   const readable = !!note && (!note.isLocked || note.isUnlocked);
 
-  // Apply the zoomed typography directly to the editor DOM so wheel previews skip
-  // app-wide React re-renders and the settings RPC until the gesture settles.
-  const applyLiveZoom = (percent: number, showHud = true) => {
-    const clamped = Math.max(70, Math.min(200, Math.round(percent)));
-    liveZoomRef.current = clamped;
-    const editor = paneRef.current?.querySelector<HTMLElement>('.ax-note-editor');
-    if (editor) {
-      const vars = editorTypographyVars({ defaultFontSize: preferencesRef.current.defaultFontSize, zoomScale: clamped / 100 });
-      for (const [key, value] of Object.entries(vars)) editor.style.setProperty(key, value);
-    }
-    if (hudPercentRef.current) hudPercentRef.current.textContent = `${clamped}%`;
-    if (hudMinusRef.current) hudMinusRef.current.disabled = clamped <= 70;
-    if (hudPlusRef.current) hudPlusRef.current.disabled = clamped >= 200;
-    if (showHud && hudRef.current) {
-      hudRef.current.classList.add('is-visible');
-      hudRef.current.setAttribute('aria-hidden', 'false');
-      window.clearTimeout(hideHudTimerRef.current);
-      hideHudTimerRef.current = window.setTimeout(() => {
-        hudRef.current?.classList.remove('is-visible');
-        hudRef.current?.setAttribute('aria-hidden', 'true');
-      }, 1600);
-    }
-  };
-  const flushPendingZoom = () => {
-    window.clearTimeout(commitZoomTimerRef.current);
-    commitZoomTimerRef.current = 0;
-    const steps = pendingStepsRef.current;
-    pendingStepsRef.current = 0;
-    if (steps && zoomRef.current) void Promise.resolve(zoomRef.current(steps)).catch(() => undefined);
-  };
-  const scheduleZoomCommit = () => {
-    window.clearTimeout(commitZoomTimerRef.current);
-    commitZoomTimerRef.current = window.setTimeout(flushPendingZoom, 200);
-  };
-  const stepZoomFromHud = (deltaSteps: number) => {
-    const current = liveZoomRef.current;
-    const next = Math.max(70, Math.min(200, current + deltaSteps * 10));
-    if (next === current) return;
-    pendingStepsRef.current += (next - current) / 10;
-    applyLiveZoom(next, true);
-    scheduleZoomCommit();
-  };
-  const resetZoomFromHud = () => {
-    const current = liveZoomRef.current;
-    if (current === 100) { applyLiveZoom(100, true); return; }
-    pendingStepsRef.current += (100 - current) / 10;
-    applyLiveZoom(100, true);
-    scheduleZoomCommit();
-  };
-
-  // Sync the live value with external zoom changes (View menu / settings) once no gesture is pending.
-  useEffect(() => {
-    if (pendingStepsRef.current !== 0) return;
-    const percent = Math.round(preferences.zoomScale * 100);
-    liveZoomRef.current = percent;
-    if (hudPercentRef.current) hudPercentRef.current.textContent = `${percent}%`;
-    if (hudMinusRef.current) hudMinusRef.current.disabled = percent <= 70;
-    if (hudPlusRef.current) hudPlusRef.current.disabled = percent >= 200;
-  }, [preferences.zoomScale]);
-
-  // Ctrl/Cmd + wheel zooms the whole document page (10% steps, 70%-200%): local preview is instant and
-  // the settings write is coalesced after the wheel settles, with a floating percentage HUD.
-  useEffect(() => {
-    const node = paneRef.current;
-    if (!node || !active) return;
-    let accumulated = 0;
-    let lastStep = 0;
-    let resetTimer = 0;
-    const onWheel = (event: WheelEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.deltaY === 0) return;
-      accumulated += event.deltaMode === 1 ? event.deltaY * 32 : event.deltaMode === 2 ? event.deltaY * 240 : event.deltaY;
-      const stepThreshold = event.deltaMode === 0 && Math.abs(event.deltaY) >= 80 ? 22 : 38;
-      if (Math.abs(accumulated) < stepThreshold) return;
-      const now = performance.now();
-      if (now - lastStep < 24) return;
-      lastStep = now;
-      const direction = accumulated < 0 ? 1 : -1;
-      accumulated = 0;
-      const current = liveZoomRef.current;
-      const next = Math.max(70, Math.min(200, current + direction * 10));
-      if (next !== current) {
-        pendingStepsRef.current += direction;
-        applyLiveZoom(next, true);
-        scheduleZoomCommit();
-      }
-      window.clearTimeout(resetTimer);
-      resetTimer = window.setTimeout(() => { accumulated = 0; }, 160);
-    };
-    node.addEventListener('wheel', onWheel, { passive: false, capture: true });
-    return () => {
-      window.clearTimeout(resetTimer);
-      node.removeEventListener('wheel', onWheel, { capture: true });
-    };
-  }, [active, note?.id, readable, selectedId]);
-
-  const zoomIdentityRef = useRef('');
-  useEffect(() => {
-    // Only reset on an actual note/selection switch. Unrelated preference saves
-    // (e.g. the debounced zoom commit) can re-run this effect with the same ids,
-    // and must not hide the zoom HUD or drop its live percentage.
-    const identity = `${selectedId ?? ''}|${note?.id ?? ''}`;
-    if (zoomIdentityRef.current === identity) return;
-    zoomIdentityRef.current = identity;
-    const percent = Math.round(preferencesRef.current.zoomScale * 100);
-    liveZoomRef.current = percent;
-    pendingStepsRef.current = 0;
-    window.clearTimeout(commitZoomTimerRef.current);
-    window.clearTimeout(hideHudTimerRef.current);
-    hudRef.current?.classList.remove('is-visible');
-    hudRef.current?.setAttribute('aria-hidden', 'true');
-    if (hudPercentRef.current) hudPercentRef.current.textContent = `${percent}%`;
-  }, [note?.id, selectedId]);
-
-  useEffect(() => () => {
-    window.clearTimeout(hideHudTimerRef.current);
-    window.clearTimeout(commitZoomTimerRef.current);
-    const steps = pendingStepsRef.current;
-    pendingStepsRef.current = 0;
-    if (steps && zoomRef.current) void Promise.resolve(zoomRef.current(steps)).catch(() => undefined);
-  }, []);
   // The main editor shares the tree's current projection, including synchronous redaction.
   const catalog = useResource<NoteLibrary>('catalog.snapshot', { projection: 'sidebar' }, revision, !library && readable, active);
   const invalidateCatalog = catalog.invalidate;
@@ -282,7 +145,7 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
     onChanged();
     return { drawioDiagram: { id: crypto.randomUUID().toUpperCase(), diagramId: text(value.id) } };
   };
-  return <section ref={paneRef} className="ax-note-pane" data-focus-mode={focus ? 'true' : undefined} aria-label={revalidatingMask ? undefined : (note.title || t('笔记', 'Note'))} aria-busy={loading || revalidatingMask} aria-hidden={revalidatingMask || undefined} data-revalidating-mask={revalidatingMask ? 'true' : undefined} style={revalidatingMask ? { opacity: 0, pointerEvents: 'none' } : undefined}>
+  return <section className="ax-note-pane" data-focus-mode={focus ? 'true' : undefined} aria-label={revalidatingMask ? undefined : (note.title || t('笔记', 'Note'))} aria-busy={loading || revalidatingMask} aria-hidden={revalidatingMask || undefined} data-revalidating-mask={revalidatingMask ? 'true' : undefined} style={revalidatingMask ? { opacity: 0, pointerEvents: 'none' } : undefined}>
     {returnBanner}
     {error && <ErrorState error={error} onRetry={onRetry} />}
     {note.isDeleted && (() => {
@@ -332,11 +195,6 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
       </div>}
       {mainScene && <NoteSubpages noteId={note.id} revision={revision} readOnly={note.isDeleted || readOnlyMode} zoomScale={preferences.zoomScale} active={active} onOpen={onOpen} onChanged={onChanged} onError={onError} />}
       <NoteEditor noteId={note.id} document={note.document} scrollTargetId={scrollTargetId} readOnly={note.isDeleted || readOnlyMode} fontSize={preferences.defaultFontSize} zoom={preferences.zoomScale} enableMarkdownShortcuts={preferences.enableMarkdownShortcuts} enableMathNotes={preferences.enableMathNotes} sortCheckedItemsToBottom={preferences.sortCheckedItemsToBottom} onChange={onChange} onOpenNote={(id, subId) => onOpen(id, 'notes', subId)} onError={onError} availableNotes={availableNotes} availableTags={tags} taskCategories={taskCategories} onCreateTaskCategory={async (name, icon, colorHex) => { const category = record(await request('task.category.create', { name, icon, colorHex })); const id = text(category.id); if (!id) throw new Error(t('任务分类响应缺少有效 ID。', 'The task category response has no valid ID.')); onChanged(); categories.reload(); return { id, name: text(category.name), icon: text(category.icon), colorHex: text(category.colorHex) }; }} onSelectTag={onSelectTag} onCreateNote={async (title) => { const value = record(await request('note.create', { title, document: { schemaVersion: 1, segments: [makeRichText(title, preferences.newNoteStartsWith)] }, folderId: note.folderId })); onChanged(); return text(value.id) || null; }} onCreateAttachment={(file) => createAttachment(note.id, file)} resolveAttachment={resolveAttachment} onOpenEmbed={(kind, id) => onOpen(id, kind === 'drawioDiagram' ? 'drawio' : kind === 'mindMap' ? 'map' : 'database')} onRequestInsertBlock={insertBlock} renderEmbed={(context) => <NoteEmbed context={context} revision={revision} onOpen={onOpen} />} />
-    </div>
-    <div ref={hudRef} className="ax-note-zoom-hud" role="status" aria-live="polite" aria-label={t('文档缩放比例', 'Document zoom level')} aria-hidden="true">
-      <button ref={hudMinusRef} type="button" title={t('缩小 (Ctrl + 滚轮向下)', 'Zoom out')} aria-label={t('缩小', 'Zoom out')} onClick={() => stepZoomFromHud(-1)}><Minus size={14} /></button>
-      <button type="button" className="ax-note-zoom-hud-value" title={t('点击重置为 100%', 'Reset to 100%')} onClick={resetZoomFromHud}><span ref={hudPercentRef}>{Math.round(preferences.zoomScale * 100)}%</span></button>
-      <button ref={hudPlusRef} type="button" title={t('放大 (Ctrl + 滚轮向上)', 'Zoom in')} aria-label={t('放大', 'Zoom in')} onClick={() => stepZoomFromHud(1)}><Plus size={14} /></button>
     </div>
     {mainScene && (preferences.showWordCountBar || focus || preferences.zoomScale !== 1) &&
       <NoteStatsStrip note={note} saveState={saveState} onSelectTag={onSelectTag} zoomScale={preferences.zoomScale} onError={onError} />}

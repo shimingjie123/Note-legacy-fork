@@ -17,6 +17,7 @@ import { RichTextSegment } from "./RichTextSegment";
 import type { SegmentFlushHandle } from "./RichTextSegment";
 import { array, changeSegment, jsonKey, makeRichText, makeSegment, newId, paragraphText, readDocument, readSegment, record, text } from "./model";
 import { useLanguage } from "../common/useLanguage";
+import { ImageLightbox } from "../common/ImageLightbox";
 import { editorText } from "./localization";
 import { useAudioRequests } from "./useAudioRequests";
 import { useEditorRegistry } from "./useEditorRegistry";
@@ -110,6 +111,8 @@ function NoteEditorSession(props: NoteEditorProps) {
     finally { replacing.current = false; history.current.group = ""; }
   };
   const [panel, setPanel] = useState<Panel | null>(null), [task, setTask] = useState<TaskTarget | null>(null);
+  const [imagePreview, setImagePreview] = useState<{ src: string; alt: string } | null>(null);
+  const closeImagePreview = useCallback(() => setImagePreview(null), []);
   const [findFocusRequest, setFindFocusRequest] = useState(0), [importing, setImporting] = useState(false);
   const [activeSegment, setActiveSegment] = useState<string | null>(null);
   // Segments requested by focus restoration, paste/append or heading navigation must mount immediately.
@@ -570,6 +573,19 @@ function NoteEditorSession(props: NoteEditorProps) {
     apply({ ...current.current, segments: [...current.current.segments, segment] });
   };
   return <div ref={host} className={"ax-note-editor " + (props.className ?? "")} style={style} data-note-id={props.noteId} data-readonly={props.readOnly === true} data-workspace-focus="editor"
+    onClickCapture={event => {
+      // Left-click any image inside the document body to open the enlarged viewer.
+      // Handled in capture so attachment buttons keep their own open/reveal behavior otherwise.
+      if (event.button !== 0) return;
+      const target = event.target;
+      if (!(target instanceof HTMLImageElement)) return;
+      if (!target.closest(".ax-editor-segments")) return;
+      const src = target.currentSrc || target.src;
+      if (!src) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setImagePreview({ src, alt: target.alt || "" });
+    }}
     onPaste={event => {
       if (event.defaultPrevented || props.readOnly) return;
       const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith("image/"));
@@ -643,6 +659,7 @@ function NoteEditorSession(props: NoteEditorProps) {
     {importing && <div className="ax-editor-import-status" role="status">{t("正在保存附件…", "Saving attachments…")}</div>}
     {panel?.kind === "link" && !panel.editor.isDestroyed && <LinkPanel editor={panel.editor} anchor={panel.anchor} notes={props.availableNotes ?? EMPTY_NOTES} noteId={props.noteId} onClose={() => setPanel(null)} onCreateNote={props.onCreateNote} onError={report} />}
     {task && !task.editor.isDestroyed && <TaskPanel key={task.paragraphId} target={task} categories={props.taskCategories ?? EMPTY_CATEGORIES} onCreateCategory={props.onCreateTaskCategory} onClose={() => setTask(null)} />}
+    <ImageLightbox src={imagePreview?.src ?? null} alt={imagePreview?.alt} onClose={closeImagePreview} />
   </div>;
 }
 export function NoteEditor(props: NoteEditorProps) { return <NoteEditorSession key={props.noteId} {...props} />; }

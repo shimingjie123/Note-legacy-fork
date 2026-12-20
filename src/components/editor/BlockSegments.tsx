@@ -158,7 +158,7 @@ function MediaBlock(props: BlockSegmentProps) {
   return <div ref={containerRef} className={"ax-editor-attachment" + (small ? " is-small" : "") + (displayedWidth !== null ? " is-custom-width" : "") + (resizing ? " is-resizing" : "")}
     style={displayedWidth !== null ? { width: `${displayedWidth}px`, maxWidth: "100%" } : undefined}>
     {source && isImage && <div className="ax-editor-attachment-image">
-      <button type="button" className="ax-editor-attachment-preview-trigger" tabIndex={-1} onClick={() => void openAttachment()}><img src={source.url} alt={source.name || t("图片附件", "Image Attachment")} loading="lazy" style={displayedWidth !== null || resizing ? { width: "100%" } : undefined} /></button>
+      <button type="button" className="ax-editor-attachment-preview-trigger" tabIndex={-1} title={t("单击放大查看图片", "Click to view image larger")} onClick={() => void openAttachment()}><img src={source.url} alt={source.name || t("图片附件", "Image Attachment")} loading="lazy" draggable={false} style={displayedWidth !== null || resizing ? { width: "100%" } : undefined} /></button>
       {!props.readOnly && <>
         <button type="button" className="ax-editor-image-handle is-edge" aria-label={t("拖动调整图片宽度", "Drag to resize image width")} title={t("拖动调整图片大小（双击恢复适应宽度）", "Drag to resize (double-click to fit width)")}
           onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={event => endResize(event, true)} onPointerCancel={event => endResize(event, false)} onDoubleClick={resetWidth} onKeyDown={resizeByKey} />

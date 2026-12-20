@@ -1,0 +1,90 @@
+.ax-image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 6000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px 32px;
+  background: rgba(10, 10, 12, .84);
+  backdrop-filter: blur(8px);
+  color: #f5f5f7;
+  animation: ax-image-lightbox-in .16s ease-out;
+}
+.ax-image-lightbox-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+.ax-image-lightbox-title {
+  margin-right: auto;
+  max-width: calc(100% - 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, .72);
+}
+.ax-image-lightbox-close {
+  pointer-events: auto;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color .14s ease, transform .1s ease;
+}
+.ax-image-lightbox-close:hover { background: rgba(255, 255, 255, .24); }
+.ax-image-lightbox-close:active { transform: scale(.94); }
+.ax-image-lightbox-close:focus-visible { outline: 2px solid var(--ax-accent, #e5a900); outline-offset: 2px; }
+.ax-image-lightbox-stage {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+.ax-image-lightbox-media {
+  display: block;
+  max-width: 94vw;
+  max-height: calc(100vh - 112px);
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08);
+  user-select: none;
+  animation: ax-image-lightbox-media-in .18s ease-out;
+}
+.ax-image-lightbox-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, .55);
+  pointer-events: none;
+  white-space: nowrap;
+}
+@keyframes ax-image-lightbox-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ax-image-lightbox-media-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ax-image-lightbox, .ax-image-lightbox-media { animation: none; }
+}
+.ax-editor-attachment-preview-trigger img,
+.ax-image-frame img { cursor: zoom-in; }
