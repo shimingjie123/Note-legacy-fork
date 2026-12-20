@@ -87,9 +87,9 @@ async fn run(
     let caption = if mode == Mode::Print {
         if english { format!("Print — {title}") } else { format!("打印 — {title}") }
     } else if english {
-        "Note Note PDF Export".to_owned()
+        "Note PDF Export".to_owned()
     } else {
-        "Note Note PDF 导出".to_owned()
+        "Note PDF 导出".to_owned()
     };
     let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
         .title(caption)

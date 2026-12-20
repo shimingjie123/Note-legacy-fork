@@ -103,7 +103,7 @@ export function PadFloatingNoteWindow({ target, detached, title, t, onClose, onD
   const expandLabel = expanded ? t('缩小窗口', 'Compact Window') : t('放大窗口', 'Expand Window');
   const closeLabel = t('关闭笔记小窗 (Esc)', 'Close Note Window (Esc)');
   const dockLabel = t('停靠到右侧分屏', 'Dock to Right Split Pane');
-  const openLabel = t('在 Notes 页面中打开', 'Open in Notes');
+  const openLabel = t('在 Note 页面中打开', 'Open in Note');
   return <div ref={layer} className="pad-floating-note-layer">
     <section ref={panel} className={'pad-floating-note-window' + (dragging ? ' is-dragging' : '') + (width < 320 ? ' is-narrow' : '')}
       style={{ width, height, transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))`, visibility: canvasWidth > 0 && canvasHeight > 0 ? 'visible' : 'hidden' }}

@@ -664,14 +664,14 @@ export function starterPadDiagramCode(type: PadCodeDiagramType, isChinese: boole
         ? `C4Context
   title Note 平台系统上下文图
   Person(user, "知识工作者", "在本地撰写笔记、图表与思维导图")
-  System(note, "Note Note", "本地优先的桌面端与 CLI 知识工作台")
+  System(note, "Note", "本地优先的桌面端与 CLI 知识工作台")
   System_Ext(git, "Git / 云同步", "可选的加密备份与版本管理")
   Rel(user, note, "使用", "桌面界面 / CLI")
   Rel(note, git, "备份快照", "HTTPS / SSH")`
         : `C4Context
   title System Context - Note Platform
   Person(user, "Knowledge Worker", "Authors notes, diagrams, and mind maps locally.")
-  System(note, "Note Note", "Local-first desktop & CLI knowledge workbench.")
+  System(note, "Note", "Local-first desktop & CLI knowledge workbench.")
   System_Ext(git, "Git / Cloud Sync", "Optional encrypted backup & version control.")
   Rel(user, note, "Uses", "Desktop UI / CLI")
   Rel(note, git, "Backs up snapshots", "HTTPS / SSH")`;
@@ -765,7 +765,7 @@ export function starterPadDiagramCode(type: PadCodeDiagramType, isChinese: boole
     case 'timeline':
       return isChinese
         ? `timeline
-  title Note Note 演进路线
+  title Note 演进路线
   2026 Q1 : 本地 SQLite WAL 引擎
           : 富文本 + KaTeX 公式
   2026 Q2 : Draw.io 节点流画板
@@ -775,7 +775,7 @@ export function starterPadDiagramCode(type: PadCodeDiagramType, isChinese: boole
   2026 Q4 : 统一三视图无限嵌套
           : 软件工程代码绘图 + HTML 渲染`
         : `timeline
-  title Note Note Roadmap
+  title Note Roadmap
   2026 Q1 : Local SQLite WAL Engine
           : Rich Notes + Live KaTeX Math
   2026 Q2 : Interactive Node Flow Pad

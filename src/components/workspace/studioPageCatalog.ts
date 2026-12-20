@@ -422,7 +422,7 @@ $$`;
 
     case 'slides':
       return isChinese
-        ? `# Note Note 架构演进
+        ? `# Note 架构演进
 ## 本地优先 · 多模态知识台
 
 > 用 \`---\` 分隔每一页幻灯片，支持键盘左右翻页与演示模式
@@ -445,7 +445,7 @@ $$
 
 - 离线零依赖，毫秒级 SQLite WAL 持久化
 - 全链路无限层级嵌套与跨视图联动`
-        : `# Note Note Architecture
+        : `# Note Architecture
 ## Local-First Multimodal Knowledge Workbench
 
 > Separate slides with \`---\`. Use Left / Right arrows or Present mode.
@@ -472,7 +472,7 @@ $$
     case 'data':
       return JSON.stringify(
         {
-          workspace: 'Note Note',
+          workspace: 'Note',
           version: '2.0.5',
           views: [
             { id: 'notes', label: isChinese ? '笔记与页面' : 'Notes & Pages', formats: ['note', 'page', 'html', 'markdown', 'svg', 'latex', 'slides', 'data'] },

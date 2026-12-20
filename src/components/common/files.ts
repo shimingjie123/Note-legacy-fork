@@ -154,7 +154,7 @@ export async function backupWorkspace(restore: boolean): Promise<boolean> {
   });
   if (typeof directory !== 'string') return false;
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const path = restore ? directory : `${directory.replace(/[\\/]$/, '')}/Notes-${stamp}.notebackup`;
+  const path = restore ? directory : `${directory.replace(/[\\/]$/, '')}/Note-${stamp}.notebackup`;
   await request(restore ? 'backup.restore' : 'backup.create', { path });
   if (restore) {
     window.dispatchEvent(new Event('note:settings-changed'));

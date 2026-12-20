@@ -989,6 +989,10 @@ if ($Relaunch -eq 1) {
     $fallback = Join-Path $env:LOCALAPPDATA 'Note\Note.exe'
     if (Test-Path -LiteralPath $fallback) { $launch = $fallback }
   }
+  if (-not $launch -or -not (Test-Path -LiteralPath $launch)) {
+    $legacy = Join-Path $env:LOCALAPPDATA 'Note\Note.exe'
+    if (Test-Path -LiteralPath $legacy) { $launch = $legacy }
+  }
   if ($launch -and (Test-Path -LiteralPath $launch)) {
     Start-Process -FilePath $launch | Out-Null
   }

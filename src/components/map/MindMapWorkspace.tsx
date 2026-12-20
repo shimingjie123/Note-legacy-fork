@@ -1168,7 +1168,7 @@ export function MindMapWorkspace({
         <div className="map-menu-divider" />
         {getTopicBinding(contextTopic).kind === 'none' ? <>
           <button className="map-menu-row" disabled={busy} onClick={() => { setPopover(null); void bindTopic(contextTopic.id, { kind: 'detached' }); }}><StickyNote size={14} /><span>{t('创建独立脑图笔记', 'Create Decoupled Note')}</span></button>
-          <button className="map-menu-row" disabled={busy} onClick={() => { setPopover(null); void bindTopic(contextTopic.id, { kind: 'notes' }); }}><FilePlus2 size={14} /><span>{t('在 Notes 中新建笔记并绑定', 'Create & Bind Note in Notes')}</span></button>
+          <button className="map-menu-row" disabled={busy} onClick={() => { setPopover(null); void bindTopic(contextTopic.id, { kind: 'notes' }); }}><FilePlus2 size={14} /><span>{t('在 Note 中新建笔记并绑定', 'Create & Bind Note in Note')}</span></button>
           <button className="map-menu-row" onClick={() => setPopover({ kind: 'binding', anchor: popover.anchor, topicId: contextTopic.id })}><Link size={14} /><span>{t('绑定已有 Notes 笔记…', 'Bind Existing Note…')}</span></button>
         </> : <>
           <button className="map-menu-row" onClick={() => { setPopover(null); run(flush().then(() => setOpenTopicId(contextTopic.id))); }}><FileText size={14} /><span>{t('打开绑定笔记', 'Open Bound Note')}</span></button>

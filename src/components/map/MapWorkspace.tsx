@@ -613,7 +613,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
         </button>}
         {contextNode.noteBinding.kind === 'none' ? <>
           <button className="map-menu-row" disabled={busy} onClick={() => { setMenu(null); void bind(contextNode.id, { kind: 'detached' }); }}><StickyNote size={14} /><span>{t('创建独立 Map 笔记（与 Notes 解耦）', 'Create Decoupled Map Note')}</span></button>
-          <button className="map-menu-row" disabled={busy} onClick={() => { setMenu(null); void bind(contextNode.id, { kind: 'notes' }); }}><FilePlus2 size={14} /><span>{t('在 Notes 中新建笔记并绑定', 'Create & Bind Note in Notes')}</span></button>
+          <button className="map-menu-row" disabled={busy} onClick={() => { setMenu(null); void bind(contextNode.id, { kind: 'notes' }); }}><FilePlus2 size={14} /><span>{t('在 Note 中新建笔记并绑定', 'Create & Bind Note in Note')}</span></button>
           <button className="map-menu-row" onClick={() => setMenu({ kind: 'binding', anchor: menu.anchor, nodeId: contextNode.id })}><Link size={14} /><span>{t('绑定已有 Notes 笔记…', 'Bind Existing Note…')}</span></button>
         </> : <>
           <button className="map-menu-row" onClick={() => { revealBoundNote(contextNode.id); setMenu(null); }}><FileText size={14} /><span>{t('打开绑定笔记', 'Open Bound Note')}</span></button>

@@ -416,7 +416,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
         : detached
           ? t('这篇笔记仅保存在 Pad 中。移除最后一处绑定将永久删除笔记及其附件，无法撤销。',
             'This note is stored only in Pad. Removing its last binding permanently deletes the note and its attachments. This cannot be undone.')
-          : t('只会解除此节点的绑定，Notes 中的原笔记会保留。', 'Only this node will be unbound. The original note will stay in Notes.'),
+          : t('只会解除此节点的绑定，Note 中的原笔记会保留。', 'Only this node will be unbound. The original note will stay in Note.'),
       submitLabel: replacement ? t('更换绑定', 'Replace binding') : hasLiveNote ? t('解除绑定', 'Unbind') : t('清除绑定', 'Clear binding'),
       danger: detached, submit: () => changeBinding(cell, replacement),
     };
@@ -720,7 +720,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
                 }}><Unlink size={12}/>{t('清除绑定', 'Clear')}</button>
               </> : <>
                 {state.selection.plainTitle.trim() && <><span className="pad-binding-node-name">{state.selection.plainTitle.trim()}</span><span className="pad-binding-sep" aria-hidden="true"/></>}
-                <button type="button" disabled={bindingBusy} className="pad-binding-chip is-purple" title={t('仅在 Pad 中新建，不显示在 Notes', 'Create only in Pad, without adding to Notes')} onClick={() => createForSelection(true)}><FileText size={12}/>{t('Pad 独立笔记', 'Pad-only Note')}</button>
+                <button type="button" disabled={bindingBusy} className="pad-binding-chip is-purple" title={t('仅在 Pad 中新建，不显示在 Note', 'Create only in Pad, without adding to Note')} onClick={() => createForSelection(true)}><FileText size={12}/>{t('Pad 独立笔记', 'Pad-only Note')}</button>
                 <button type="button" disabled={bindingBusy} className="pad-binding-chip is-accent" onClick={pickNote}><Link2 size={12}/>{t('绑定笔记', 'Bind Note')}</button>
               </>}
             </div>}

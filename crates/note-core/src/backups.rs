@@ -43,7 +43,7 @@ pub(crate) fn execute(connection: &mut Connection, operation: &str, payload: &Va
 fn create(connection: &Connection, requested: &Path, overwrite: bool) -> Result<Value> {
     let bundle = if requested.extension().and_then(|extension| extension.to_str()) == Some("notebackup") {
         requested.to_path_buf()
-    } else { requested.join("Notes.notebackup") };
+    } else { requested.join("Note.notebackup") };
     let bundle = files::absolute(&bundle)?;
     let source_attachments = files::attachment_root(connection)?;
     if let Some(root) = &source_attachments {

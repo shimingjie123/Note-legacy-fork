@@ -253,6 +253,7 @@ fn default_gui_application(current:Option<&Path>)->Option<PathBuf>{
     let adjacent=current.and_then(Path::parent).map(|directory|directory.join("Note.exe"));
     adjacent.into_iter().chain(["LOCALAPPDATA","ProgramFiles"].into_iter()
         .filter_map(std::env::var_os).map(|base|PathBuf::from(base).join("Note/Note.exe")))
+        .chain(std::iter::once(std::env::var_os("LOCALAPPDATA").map(|base|PathBuf::from(base).join("Note/Note.exe"))).flatten())
         .find(|path|path.is_file())
 }
 

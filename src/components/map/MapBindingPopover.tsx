@@ -17,11 +17,11 @@ export function MapBindingPopover({ anchor, node, notes, busy, translate: t, onC
     <h3>{t('节点笔记绑定', 'Node Note Binding')}</h3>
     <button className="map-binding-choice is-detached" disabled={busy} onClick={() => onChoose({ kind: 'detached' })}>
       <StickyNote size={17} /><span><strong>{t('新建独立 Map 笔记', 'New Decoupled Map Note')}</strong>
-        <small>{t('由当前 Map 管理，不影响 Notes 页面', 'Managed by Map only, hidden from Notes')}</small></span>
+        <small>{t('由当前 Map 管理，不影响 Note 页面', 'Managed by Map only, hidden from Note')}</small></span>
     </button>
     <button className="map-binding-choice" disabled={busy} onClick={() => onChoose({ kind: 'notes' })}>
-      <FilePlus2 size={17} /><span><strong>{t('在 Notes 中新建笔记并绑定', 'Create & Bind Note in Notes')}</strong>
-        <small>{t('在 Notes 页面生成新笔记并关联', 'Creates a Note in Notes library')}</small></span>
+      <FilePlus2 size={17} /><span><strong>{t('在 Note 中新建笔记并绑定', 'Create & Bind Note in Note')}</strong>
+        <small>{t('在 Note 页面生成新笔记并关联', 'Creates a note in the Note library')}</small></span>
     </button>
     <div className="map-menu-divider" /><h4>{t('或绑定已存在的 Notes 笔记', 'Or Bind an Existing Note')}</h4>
     <label className="map-binding-search"><Search size={13} /><input value={query} onChange={event => setQuery(event.target.value)}

@@ -93,7 +93,7 @@ export function PadNotePicker({ catalogError, loading, notes, defaultTitle, t, o
         {catalogError ? <p role="alert">{catalogError}</p> : !matching.length && <p>{loading
           ? t('正在读取笔记…', 'Loading notes…') : t('没有匹配的笔记', 'No matching notes')}</p>}
       </div>
-      <button type="button" className="pad-picker-action" disabled={busy} onClick={() => act(() => onCreate(title, false))}><FileText size={14}/><span>{t(`在 Notes 中新建「${title}」`, `Create in Notes · ${title}`)}</span></button>
+      <button type="button" className="pad-picker-action" disabled={busy} onClick={() => act(() => onCreate(title, false))}><FileText size={14}/><span>{t(`在 Note 中新建「${title}」`, `Create in Note · ${title}`)}</span></button>
       <button type="button" className="pad-picker-action" disabled={busy} onClick={() => act(() => onCreate(title, true))}><StickyNote size={14}/><span>{t(`仅在 Pad 中新建「${title}」`, `Create in Pad only · ${title}`)}</span></button>
       {error && <p className="pad-inline-error" role="alert">{error}</p>}
     </div>
