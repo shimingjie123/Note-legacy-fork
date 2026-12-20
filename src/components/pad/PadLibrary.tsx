@@ -4,6 +4,7 @@ import {
   ArrowUpToLine, MoreHorizontal, Pencil, Plus, Search, Shapes, Trash2, WandSparkles, X,
 } from 'lucide-react';
 import { useResource } from '../common/useResource';
+import { subscribeNewTemplate } from '../common/newTemplateRequest';
 import {
   anchorAt, CodeDiagramSymbol, DisclosureChevronSymbol, EllipsisSymbol, FolderBadgePlusSymbol, FolderSymbol,
   PadFlowchartSymbol, SidebarMenu, SquareAndArrowDownSymbol,
@@ -19,7 +20,7 @@ import { padApi } from './padApi';
 import { padVersion } from './padVersion';
 import { assertPadStore, padRequest as request, padStoreVersion } from './padStore';
 import { deletePad, updatePad, updatePadFields } from './padSessions';
-import { templates as seedTemplates } from './PadTemplateGallery';
+import { PadTemplateGallery } from './PadTemplateGallery';
 import type { PadBuiltInTemplateId } from './PadTemplateGallery';
 import { PadTextDialog } from './PadDialogs';
 import { usePadEnvironment } from './usePadEnvironment';
@@ -70,6 +71,7 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
   const [renaming, setRenaming] = useState<RenameDraft | null>(null);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const [templatePicker, setTemplatePicker] = useState<{ dest: { padFolderId: string | null; parentDiagramId: string | null }; expandRowKey?: string } | null>(null);
   const renameDraft = useRef<RenameDraft | null>(null);
   const pendingRename = useRef<Promise<void> | null>(null);
   const focusedKeyRef = useRef<string | null>(null);
@@ -306,18 +308,19 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
     });
   });
 
-  const createDiagram = (
+  const createDiagram = async (
     dest: { padFolderId: string | null; parentDiagramId: string | null },
     template?: PadBuiltInTemplateId,
-  ) => act(async () => {
+    createLinkedNotes = false,
+  ) => {
     const store = padStoreVersion();
-    if (template && artboard) return;
+    if (artboard) template = undefined;
     await withWorkspaceWriteBarrier(async () => {
       assertPadStore(store); if (!alive.current) return;
       setShowSearch(false); setQuery('');
       const value = template
         ? await request<PadDiagram>('canvas.template.create', {
-          name: template, createLinkedNotes: false,
+          name: template, createLinkedNotes,
           padFolderId: dest.padFolderId,
           ...(dest.parentDiagramId ? { parentDiagramId: dest.parentDiagramId } : {}),
           language: language === 'zh' ? 'zhHans' : 'en', isDark: dark,
@@ -334,7 +337,21 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
       }
       await reload(); assertPadStore(store); if (alive.current) refresh();
     });
-  });
+  };
+  const openTemplatePicker = (
+    dest: { padFolderId: string | null; parentDiagramId: string | null },
+    expandRowKey?: string,
+  ) => {
+    setMenu(null);
+    setShowSearch(false); setQuery('');
+    setTemplatePicker({ dest, expandRowKey });
+  };
+  const runCreate = (dest: { padFolderId: string | null; parentDiagramId: string | null }) => {
+    void createDiagram(dest).catch((reason: unknown) => { if (alive.current) setError(errorMessage(reason)); });
+  };
+  const newTemplateRef = useRef<() => void>(() => undefined);
+  newTemplateRef.current = () => openTemplatePicker(creationDestination());
+  useEffect(() => artboard ? undefined : subscribeNewTemplate('flowchart', () => newTemplateRef.current()), [artboard]);
 
   const moveRow = (source: Row, target: Row | null, placement: 'before' | 'after' | 'inside' = 'inside') => act(async () => {
     if (!canDrop(source, target)) return;
@@ -389,8 +406,11 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
     moveRow(source, row, placement);
   };
 
-  const createRef = useRef(() => createDiagram(creationDestination()));
-  createRef.current = () => createDiagram(creationDestination());
+  const createRef = useRef<() => void>(() => undefined);
+  createRef.current = () => {
+    if (artboard) runCreate(creationDestination());
+    else openTemplatePicker(creationDestination());
+  };
   useEffect(() => registerWorkspaceCommand('file.new', () => { createRef.current(); return true; }, {
     priority: 100, when: () => useWorkspaceStore.getState().section === sectionKey && useWorkspaceStore.getState().focusContext === 'tree' && !useWorkspaceStore.getState().isComposing,
   }), [sectionKey]);
@@ -420,26 +440,13 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
     };
   };
 
-  const buildTemplateSubmenu = (dest: { padFolderId: string | null; parentDiagramId: string | null }, expandRowKey?: string): SidebarMenuItem[] => [
-    { type: 'label', label: t('从精选模板新建', 'New from Template') },
-    ...seedTemplates.filter(({ id }) => id !== 'blankCanvas').map(({ id, title, Icon }, index) => ({
-      label: t(title[0], title[1]),
-      tone: ['orange', 'teal', 'violet', 'pink', 'blue', 'amber'][index % 6],
-      icon: <Icon size={14} />,
-      onSelect: () => {
-        if (expandRowKey) expandBranch(expandRowKey);
-        createDiagram(dest, id);
-      },
-    })),
-  ];
-
   const menuItems = (): SidebarMenuItem[] => {
     if (!menu) return [];
     if (menu.mode === 'rootArea') {
       const rootDest = { padFolderId: null, parentDiagramId: null };
       return [
         { label: t('新建文件夹', 'New Folder'), tone: 'amber', icon: <FolderBadgePlusSymbol size={14} />, onSelect: () => createFolder(null) },
-        { label: newLabel, tone: artboard ? 'cyan' : 'teal', icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => createDiagram(rootDest) },
+        { label: newLabel, tone: artboard ? 'cyan' : 'teal', icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => { if (artboard) runCreate(rootDest); else openTemplatePicker(rootDest); } },
       ];
     }
     if (menu.mode === 'header') {
@@ -466,8 +473,7 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
       : { padFolderId: row.padFolderId, parentDiagramId: row.id };
     const padTone = artboard ? 'cyan' : 'teal';
     const additions: SidebarMenuItem[] = [
-      { label: row.folder ? newLabel : (artboard ? t('新建子画板', 'New Sub-Canvas') : t('新建子流程图', 'New Sub-Flowchart')), tone: padTone, icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => { expandBranch(row.key); createDiagram(childDest); } },
-      ...(artboard ? [] : [{ label: t('从模板新建', 'New from Template'), tone: 'amber', icon: <WandSparkles size={14} />, submenuWidth: 224, children: buildTemplateSubmenu(childDest, row.key) }]),
+      { label: row.folder ? newLabel : (artboard ? t('新建子画板', 'New Sub-Canvas') : t('新建子流程图', 'New Sub-Flowchart')), tone: padTone, icon: <PadFlowchartSymbol size={14} strokeWidth={1.5} />, onSelect: () => { if (artboard) { expandBranch(row.key); runCreate(childDest); } else openTemplatePicker(childDest, row.key); } },
     ];
     if (menu.mode === 'quickAdd') {
       return row.folder
@@ -543,7 +549,7 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
       </div>
     </header>
     <div className="ax-sidebar-create-row">
-      <button type="button" title={artboard ? t('新建空白画板', 'New Blank Canvas') : t('新建空白流程图', 'New Blank Flowchart')} onClick={() => createDiagram(creationDestination())}>
+      <button type="button" title={artboard ? t('新建空白画板', 'New Blank Canvas') : t('新建流程图', 'New Flowchart')} onClick={() => { if (artboard) runCreate(creationDestination()); else openTemplatePicker(creationDestination()); }}>
         <Plus className="ax-create-plus" strokeWidth={2.4} /><span>{newLabel}</span>
       </button>
     </div>
@@ -651,6 +657,11 @@ export function PadLibrary({ selectedId, kind = 'flowchart', onSelect }: PadLibr
         onDrop={(event) => handleDrop(event, null)} />
     </div>
     {menu && <SidebarMenu anchor={menu.anchor} items={menuItems()} onClose={closeMenu} width={menu.mode === 'header' ? 276 : menu.mode === 'rootArea' ? 196 : menu.mode === 'quickAdd' ? 216 : 244} />}
+    {templatePicker && <PadTemplateGallery t={t} onClose={() => setTemplatePicker(null)} onSelect={async (templateId, createLinkedNotes) => {
+      const picker = templatePicker;
+      if (picker.expandRowKey) expandBranch(picker.expandRowKey);
+      await createDiagram(picker.dest, templateId === 'blankCanvas' ? undefined : templateId, createLinkedNotes);
+    }} />}
     {deleting && <PadTextDialog title={deleting.folder ? t('删除文件夹？', 'Delete Folder?') : artboard ? t('删除画板？', 'Delete Canvas?') : t('删除流程图？', 'Delete Flowchart?')}
       description={deleting.folder ? (artboard ? t('子文件夹将被移除，其中的画板将移至上一级。', 'Nested folders will be removed and their canvases moved up.') : t('子文件夹将被移除，其中的流程图将移至上一级。', 'Nested folders will be removed and their flowcharts moved up.')) : t(`将永久删除「${deleting.title}」。此操作无法撤销。`, `“${deleting.title}” will be permanently deleted. This cannot be undone.`)}
       submitLabel={t('删除', 'Delete')} danger t={t} onClose={() => setDeleting(null)} onSubmit={async () => {

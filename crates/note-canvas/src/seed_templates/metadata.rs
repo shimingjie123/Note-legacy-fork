@@ -10,12 +10,20 @@ pub(super) enum Kind {
     LayeredSystemArchitecture,
     ResearchPaperMethodology,
     SwimlaneProtocol,
+    BasicFlowchart,
+    BusinessFlowchart,
+    SwimlaneFlow,
+    SequenceDiagram,
+    StateDiagram,
+    OrgChartFlow,
 }
 
 impl Kind {
-    pub(super) const ALL: [Self; 6] = [
+    pub(super) const ALL: [Self; 12] = [
         Self::BlankCanvas, Self::ScientificPipeline, Self::MultiAgentDag,
         Self::LayeredSystemArchitecture, Self::ResearchPaperMethodology, Self::SwimlaneProtocol,
+        Self::BasicFlowchart, Self::BusinessFlowchart, Self::SwimlaneFlow,
+        Self::SequenceDiagram, Self::StateDiagram, Self::OrgChartFlow,
     ];
 
     pub(super) fn parse(value: &str) -> Result<Self, String> {
@@ -31,6 +39,12 @@ impl Kind {
             Self::LayeredSystemArchitecture => "layeredSystemArchitecture",
             Self::ResearchPaperMethodology => "researchPaperMethodology",
             Self::SwimlaneProtocol => "swimlaneProtocol",
+            Self::BasicFlowchart => "basicFlowchart",
+            Self::BusinessFlowchart => "businessFlowchart",
+            Self::SwimlaneFlow => "swimlaneFlow",
+            Self::SequenceDiagram => "sequenceDiagram",
+            Self::StateDiagram => "stateDiagram",
+            Self::OrgChartFlow => "orgChartFlow",
         }
     }
 
@@ -66,6 +80,36 @@ impl Kind {
                 "多角色泳道与清晰的正交消息路由",
                 "Multi-actor swimlanes with orthogonal message routing",
             ),
+            Self::BasicFlowchart => (
+                "基本流程图", "Basic Flowchart",
+                "开始、处理、判断与结束的标准流程",
+                "Standard start, process, decision and end flow",
+            ),
+            Self::BusinessFlowchart => (
+                "业务流程图", "Business Process Flow",
+                "从下单、审核到发货签收的端到端业务流",
+                "End-to-end order, review, fulfillment and sign-off flow",
+            ),
+            Self::SwimlaneFlow => (
+                "跨部门泳道图", "Cross-Functional Swimlane",
+                "客户、销售与交付团队的职责与协作路径",
+                "Responsibilities across customer, sales and delivery lanes",
+            ),
+            Self::SequenceDiagram => (
+                "交互时序图", "Sequence Diagram",
+                "用户、前端、服务与数据库之间的调用时序",
+                "Message order across user, app, service and database",
+            ),
+            Self::StateDiagram => (
+                "状态流转图", "State Machine Diagram",
+                "内容从草稿、审核到发布归档的状态变化",
+                "States and transitions from draft to published and archived",
+            ),
+            Self::OrgChartFlow => (
+                "组织架构图", "Organization Chart",
+                "自上而下展示部门、团队与汇报关系",
+                "Top-down view of departments, teams and reporting lines",
+            ),
         };
         json!({
             "id": self.id(),
@@ -89,6 +133,18 @@ impl Kind {
             (Self::ResearchPaperMethodology, true) => "Research Methodology & Ablation",
             (Self::SwimlaneProtocol, false) => "跨模块泳道协议流",
             (Self::SwimlaneProtocol, true) => "Cross-Module Swimlane Flow",
+            (Self::BasicFlowchart, false) => "基本流程图",
+            (Self::BasicFlowchart, true) => "Basic Flowchart",
+            (Self::BusinessFlowchart, false) => "业务流程图",
+            (Self::BusinessFlowchart, true) => "Business Process Flow",
+            (Self::SwimlaneFlow, false) => "跨部门泳道图",
+            (Self::SwimlaneFlow, true) => "Cross-Functional Swimlane",
+            (Self::SequenceDiagram, false) => "交互时序图",
+            (Self::SequenceDiagram, true) => "Sequence Diagram",
+            (Self::StateDiagram, false) => "状态流转图",
+            (Self::StateDiagram, true) => "State Machine Diagram",
+            (Self::OrgChartFlow, false) => "组织架构图",
+            (Self::OrgChartFlow, true) => "Organization Chart",
         }
     }
 
@@ -100,6 +156,12 @@ impl Kind {
             Self::LayeredSystemArchitecture => "square.3.layers.3d",
             Self::ResearchPaperMethodology => "sparkles.rectangle.stack",
             Self::SwimlaneProtocol => "rectangle.split.3x1",
+            Self::BasicFlowchart => "rectangle.3.group",
+            Self::BusinessFlowchart => "arrow.triangle.branch",
+            Self::SwimlaneFlow => "rectangle.split.3x1",
+            Self::SequenceDiagram => "arrow.up.arrow.down",
+            Self::StateDiagram => "arrow.triangle.2.circlepath",
+            Self::OrgChartFlow => "person.3",
         }
     }
 
@@ -118,6 +180,12 @@ impl Kind {
             Self::LayeredSystemArchitecture => "#0D9488",
             Self::ResearchPaperMethodology => "#EA580C",
             Self::SwimlaneProtocol => "#0284C7",
+            Self::BasicFlowchart => "#3370FF",
+            Self::BusinessFlowchart => "#00A870",
+            Self::SwimlaneFlow => "#7B61FF",
+            Self::SequenceDiagram => "#0EA5E9",
+            Self::StateDiagram => "#FF8800",
+            Self::OrgChartFlow => "#E11D48",
         }
     }
 }

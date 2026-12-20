@@ -23,7 +23,7 @@ import type { ShellCommand } from './useShellCommands';
 import type { EditorCommandName } from '../editor/types';
 import { assignEditorCommandHandlers } from './commandMaps';
 import { makeRichText } from '../editor/model';
-import { createDefaultMindSheet } from '../map/mindmapTypes';
+import { requestNewTemplate } from '../common/newTemplateRequest';
 import { backupWorkspace, exportAllNotes, importNoteFiles, importNoteFolderPath, importNoteFolderSummary, importNotePath } from '../common/files';
 import type { NoteExportFormat, PageExportFormat } from '../common/files';
 import { isTextInput, message, record, text } from '../common/models';
@@ -365,17 +365,22 @@ export function useAppController() {
     } else changeSection(next);
   };
   const create = async (kind: 'notes' | 'pages' | 'pad' | 'map' | 'graph') => {
+    if (kind === 'pad' || kind === 'map') {
+      // Creating a flowchart or mind map starts from the template center
+      // instead of dropping an untitled blank into the tree.
+      const templateKind = kind === 'pad' ? 'flowchart' : 'mindmap';
+      setViewMode('list');
+      const current = useWorkspaceStore.getState();
+      current.setSidebarVisible(true); current.setFocusMode(false);
+      requestNewTemplate(templateKind);
+      if (current.section !== kind) current.navigateTo(kind);
+      return;
+    }
     await withWorkspaceWriteBarrier(async () => {
       let entity: Record<string, unknown>;
       if (kind === 'notes' || kind === 'pages') {
         const context = destination.current;
         entity = record(await request('tree.create', { kind: kind === 'pages' ? 'notion' : 'notes', ...context, ...(kind === 'notes' ? { document: { schemaVersion: 1, segments: [makeRichText('', preferences.value.newNoteStartsWith)] }, language: isEnglishDocument() ? 'en' : 'zhHans' } : {}) }));
-      } else if (kind === 'pad') {
-        entity = record(await request('canvas.create', { autoBindNewNodes: false, syncEdgesToNoteLinks: false }));
-      } else if (kind === 'map') {
-        const english = isEnglishDocument();
-        const title = english ? 'Untitled Mind Map' : '未命名脑图';
-        entity = record(await request('topology.create', { title, mapKind: 'mindmap', mindmap: createDefaultMindSheet(title, !english) }));
       } else {
         const english = isEnglishDocument();
         entity = record(await request('topology.create', { title: english ? 'Untitled Graph' : '未命名图谱', mapKind: 'topology' }));

@@ -18,7 +18,10 @@ import { MapConfirmDialog } from './MapDialog';
 import { MindMapSymbol, TopologySymbol } from './MapSymbols';
 import { errorText, mapApi, requireEntityToken } from './mapApi';
 import { mergeMapSummaries, subscribeMapSummaries } from './metadata';
-import { createDefaultMindSheet } from './mindmapTypes';
+import { createMindSheetFromTemplate, mindMapTemplateTitle } from './mindmapTemplates';
+import type { MindMapTemplateId } from './mindmapTemplates';
+import { MindMapTemplateGallery } from './MindMapTemplateGallery';
+import { subscribeNewTemplate } from '../common/newTemplateRequest';
 import { useMapLanguage } from './platform';
 import { useMapStoreGeneration, useMapStoreLease } from './storeLifetime';
 import type { MapFolder, MapKind, MapSummary, MapWorkspaceProps } from './types';
@@ -76,6 +79,7 @@ function MapLibraryOwner({ selectedId, onSelect, kind = 'topology' }: MapWorkspa
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [templatePicker, setTemplatePicker] = useState<{ dest: { folderId: string | null; parentMapId: string | null } } | null>(null);
 
   const closeMenu = useCallback(() => setMenu(null), []);
   const focusRename = useCallback((field: HTMLInputElement | null) => {
@@ -251,29 +255,58 @@ function MapLibraryOwner({ selectedId, onSelect, kind = 'topology' }: MapWorkspa
     });
   };
 
-  const createMap = (mapKind: MapKind, dest = creationDestination()) => {
-    setMenu(null);
-    if (query) setQuery('');
-    void perform(async () => {
+  const createMapTask = async (
+    mapKind: MapKind,
+    dest: { folderId: string | null; parentMapId: string | null },
+    templateId?: MindMapTemplateId,
+  ) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true); setError(null);
+    try {
+      await flush();
       if (dest.parentMapId) expandBranch(mapKey(dest.parentMapId));
       else if (dest.folderId) expandBranch(folderKey(dest.folderId));
-      const title = mapKind === 'mindmap' ? t('未命名脑图', 'Untitled Mind Map') : t('未命名图谱', 'Untitled Map');
-      const mindmap = mapKind === 'mindmap' ? createDefaultMindSheet(title, isChinese) : null;
+      const useTemplate: MindMapTemplateId = mapKind === 'mindmap' ? (templateId ?? 'blank') : 'blank';
+      const title = mapKind === 'mindmap'
+        ? (useTemplate === 'blank' ? t('未命名脑图', 'Untitled Mind Map') : mindMapTemplateTitle(useTemplate, isChinese))
+        : t('未命名图谱', 'Untitled Map');
+      const mindmap = mapKind === 'mindmap' ? createMindSheetFromTemplate(useTemplate, title, isChinese) : null;
       const created = await mapApi.create(title, dest.folderId, {
         parentMapId: dest.parentMapId,
         mapKind,
         mindmap,
       });
       select(created.id);
-      setRenaming({
-        row: {
-          key: mapKey(created.id), isFolder: false, kind: 'map', mapKind: created.mapKind, id: created.id, name: created.title, depth: 0,
-          parentKey: dest.parentMapId ? mapKey(dest.parentMapId) : dest.folderId ? folderKey(dest.folderId) : null,
-          folderId: created.folderId, parentMapId: created.parentMapId, hasChildren: false, expectedUpdatedAt: created.updatedAt,
-        },
-        value: created.title,
-      });
-    });
+      if (mapKind !== 'mindmap' || useTemplate === 'blank') {
+        setRenaming({
+          row: {
+            key: mapKey(created.id), isFolder: false, kind: 'map', mapKind: created.mapKind, id: created.id, name: created.title, depth: 0,
+            parentKey: dest.parentMapId ? mapKey(dest.parentMapId) : dest.folderId ? folderKey(dest.folderId) : null,
+            folderId: created.folderId, parentMapId: created.parentMapId, hasChildren: false, expectedUpdatedAt: created.updatedAt,
+          },
+          value: created.title,
+        });
+      }
+      await reload(); useWorkspaceStore.getState().refresh();
+    } finally {
+      busyRef.current = false; if (store.current()) setBusy(false);
+    }
+  };
+  const openMindMapPicker = (dest = creationDestination()) => {
+    setMenu(null);
+    if (query) setQuery('');
+    setTemplatePicker({ dest });
+  };
+  const newMapTemplateRef = useRef<() => void>(() => undefined);
+  newMapTemplateRef.current = () => openMindMapPicker(creationDestination());
+  useEffect(() => kind === 'mindmap' ? subscribeNewTemplate('mindmap', () => newMapTemplateRef.current()) : undefined, [kind]);
+
+  const createMap = (mapKind: MapKind, dest = creationDestination()) => {
+    setMenu(null);
+    if (query) setQuery('');
+    if (mapKind === 'mindmap') { openMindMapPicker(dest); return; }
+    void createMapTask(mapKind, dest).catch((cause: unknown) => { if (store.current()) setError(errorText(cause)); });
   };
 
   const importXmindFile = async (file: File) => {
@@ -646,6 +679,10 @@ function MapLibraryOwner({ selectedId, onSelect, kind = 'topology' }: MapWorkspa
         onDrop={event => handleDrop(event, null)} />
     </div>
     {menu && <SidebarMenu anchor={menu.anchor} items={menuItems()} onClose={closeMenu} width={menu.mode === 'rootArea' ? 188 : menu.mode === 'quickAdd' ? 210 : 244} />}
+    {templatePicker && <MindMapTemplateGallery t={t} onClose={() => setTemplatePicker(null)} onSelect={async (templateId) => {
+      const picker = templatePicker;
+      await createMapTask('mindmap', picker.dest, templateId);
+    }} />}
     {deleting && <MapConfirmDialog title={t('确认删除？', 'Confirm Delete?')} message={deleting.kind === 'map'
       ? t('确定永久删除「', 'Permanently delete “') + deleting.name + t('」及其独立笔记吗？', '” and its detached notes?')
       : t('确定删除文件夹「', 'Delete folder “') + deleting.name + t('」吗？其中的项目将移至上一级。', '”? Items inside will be moved up.')}

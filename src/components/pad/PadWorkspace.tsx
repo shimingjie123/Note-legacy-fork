@@ -323,7 +323,10 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     return () => window.clearTimeout(timer);
   }, [codeVisible, noteVisible, active, state.visualReady, state.diagram?.id, state.frameRevision, controller]);
 
-  const createDiagram = () => setDialog({ title: artboardMode ? t('新建画板', 'New Artboard') : t('新建节点流图', 'New Node Flow'), initialValue: artboardMode ? t('未命名画板', 'Untitled Artboard') : t('未命名节点流图', 'Untitled Node Flow'), submitLabel: t('创建', 'Create'), submit: async (title) => { const diagram = await controller.create(title); choose(diagram.id); } });
+  const createDiagram = () => {
+    if (!artboardMode) { setTemplatesVisible(true); return; }
+    setDialog({ title: t('新建画板', 'New Artboard'), initialValue: t('未命名画板', 'Untitled Artboard'), submitLabel: t('创建', 'Create'), submit: async (title) => { const diagram = await controller.create(title); choose(diagram.id); } });
+  };
   const rename = () => { if (state.diagram) setDialog({ title: t('重命名节点流图', 'Rename Node Flow'), initialValue: state.diagram.title, submitLabel: t('保存', 'Save'), submit: (title) => controller.update({ title }) }); };
   usePadCommands(controller, active, createDiagram, toggleSplit);
   const selectedTarget = (): PadBindingTarget | null => {
@@ -493,7 +496,12 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
 
   const createFromTemplate = (name: PadBuiltInTemplateId, createLinkedNotes: boolean) => withWorkspaceWriteBarrier(async () => {
     assertPadStore(storeVersion);
-    const folderId = name === 'blankCanvas' ? undefined : await getTemplateFolderId?.();
+    if (name === 'blankCanvas') {
+      const blank = await controller.create(t('未命名流程图', 'Untitled Flowchart'));
+      choose(blank.id); refresh();
+      return;
+    }
+    const folderId = await getTemplateFolderId?.();
     assertPadStore(storeVersion);
     const diagram = await request<PadDiagram & { createdNoteIds?: string[] }>('canvas.template.create', {
       name, folderId, createLinkedNotes, language: language === 'zh' ? 'zhHans' : 'en', isDark: dark,

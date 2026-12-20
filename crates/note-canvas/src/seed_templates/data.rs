@@ -29,15 +29,16 @@ pub(super) struct Specification {
     pub edges: &'static [Edge],
 }
 
-pub(super) fn specification(kind: Kind) -> Specification {
+pub(super) fn specification(kind: Kind) -> Option<Specification> {
     match kind {
-        Kind::BlankCanvas => Specification {
+        Kind::BlankCanvas => Some(Specification {
             page_name: "Page-1", page_size: [1600, 1000], modules: &[], edges: &[],
-        },
-        Kind::ScientificPipeline => scientific::SPEC,
-        Kind::MultiAgentDag => agents::SPEC,
-        Kind::LayeredSystemArchitecture => other::SYSTEM,
-        Kind::ResearchPaperMethodology => other::RESEARCH,
-        Kind::SwimlaneProtocol => other::PROTOCOL,
+        }),
+        Kind::ScientificPipeline => Some(scientific::SPEC),
+        Kind::MultiAgentDag => Some(agents::SPEC),
+        Kind::LayeredSystemArchitecture => Some(other::SYSTEM),
+        Kind::ResearchPaperMethodology => Some(other::RESEARCH),
+        Kind::SwimlaneProtocol => Some(other::PROTOCOL),
+        _ => None,
     }
 }

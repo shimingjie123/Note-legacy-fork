@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { CSSProperties } from 'react';
 import { FilePlus2, Link2, SquarePen, Trash2 } from 'lucide-react';
@@ -42,11 +42,15 @@ interface Props {
   unlock: NoteUnlockActions;
   onNew: () => void; onRestore: () => void; onOpen: (id: string, kind?: string, subId?: string) => void;
   onError: (message: string) => void; onChanged: () => void;
+  /** Page zoom step from Ctrl/Cmd + wheel (-1 out, 0 reset, 1 in). */
+  onZoom?: (step: -1 | 0 | 1) => void | Promise<void>;
 }
-export function NotePane({ mainScene = false, library, active = true, note, selectedId, scrollTargetId, loading, revalidatingMask = false, error, saveState, saveError, saveConflict, revision, preferences, readOnlyMode = false, onChange, onRetry, onRetrySave, onDiscardDraft, onSaveDraftAsNew, onSelectTag, unlock, onNew, onRestore, onOpen, onError, onChanged }: Props) {
+export function NotePane({ mainScene = false, library, active = true, note, selectedId, scrollTargetId, loading, revalidatingMask = false, error, saveState, saveError, saveConflict, revision, preferences, readOnlyMode = false, onChange, onRetry, onRetrySave, onDiscardDraft, onSaveDraftAsNew, onSelectTag, unlock, onNew, onRestore, onOpen, onError, onChanged, onZoom }: Props) {
   const t = useLanguage();
   const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
   useEffect(() => { setConfirmPermanentDelete(false); }, [selectedId]);
+  const paneRef = useRef<HTMLElement>(null);
+  const zoomRef = useRef(onZoom); zoomRef.current = onZoom;
   const focus = useWorkspaceStore((state) => state.focusMode);
   const origin = useWorkspaceStore(state => mainScene ? state.navigationHistory[nodeFlowReturnIndex(state)]?.nodeFlowOrigin : undefined);
   const previous = useWorkspaceStore(state => {
@@ -54,6 +58,36 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
     return mainScene && previousIndex > nodeFlowReturnIndex(state) ? state.navigationHistory[previousIndex] : undefined;
   });
   const readable = !!note && (!note.isLocked || note.isUnlocked);
+  // Ctrl/Cmd + wheel zooms the whole document page (10% steps, same range as the View menu).
+  useEffect(() => {
+    const node = paneRef.current;
+    if (!node || !active) return;
+    let accumulated = 0;
+    let lastStep = 0;
+    let resetTimer = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.deltaY === 0) return;
+      accumulated += event.deltaMode === 1 ? event.deltaY * 32 : event.deltaMode === 2 ? event.deltaY * 240 : event.deltaY;
+      const stepThreshold = event.deltaMode === 0 && Math.abs(event.deltaY) >= 50 ? 20 : 40;
+      if (Math.abs(accumulated) < stepThreshold) return;
+      const now = performance.now();
+      if (now - lastStep < 65) return;
+      lastStep = now;
+      const step: -1 | 1 = accumulated < 0 ? 1 : -1;
+      accumulated = 0;
+      if (zoomRef.current) void Promise.resolve(zoomRef.current(step)).catch(() => undefined);
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => { accumulated = 0; }, 180);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false, capture: true });
+    return () => {
+      window.clearTimeout(resetTimer);
+      node.removeEventListener('wheel', onWheel, { capture: true });
+    };
+  }, [active, note?.id, readable, selectedId]);
   // The main editor shares the tree's current projection, including synchronous redaction.
   const catalog = useResource<NoteLibrary>('catalog.snapshot', { projection: 'sidebar' }, revision, !library && readable, active);
   const invalidateCatalog = catalog.invalidate;
@@ -144,7 +178,7 @@ export function NotePane({ mainScene = false, library, active = true, note, sele
     onChanged();
     return { drawioDiagram: { id: crypto.randomUUID().toUpperCase(), diagramId: text(value.id) } };
   };
-  return <section className="ax-note-pane" data-focus-mode={focus ? 'true' : undefined} aria-label={revalidatingMask ? undefined : (note.title || t('笔记', 'Note'))} aria-busy={loading || revalidatingMask} aria-hidden={revalidatingMask || undefined} data-revalidating-mask={revalidatingMask ? 'true' : undefined} style={revalidatingMask ? { opacity: 0, pointerEvents: 'none' } : undefined}>
+  return <section ref={paneRef} className="ax-note-pane" data-focus-mode={focus ? 'true' : undefined} aria-label={revalidatingMask ? undefined : (note.title || t('笔记', 'Note'))} aria-busy={loading || revalidatingMask} aria-hidden={revalidatingMask || undefined} data-revalidating-mask={revalidatingMask ? 'true' : undefined} style={revalidatingMask ? { opacity: 0, pointerEvents: 'none' } : undefined}>
     {returnBanner}
     {error && <ErrorState error={error} onRetry={onRetry} />}
     {note.isDeleted && (() => {

@@ -4,7 +4,9 @@ import { Boxes, CodeXml, ChevronDown, ChevronUp, FilePlus2, FileText, Link, Link
 import { usePersistedFlag } from '../common/usePersistedFlag';
 import { MapFitSymbol, MapLayoutSymbol, MindMapSymbol, TopologySymbol } from './MapSymbols';
 import { MindMapWorkspace } from './MindMapWorkspace';
-import { createDefaultMindSheet } from './mindmapTypes';
+import { createMindSheetFromTemplate, mindMapTemplateTitle } from './mindmapTemplates';
+import type { MindMapTemplateId } from './mindmapTemplates';
+import { MindMapTemplateGallery } from './MindMapTemplateGallery';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { primaryModifier } from '../../api';
 import { useWorkspaceStore } from '../../store';
@@ -64,6 +66,7 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
   const [codeTarget, setCodeTarget] = useState<MapDocument | null>(null);
   const [codeVisibility, setCodeVisibility] = useState(visibility);
   const [renamingMap, setRenamingMap] = useState(false);
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [topTab, setTopTab] = useState<'home' | 'view' | 'code'>('home');
   const [headerCollapsed, setHeaderCollapsed] = usePersistedFlag('note.ui.mapHeaderCollapsed', false);
   const [confirmUnbind, setConfirmUnbind] = useState<{ node: MapNode; choice: BindingChoice } | null>(null);
@@ -199,18 +202,32 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
     ...current, edges: current.edges.map(edge => edge.id === edgeId ? { ...edge, ...patch } : edge),
   }));
   const createMap = async (kind: 'topology' | 'mindmap' = expectedKind) => {
+    if (kind === 'mindmap') { setTemplatePickerOpen(true); return; }
+    setBusy(true); setMessage(null);
+    try {
+      await flush();
+      const title = t('未命名图谱', 'Untitled Map');
+      const created = await mapApi.create(title, null, { mapKind: kind, mindmap: null });
+      selectMap(created.id); useWorkspaceStore.getState().refresh();
+    } catch (cause) { setMessage(errorText(cause)); }
+    finally { setBusy(false); }
+  };
+  const createMindMapFromTemplate = async (templateId: MindMapTemplateId) => {
     setBusy(true); setMessage(null);
     try {
       await flush();
       const isChinese = t('中文', 'EN') === '中文';
-      const title = kind === 'mindmap' ? t('未命名脑图', 'Untitled Mind Map') : t('未命名图谱', 'Untitled Map');
+      const title = templateId === 'blank' ? t('未命名脑图', 'Untitled Mind Map') : mindMapTemplateTitle(templateId, isChinese);
       const created = await mapApi.create(title, null, {
-        mapKind: kind,
-        mindmap: kind === 'mindmap' ? createDefaultMindSheet(title, isChinese) : null,
+        mapKind: 'mindmap',
+        mindmap: createMindSheetFromTemplate(templateId, title, isChinese),
       });
       selectMap(created.id); useWorkspaceStore.getState().refresh();
-    } catch (cause) { setMessage(errorText(cause)); }
-    finally { setBusy(false); }
+      setTemplatePickerOpen(false);
+    } catch (cause) {
+      setMessage(errorText(cause));
+      throw cause;
+    } finally { setBusy(false); }
   };
   const createNode = (point: Point, sourceId?: string) => {
     if (!map) return;
@@ -655,6 +672,9 @@ function MapWorkspaceOwner({ selectedId, onSelect, onOpenNote, onActionNoteChang
         : t('替换绑定', 'Replace Binding')}
       translate={t} busy={busy}
       onConfirm={() => { void bind(confirmUnbind.node.id, confirmUnbind.choice, true); }} onClose={() => setConfirmUnbind(null)} />}
+    {templatePickerOpen && <MindMapTemplateGallery t={t} onClose={() => setTemplatePickerOpen(false)} onSelect={async (templateId) => {
+      await createMindMapFromTemplate(templateId);
+    }} />}
   </section>;
 }
 export default MapWorkspace;

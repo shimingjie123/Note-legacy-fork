@@ -1,6 +1,7 @@
 //! Native Pad gallery templates, separate from the Canvas DSL examples.
 //! Language is an explicit host input; unresolved/system language falls back to English.
 mod data;
+mod flowchart;
 mod metadata;
 mod render;
 
@@ -25,19 +26,37 @@ pub(crate) fn build(payload: &Value) -> Result<Value, String> {
         Some(Value::Bool(value)) => *value,
         Some(_) => return Err("isDark must be a boolean.".into()),
     };
-    let spec = data::specification(kind);
-    let note_ids = note_ids(payload, &spec)?;
     let title = kind.build_title(english);
-    let xml = render::xml(&spec, &note_ids);
+    let (xml, modules, edge_count, node_count, page_name, note_ids) =
+        if let Some(flow) = flowchart::specification(kind) {
+            let flow_modules: Vec<&str> = flow.nodes.iter()
+                .filter(|node| !node.body.trim().is_empty())
+                .map(|node| node.cell_id)
+                .collect();
+            let note_ids = note_ids(payload, &flow_modules)?;
+            let xml = flowchart::render_xml(flow, &note_ids);
+            let modules: Vec<Value> = flow.nodes.iter()
+                .filter(|node| !node.body.trim().is_empty())
+                .map(|node| json!({ "cellId": node.cell_id, "title": node.title, "body": node.body }))
+                .collect();
+            (xml, modules, flow.edges.len(), flow.nodes.len(), flow.page_name, note_ids)
+        } else {
+            let spec = data::specification(kind)
+                .ok_or_else(|| format!("Unknown Pad template: {name}"))?;
+            let note_ids = note_ids(payload, &spec.modules.iter().map(|module| module.cell_id).collect::<Vec<_>>())?;
+            let xml = render::xml(&spec, &note_ids);
+            let modules: Vec<Value> = spec.modules.iter().map(|module| json!({
+                "cellId": module.cell_id, "title": module.title, "body": module.body
+            })).collect();
+            (xml, modules, spec.edges.len(), spec.modules.len(), spec.page_name, note_ids)
+        };
     let preview = crate::xml::preview(&json!({ "xml": xml, "isDark": is_dark }))?;
-    let modules: Vec<Value> = spec.modules.iter().map(|module| json!({
-        "cellId": module.cell_id, "title": module.title, "body": module.body
-    })).collect();
     // The native Store uses the long template title for binding metadata even
     // though buildTemplateXML names its diagram page with the shorter spec name.
-    let bindings: Vec<Value> = spec.modules.iter().filter_map(|module| {
-        note_ids.get(module.cell_id).map(|note_id| json!({
-            "cellId": module.cell_id, "label": module.title, "noteId": note_id,
+    let bindings: Vec<Value> = modules.iter().filter_map(|module| {
+        let cell_id = module["cellId"].as_str()?;
+        note_ids.get(cell_id).map(|note_id| json!({
+            "cellId": cell_id, "label": module["title"], "noteId": note_id,
             "pageId": "page-1", "pageName": title
         }))
     }).collect();
@@ -45,19 +64,19 @@ pub(crate) fn build(payload: &Value) -> Result<Value, String> {
         "title": title, "xml": xml, "modules": modules,
         "svg": preview.get("svg").cloned().unwrap_or(Value::Null),
         "icon": kind.build_icon(), "accentHex": kind.accent_hex(),
-        "pageName": spec.page_name, "bindingPageName": title,
-        "bindings": bindings, "edgeCount": spec.edges.len(), "nodeCount": spec.modules.len()
+        "pageName": page_name, "bindingPageName": title,
+        "bindings": bindings, "edgeCount": edge_count, "nodeCount": node_count
     }))
 }
 
-fn note_ids(payload: &Value, spec: &data::Specification) -> Result<BTreeMap<String, String>, String> {
+fn note_ids(payload: &Value, module_ids: &[&str]) -> Result<BTreeMap<String, String>, String> {
     let Some(value) = payload.get("noteIdsByCellId").filter(|value| !value.is_null()) else {
         return Ok(BTreeMap::new());
     };
     let entries = value.as_object().ok_or("noteIdsByCellId must be an object of UUID strings.")?;
     let mut result = BTreeMap::new();
     for (cell_id, value) in entries {
-        if !spec.modules.iter().any(|module| module.cell_id == cell_id) {
+        if !module_ids.iter().any(|id| *id == cell_id.as_str()) {
             return Err(format!("Unknown template module cell ID: {cell_id}"));
         }
         let raw = value.as_str().ok_or_else(|| format!("Note ID for {cell_id} must be a UUID string."))?;

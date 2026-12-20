@@ -45,31 +45,40 @@ fn blank_xml_and_chinese_creation_metadata_match_the_native_store() {
 }
 
 #[test]
-fn the_six_native_kinds_keep_their_order_and_reference_topology_counts() {
+fn the_twelve_native_kinds_keep_their_order_and_reference_topology_counts() {
     let gallery = call("canvas.template.list", json!({ "language": "en" }));
     let ids: Vec<&str> = gallery.as_array().expect("A gallery array").iter()
         .map(|entry| entry["id"].as_str().expect("A template ID")).collect();
     assert_eq!(ids.as_slice(), &[
         "blankCanvas", "scientificPipeline", "multiAgentDAG",
         "layeredSystemArchitecture", "researchPaperMethodology", "swimlaneProtocol",
+        "basicFlowchart", "businessFlowchart", "swimlaneFlow",
+        "sequenceDiagram", "stateDiagram", "orgChartFlow",
     ]);
+    // name, nodes, modules (bindable steps), edges, vertices (incl. lanes/extras), page, persisted title
     let fixtures = [
-        ("blankCanvas", 0usize, 0usize, "Page-1", "Untitled Node Flow"),
-        ("scientificPipeline", 4, 3, "Scientific Pipeline", "Scientific Paper Pipeline (MathJax)"),
-        ("multiAgentDAG", 5, 6, "Multi-Agent DAG", "Multi-Agent Orchestrator DAG"),
-        ("layeredSystemArchitecture", 3, 2, "System Architecture", "Layered System Architecture"),
-        ("researchPaperMethodology", 4, 4, "Paper Methodology", "Research Methodology & Ablation"),
-        ("swimlaneProtocol", 3, 2, "Protocol Flow", "Cross-Module Swimlane Flow"),
+        ("blankCanvas", 0usize, 0usize, 0usize, 0usize, "Page-1", "Untitled Node Flow"),
+        ("scientificPipeline", 4, 4, 3, 4, "Scientific Pipeline", "Scientific Paper Pipeline (MathJax)"),
+        ("multiAgentDAG", 5, 5, 6, 5, "Multi-Agent DAG", "Multi-Agent Orchestrator DAG"),
+        ("layeredSystemArchitecture", 3, 3, 2, 3, "System Architecture", "Layered System Architecture"),
+        ("researchPaperMethodology", 4, 4, 4, 4, "Paper Methodology", "Research Methodology & Ablation"),
+        ("swimlaneProtocol", 3, 3, 2, 3, "Protocol Flow", "Cross-Module Swimlane Flow"),
+        ("basicFlowchart", 8, 6, 8, 8, "Basic Flowchart", "Basic Flowchart"),
+        ("businessFlowchart", 9, 8, 9, 9, "Business Flowchart", "Business Process Flow"),
+        ("swimlaneFlow", 7, 7, 6, 13, "Swimlane Flow", "Cross-Functional Swimlane"),
+        ("sequenceDiagram", 4, 4, 6, 11, "Sequence Diagram", "Sequence Diagram"),
+        ("stateDiagram", 7, 5, 8, 7, "State Diagram", "State Machine Diagram"),
+        ("orgChartFlow", 8, 8, 7, 8, "Org Chart", "Organization Chart"),
     ];
     let (mut nodes, mut edges) = (0, 0);
-    for (name, expected_nodes, expected_edges, page_name, persisted_title) in fixtures {
+    for (name, expected_nodes, expected_modules, expected_edges, expected_vertices, page_name, persisted_title) in fixtures {
         let built = call("canvas.template.build", json!({ "name": name, "language": "en" }));
         let xml = built["xml"].as_str().expect("Template XML");
         let module_count = built["modules"].as_array().expect("Module descriptions").len();
         let vertex_count = xml.matches(" vertex=\"1\"").count();
         let edge_count = xml.matches(" edge=\"1\"").count();
-        assert_eq!(module_count, expected_nodes, "{name}");
-        assert_eq!(vertex_count, expected_nodes, "{name}");
+        assert_eq!(module_count, expected_modules, "{name}");
+        assert_eq!(vertex_count, expected_vertices, "{name}");
         assert_eq!(edge_count, expected_edges, "{name}");
         assert_eq!(built["nodeCount"].as_u64(), Some(expected_nodes as u64), "{name}");
         assert_eq!(built["edgeCount"].as_u64(), Some(expected_edges as u64), "{name}");
@@ -77,10 +86,10 @@ fn the_six_native_kinds_keep_their_order_and_reference_topology_counts() {
         assert_eq!(built["title"], persisted_title, "{name}");
         assert_eq!(built["bindingPageName"], persisted_title, "{name}");
         assert!(xml.contains(&format!("<diagram id=\"page-1\" name=\"{page_name}\">")), "{name}");
-        nodes += module_count;
-        edges += edge_count;
+        nodes += expected_nodes;
+        edges += expected_edges;
     }
-    assert_eq!((nodes, edges), (19, 17));
+    assert_eq!((nodes, edges), (62, 61));
 }
 
 #[test]

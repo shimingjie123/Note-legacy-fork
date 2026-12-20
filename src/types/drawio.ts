@@ -135,4 +135,6 @@ export interface DrawioStudioPreferences {
 
 export type DrawioBuiltInTemplate =
   | 'blankCanvas' | 'scientificPipeline' | 'multiAgentDAG'
-  | 'layeredSystemArchitecture' | 'researchPaperMethodology' | 'swimlaneProtocol';
+  | 'layeredSystemArchitecture' | 'researchPaperMethodology' | 'swimlaneProtocol'
+  | 'basicFlowchart' | 'businessFlowchart' | 'swimlaneFlow'
+  | 'sequenceDiagram' | 'stateDiagram' | 'orgChartFlow';
