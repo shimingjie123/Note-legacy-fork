@@ -392,7 +392,7 @@ function PadNoteSession({ noteId, detached, revision, summary, t, availableNotes
           assertReadable();
           savedCallback.current(); return created.id;
         }}
-        onOpenEmbed={(kind, id) => navigate(() => useWorkspaceStore.getState().navigateTo(kind === 'drawioDiagram' ? 'pad' : kind === 'mindMap' ? 'map' : 'pages', id))}
+        onOpenEmbed={(kind, id) => navigate(() => useWorkspaceStore.getState().navigateTo(kind === 'drawioDiagram' ? 'artboard' : kind === 'mindMap' ? 'map' : 'pages', id))}
         renderEmbed={(context) => context.kind === 'drawioDiagram' ? <PadEmbed diagramId={context.id} revision={revision} readOnly={context.readOnly}
           caption={stringValue(record(record(context.segment).drawioDiagram).caption)}
           onChange={(id, caption) => context.onChange({ ...record(context.segment), drawioDiagram: { ...record(record(context.segment).drawioDiagram), diagramId: id, caption } })}/>

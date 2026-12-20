@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CircleX, LoaderCircle } from 'lucide-react';
-import { errorMessage } from '../pad/types';
+import { errorMessage } from './errors';
 import './templateChooser.css';
 
 export interface TemplateChooserCategory {

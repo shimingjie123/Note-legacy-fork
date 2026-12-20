@@ -18,7 +18,7 @@ export interface PadEmbedProps {
   height?: number;
   variant?: 'flowchart' | 'canvas';
   readOnly?: boolean;
-  onOpen?: (diagramId: string, section?: 'pad' | 'artboard') => void;
+  onOpen?: (diagramId: string, section?: 'artboard') => void;
   onChange?: (diagramId: string, caption: string) => void;
   onDelete?: () => void;
 }
@@ -97,7 +97,7 @@ function PadEmbedContent({ diagramId, caption, revision: suppliedRevision, heigh
   const empty = !initialLoading && !error && !!diagram && diagram.nodeCount === 0 && diagram.edgeCount === 0;
   const open = () => {
     if (storeVersion !== padStoreVersion()) return;
-    const targetSection = diagram?.padKind === 'artboard' ? 'artboard' : 'pad';
+    const targetSection = 'artboard' as const;
     if (onOpen) { onOpen(diagramId, targetSection); return; }
     void withWorkspaceWriteBarrier(() => {
       assertPadStore(storeVersion); useWorkspaceStore.getState().navigateTo(targetSection, diagramId);

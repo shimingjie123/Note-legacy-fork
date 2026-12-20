@@ -56,7 +56,6 @@ export function PadWorkspace(props: PadWorkspaceProps = {}) {
 }
 
 function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibilityChange, onActionNoteChange, isActive, getTemplateFolderId, kind = 'all' }: PadWorkspaceProps) {
-  const artboardMode = kind === 'artboard';
   const storeVersion = useRef(padStoreVersion()).current;
   const environment = usePadEnvironment();
   const { t, shortcut, dark, language } = environment;
@@ -66,7 +65,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
   const revision = useWorkspaceStore((store) => store.revision);
   const select = useWorkspaceStore((store) => store.select);
   const refresh = useWorkspaceStore((store) => store.refresh);
-  const active = isActive ?? section === 'pad';
+  const active = isActive ?? section === 'artboard';
   const chosenId = selectedId === undefined ? selectionId : selectedId;
   const openNote = (id: string) => {
     assertPadStore(storeVersion);
@@ -323,11 +322,8 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     return () => window.clearTimeout(timer);
   }, [codeVisible, noteVisible, active, state.visualReady, state.diagram?.id, state.frameRevision, controller]);
 
-  const createDiagram = () => {
-    if (!artboardMode) { setTemplatesVisible(true); return; }
-    setDialog({ title: t('新建画板', 'New Artboard'), initialValue: t('未命名画板', 'Untitled Artboard'), submitLabel: t('创建', 'Create'), submit: async (title) => { const diagram = await controller.create(title); choose(diagram.id); } });
-  };
-  const rename = () => { if (state.diagram) setDialog({ title: t('重命名节点流图', 'Rename Node Flow'), initialValue: state.diagram.title, submitLabel: t('保存', 'Save'), submit: (title) => controller.update({ title }) }); };
+  const createDiagram = () => { setTemplatesVisible(true); };
+  const rename = () => { if (state.diagram) setDialog({ title: t('重命名画板', 'Rename Canvas'), initialValue: state.diagram.title, submitLabel: t('保存', 'Save'), submit: (title) => controller.update({ title }) }); };
   usePadCommands(controller, active, createDiagram, toggleSplit);
   const selectedTarget = (): PadBindingTarget | null => {
     const { selection, pageId } = controller.getSnapshot();
@@ -488,7 +484,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     const folderId = await getTemplateFolderId?.();
     assertPadStore(storeVersion);
     const diagram = await request<PadDiagram>('canvas.create', {
-      title: file.name.replace(/\.[^.]+$/, '') || t('导入的节点流图', 'Imported Node Flow'),
+      title: file.name.replace(/\.[^.]+$/, '') || t('导入的画板', 'Imported Canvas'),
       folderId, xmlContent: content, icon: 'square.and.arrow.down', autoBindNewNodes: false, syncEdgesToNoteLinks: true,
     });
     await controller.refreshCatalog(); await controller.open(diagram.id); choose(diagram.id); refresh();
@@ -497,7 +493,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
   const createFromTemplate = (name: PadBuiltInTemplateId, createLinkedNotes: boolean) => withWorkspaceWriteBarrier(async () => {
     assertPadStore(storeVersion);
     if (name === 'blankCanvas') {
-      const blank = await controller.create(t('未命名流程图', 'Untitled Flowchart'));
+      const blank = await controller.create(t('未命名画板', 'Untitled Canvas'));
       choose(blank.id); refresh();
       return;
     }
@@ -735,7 +731,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
             {steps.length > 0 && <div className="pad-walkthrough"><button type="button" disabled={stepIndex === 0} aria-label={t('上一步', 'Previous step')} onClick={() => walkTo(stepIndex - 1)}><ChevronLeft size={15}/></button><span>{stepIndex + 1} / {steps.length}</span><strong>{steps[stepIndex].noteId && isPrivateNote(controller.notes.get(steps[stepIndex].noteId!) ?? { id: '', title: '', isLocked: true }) ? t('已锁定笔记', 'Locked Note') : steps[stepIndex].plainTitle}</strong><button type="button" disabled={stepIndex === steps.length - 1} aria-label={t('下一步', 'Next step')} onClick={() => walkTo(stepIndex + 1)}><ChevronRight size={15}/></button><button type="button" aria-label={t('退出演示', 'Exit walkthrough')} onClick={() => setSteps([])}><X size={15}/></button></div>}
           </>}
         </div>
-        {!state.diagram && <div className="pad-empty-state"><Shapes size={42} strokeWidth={1.1}/><h2>{artboardMode ? t('画板', 'Artboard') : t('流程图', 'Flowchart')}</h2><p>{artboardMode ? t('自由绘制框图、草图与示意图，随手记下想法。', 'Sketch diagrams, drafts and visual notes freely.') : t('把想法连成一张图，让每个节点连接笔记。', 'Connect ideas on a canvas and bind each node to a note.')}</p><button type="button" className="pad-primary-button" onClick={createDiagram}><Plus size={14}/>{artboardMode ? t('新建画板', 'New Artboard') : t('新建流程图', 'New Flowchart')}</button>{!artboardMode && <button type="button" className="pad-text-button" onClick={chooseImport}>{t('导入 .drawio 文件', 'Import a .drawio file')}</button>}</div>}
+        {!state.diagram && <div className="pad-empty-state"><Shapes size={42} strokeWidth={1.1}/><h2>{t('画板', 'Canvas')}</h2><p>{t('自由绘制框图、草图与示意图，也可以从模板创建流程图。', 'Sketch diagrams, drafts and visual notes freely, or start from a flowchart template.')}</p><button type="button" className="pad-primary-button" onClick={createDiagram}><Plus size={14}/>{t('新建画板', 'New Canvas')}</button><button type="button" className="pad-text-button" onClick={chooseImport}>{t('导入 .drawio 文件', 'Import a .drawio file')}</button></div>}
         {(noteVisible || floating) && state.diagram && !unavailable && <>
           <ResizableSplit visible={noteVisible} narrow={narrow} minimum={320} maximum={splitMaximum} savedWidth={split.splitWidth}
             handleClass="pad-split-handle" paneClass="pad-split-pane" label={t('调整笔记宽度', 'Resize note pane')}

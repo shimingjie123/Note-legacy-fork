@@ -52,7 +52,7 @@ export interface PadControllerOptions {
   language: 'en' | 'zh';
   dark: boolean;
   isActive: boolean;
-  /** Restricts the catalog (and new diagrams) to one pad family; 'all' keeps every kind. */
+  /** Which canvas family this controller owns: the unified 画板 section (artboard), or every kind (legacy/code). */
   kind?: 'flowchart' | 'artboard' | 'all';
   splitVisible?: boolean;
   onOpenNote: (id: string, shape?: PadFloatingNoteTarget) => void;
@@ -304,7 +304,7 @@ export class PadController {
     const listed = await padApi.list();
     const kind = this.options.kind ?? 'all';
     const catalog = kind === 'all' ? listed
-      : kind === 'artboard' ? listed.filter((diagram) => diagram.padKind === 'artboard')
+      : kind === 'artboard' ? listed.filter((diagram) => (diagram.padKind ?? 'drawio') !== 'code')
       : listed.filter((diagram) => (diagram.padKind ?? 'drawio') === 'drawio');
     if (generation === this.catalogGeneration) this.patch({ catalog });
     return catalog;

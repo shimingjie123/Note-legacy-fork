@@ -1,5 +1,6 @@
 import type { NodeFlowOrigin } from '../../store/navigation';
 import type { NoteActionTarget } from '../common/models';
+export { errorMessage } from '../common/errors';
 
 export interface PadDiagram {
   id: string;
@@ -149,7 +150,7 @@ export type Translate = (chinese: string, english: string) => string;
 
 export interface PadWorkspaceProps {
   selectedId?: string | null;
-  /** Which pad family this workspace owns: flowcharts (pad), artboards, or every kind (legacy/code). */
+  /** Which pad family this workspace owns: the unified 画板 section (artboard), or every kind (legacy/code). */
   kind?: 'flowchart' | 'artboard' | 'all';
   onSelect?: (id: string | null) => void;
   onOpenNote?: (id: string, origin?: NodeFlowOrigin) => void;
@@ -165,6 +166,5 @@ export function record(value: unknown): Record<string, unknown> {
 
 export function stringValue(value: unknown, fallback = ''): string { return typeof value === 'string' ? value : fallback; }
 export function numberValue(value: unknown, fallback = 0): number { return typeof value === 'number' && Number.isFinite(value) ? value : fallback; }
-export function errorMessage(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 export function isPrivateNote(note: PadNoteSummary): boolean { return note.isDeleted === true || note.isRedacted === true || (note.isLocked === true && note.isUnlocked !== true); }
 

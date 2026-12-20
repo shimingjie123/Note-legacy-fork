@@ -47,7 +47,7 @@ async function routeMenuCommand(id: string): Promise<void> {
   )) return;
   if (await dispatchWorkspaceCommand(id)) return;
   const sections: Record<string, WorkspaceSection> = {
-    'view.notes': 'notes', 'view.code': 'code', 'view.pad': 'pad', 'view.artboard': 'artboard', 'view.map': 'map',
+    'view.notes': 'notes', 'view.code': 'code', 'view.pad': 'artboard', 'view.artboard': 'artboard', 'view.map': 'map',
     'view.pages': 'pages', 'view.tags': 'tags', 'view.attachments': 'attachments', 'view.sidebarAttachments': 'attachments',
     'view.trash': 'trash', 'file.fromTemplate': 'templates',
   };
@@ -212,7 +212,7 @@ async function installIntegration(): Promise<() => void> {
     const textEditing = isTextEditingTarget(active);
     const modalOpen = !!document.querySelector('[aria-modal="true"]');
     const interactive = !isWorkspaceInert() && !state.isComposing && !modalOpen;
-    const padActive = state.section === 'pad';
+    const padActive = state.section === 'artboard';
     const padCanvasFocused = interactive && padActive && (active?.matches('.pad-drawio-frame') === true
       || (state.focusContext === 'canvas' && !textEditing));
     const main = document.querySelector('.ax-app[data-section]');

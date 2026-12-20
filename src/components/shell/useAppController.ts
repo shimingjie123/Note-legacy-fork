@@ -32,7 +32,7 @@ import type { NoteActionTarget } from '../common/models';
 
 export interface CreationDestination { folderId?: string; parent?: { kind: 'notes' | 'notion'; id: string } | null; }
 export interface SidebarFilter { attachmentKind?: string | null; trashKind?: 'notes' | 'notion' | null; }
-const studioSections = ['pages', 'pad'] as const;
+const studioSections = ['pages'] as const;
 type StudioSection = (typeof studioSections)[number];
 
 export function useAppController() {
@@ -148,7 +148,7 @@ export function useAppController() {
   const [padActionNote, setPadActionNote] = useState<NoteActionTarget | null>(null);
   const [mapActionNote, setMapActionNote] = useState<NoteActionTarget | null>(null);
   const sceneActionNote = notesActive ? (session.note?.id === selectedId ? session.note : null)
-    : section === 'pad' ? padActionNote : section === 'map' || section === 'graph' ? mapActionNote : null;
+    : section === 'artboard' && padActionNote ? padActionNote : section === 'map' || section === 'graph' ? mapActionNote : null;
   const { password, setPassword, submitPassword, master, openMasterPassword, unlock } = useNotePassword({
     recoverAccess: session.recoverAccess,
     auth: authentication.status, useBiometrics: preferences.value.useBiometricsForLockedNotes, refresh: state.refresh, onError,
@@ -266,14 +266,8 @@ export function useAppController() {
       targetId = text(item.databaseId);
       if (!targetId) throw new Error(isEnglishDocument() ? 'The database item is missing its parent database.' : '数据库记录缺少所属数据库。');
     }
-    let padTarget: WorkspaceSection = 'pad';
-    if ((normalized === 'drawio' || normalized === 'pad') && targetId) {
-      try {
-        const info = record(await request('canvas.get', { id: targetId }));
-        if (storeGeneration.current !== generation) return;
-        if (text(info.padKind) === 'artboard') padTarget = 'artboard';
-      } catch { /* fall back to the flowchart section when the diagram cannot be read yet */ }
-    }
+    // Flowcharts, free canvases and artboards now share one "画板" section.
+    const padTarget: WorkspaceSection = 'artboard';
     let mapTarget: WorkspaceSection = 'graph';
     if (normalized === 'map' && targetId) {
       try {
@@ -286,14 +280,14 @@ export function useAppController() {
       : normalized === 'drawio' || normalized === 'pad' ? padTarget : normalized === 'map' ? mapTarget : normalized === 'graph' ? 'graph'
       : normalized === 'attachment' ? 'attachments' : notesActive ? section : 'notes';
     const separator = subId?.indexOf(':') ?? -1;
-    const pageId = (target === 'pad' || target === 'artboard') && separator >= 0 ? subId?.slice(0, separator) || undefined : undefined;
-    const childId = (target === 'pad' || target === 'artboard') && separator >= 0 ? subId?.slice(separator + 1) || undefined : subId;
+    const pageId = target === 'artboard' && separator >= 0 ? subId?.slice(0, separator) || undefined : undefined;
+    const childId = target === 'artboard' && separator >= 0 ? subId?.slice(separator + 1) || undefined : subId;
     await navigate(target, targetId, normalized === 'notes', { subId: normalized === 'item' ? id : childId, pageId }, sameSection);
     requestAnimationFrame(() => {
       if (storeGeneration.current !== generation || useWorkspaceStore.getState().section !== target) return;
       if (normalized === 'folder') window.dispatchEvent(new CustomEvent('note:folder-home', { detail: { folderId: id } }));
       if (normalized === 'database' || normalized === 'item') window.dispatchEvent(new CustomEvent('note:open-database', { detail: { databaseId: targetId, ...(normalized === 'item' ? { itemId: id } : {}) } }));
-      if ((target === 'pad' || target === 'artboard') && subId) window.dispatchEvent(new CustomEvent('note:locate-pad', { detail: { diagramId: id, pageId, cellId: childId } }));
+      if (target === 'artboard' && subId) window.dispatchEvent(new CustomEvent('note:locate-pad', { detail: { diagramId: id, pageId, cellId: childId } }));
       if (normalized === 'notion' && subId) window.dispatchEvent(new CustomEvent('note:locate-page', { detail: { pageId: id, blockId: subId } }));
       if (normalized === 'notes' && subId) window.dispatchEvent(new CustomEvent('note:editor-scroll', { detail: { noteId: id, paragraphId: subId } }));
     });
@@ -346,7 +340,7 @@ export function useAppController() {
         current.setSidebarVisible(true); current.setFocusMode(false); current.navigateTo(next);
         options?.onCommit?.();
       };
-      if ((next === 'pages' || next === 'pad') && !initializedStudios.current.has(next)) {
+      if (next === 'pages' && !initializedStudios.current.has(next)) {
         return initializeStudios([next]).then(commit);
       }
       commit();
@@ -373,7 +367,8 @@ export function useAppController() {
       const current = useWorkspaceStore.getState();
       current.setSidebarVisible(true); current.setFocusMode(false);
       requestNewTemplate(templateKind);
-      if (current.section !== kind) current.navigateTo(kind);
+      const targetSection: WorkspaceSection = kind === 'pad' ? 'artboard' : kind;
+      if (current.section !== targetSection) current.navigateTo(targetSection);
       return;
     }
     await withWorkspaceWriteBarrier(async () => {
@@ -520,7 +515,7 @@ export function useAppController() {
     'file.exportPdf': () => exportCurrent('pdf'),
     'file.openInWindow': async () => { if (!sceneActionNote) return false; await openWindow(sceneActionNote.id); },
     'view.list': () => changeView('list'), 'view.gallery': () => changeView('gallery'),
-    'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('pad'), 'view.artboard': () => changeSection('artboard'), 'view.map': () => changeSection('map'), 'view.graph': () => changeSection('graph'),
+    'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('artboard'), 'view.artboard': () => changeSection('artboard'), 'view.map': () => changeSection('map'), 'view.graph': () => changeSection('graph'),
     'view.tags': () => changeSection('tags'), 'view.attachments': () => changeSection('attachments'), 'view.sidebarAttachments': () => changeSection('attachments'), 'view.trash': () => changeSection('trash'),
     'view.sidebar': () => exitFocusOrRun(() => { useWorkspaceStore.getState().toggleSidebar(); }),
     'view.inspector': () => {
@@ -550,7 +545,7 @@ export function useAppController() {
         const folderId = destination.current.folderId;
         if (/\.drawio$/i.test(path)) {
           const english = isEnglishDocument();
-          const title = path.split(/[\\/]/).at(-1)?.slice(0, -7) || (english ? 'Imported Node Flow' : '导入的节点流图');
+          const title = path.split(/[\\/]/).at(-1)?.slice(0, -7) || (english ? 'Imported Canvas' : '导入的画板');
           const diagram = record(await request('canvas.import', {
             path, title, folderId, icon: 'square.and.arrow.down', accentHex: '#F08705',
             autoBindNewNodes: false, syncEdgesToNoteLinks: true,
@@ -559,7 +554,7 @@ export function useAppController() {
           const id = text(diagram.id);
           if (!id) throw new Error(english ? 'The import did not return a diagram ID.' : '导入响应缺少画板 ID。');
           current.setSidebarVisible(true); current.setFocusMode(false);
-          current.navigateTo('pad', id);
+          current.navigateTo('artboard', id);
           notify(english ? `Imported “${title}”` : `已导入“${title}”`);
         } else {
           const id = await importNotePath(path, folderId);

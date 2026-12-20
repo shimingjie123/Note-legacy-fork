@@ -102,7 +102,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
         if (!targetId) throw new Error(t('数据库条目缺少所属数据库。', 'The database item has no parent database.'));
       }
       await withWorkspaceWriteBarrier(() => {
-        const target = NOTE_KINDS.has(kind) ? 'notes' : PAGE_KINDS.has(kind) ? 'pages' : PAD_KINDS.has(kind) ? 'pad' : 'map';
+        const target = NOTE_KINDS.has(kind) ? 'notes' : PAGE_KINDS.has(kind) ? 'pages' : PAD_KINDS.has(kind) ? 'artboard' : 'map';
         useWorkspaceStore.getState().navigateTo(target, targetId);
       });
       if (itemKind || databaseKind) requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('note:open-database', {
@@ -113,7 +113,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
   };
   const openEmbed = (item: EmbedLink) => {
     if (!item.exists) { report(new Error(t('该内容已被删除，无法打开。', 'This item was deleted and cannot be opened.'))); return; }
-    const section = item.subtype === 'mindMap' ? 'map' : item.subtype === 'canvas' ? 'artboard' : 'pad';
+    const section = item.subtype === 'mindMap' ? 'map' : 'artboard';
     onClose?.();
     void withWorkspaceWriteBarrier(() => { useWorkspaceStore.getState().navigateTo(section, item.entityId); }).catch(report);
   };
@@ -278,7 +278,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
             })}</div>}
         </InspectorLoadState>
       </InspectorSection>
-      <InspectorSection title={t('Pad 节点流图', 'Pad Diagrams')} icon="pad" tone="cyan">
+      <InspectorSection title={t('画板', 'Canvases')} icon="pad" tone="cyan">
         <InspectorLoadState loading={bindings.loading} error={bindings.error} onRetry={bindings.reload} t={t}>
           <div className="ax-inspector-links">{bindings.value.map((binding) => <button className="ax-inspector-link-row"
             key={binding.id} type="button" onClick={() => openPad(binding)} title={`${binding.diagramTitle} · ${binding.cellLabel}`}>

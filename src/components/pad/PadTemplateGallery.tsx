@@ -22,7 +22,7 @@ interface TemplateCard {
 }
 
 export const templates: readonly TemplateCard[] = [
-  { id: 'blankCanvas', title: ['空白流程图', 'Blank Flowchart'], subtitle: ['从空白画布开始，自由拖拽形状与连线', 'Start from a blank canvas and draw freely'], accent: '#3370FF', Icon: SquareDashed, categories: ['recommend', 'blank'] },
+  { id: 'blankCanvas', title: ['空白画板', 'Blank Canvas'], subtitle: ['从空白画布开始，自由拖拽形状与连线', 'Start from a blank canvas and draw freely'], accent: '#3370FF', Icon: SquareDashed, categories: ['recommend', 'blank'] },
   { id: 'basicFlowchart', title: ['基本流程图', 'Basic Flowchart'], subtitle: ['开始、处理、判断与结束的标准流程', 'Standard start, process, decision and end flow'], accent: '#3370FF', Icon: SquareDashed, categories: ['recommend', 'common'] },
   { id: 'businessFlowchart', title: ['业务流程图', 'Business Process Flow'], subtitle: ['从下单、审核到发货签收的端到端流程', 'End-to-end order, review, fulfillment and sign-off flow'], accent: '#00A870', Icon: PanelsTopLeft, categories: ['recommend', 'common'] },
   { id: 'swimlaneFlow', title: ['跨部门泳道图', 'Cross-Functional Swimlane'], subtitle: ['客户、销售与交付团队的职责与协作', 'Responsibilities across customer, sales and delivery lanes'], accent: '#7B61FF', Icon: Columns3, categories: ['recommend', 'common'] },
@@ -264,12 +264,12 @@ export function PadTemplateGallery({ t, onClose, onSelect }: PadTemplateGalleryP
   const [createLinked, setCreateLinked] = useState(false);
   return <TemplateChooser
     t={t}
-    title={['新建流程图', 'New Flowchart']}
+    title={['新建画板', 'New Canvas']}
     description={['选择一个常用模板快速开始，或从空白画布自由绘制。', 'Pick a ready-made template to start quickly, or begin with a blank canvas.']}
     categories={CATEGORIES}
     items={ITEMS}
     defaultCategory="recommend"
-    busyLabel={['正在创建流程图…', 'Creating flowchart…']}
+    busyLabel={['正在创建画板…', 'Creating canvas…']}
     checkbox={{ checked: createLinked, onChange: setCreateLinked, label: ['同时为模板中的核心步骤生成关联笔记', 'Also create linked notes for the template steps'] }}
     onClose={onClose}
     onSelect={(id) => onSelect(id as PadBuiltInTemplateId, createLinked)}

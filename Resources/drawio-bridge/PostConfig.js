@@ -5240,6 +5240,184 @@ window.ICON_SERVICE_PATH = null;
     }
   };
 
+  // =========================================================================
+  // 5.9 Dark-theme stencil sidebar tinting
+  // -------------------------------------------------------------------------
+  // Draw.io's built-in "Full Stencil Library" renders white shapes as
+  // light-dark(#ffffff, #121212) with a #2f3842 outline. On our dark panel
+  // (#202022) those glyphs are almost invisible. While the editor is in dark
+  // mode we rewrite each sidebar preview SVG with a soft, per-shape accent
+  // palette (tinted fill + bright stroke). Light mode keeps draw.io defaults.
+  // =========================================================================
+  (function installStencilTint() {
+    var TINTS = [
+      { stroke: '#7DD3FC', fill: 'rgba(125, 211, 252, 0.20)' },
+      { stroke: '#86EFAC', fill: 'rgba(134, 239, 172, 0.18)' },
+      { stroke: '#FDBA74', fill: 'rgba(253, 186, 116, 0.20)' },
+      { stroke: '#C4B5FD', fill: 'rgba(196, 181, 253, 0.22)' },
+      { stroke: '#F9A8D4', fill: 'rgba(249, 168, 212, 0.18)' },
+      { stroke: '#5EEAD4', fill: 'rgba(94, 234, 212, 0.18)' },
+      { stroke: '#FDE68A', fill: 'rgba(253, 230, 138, 0.17)' },
+      { stroke: '#93C5FD', fill: 'rgba(147, 197, 253, 0.20)' },
+      { stroke: '#FCA5A5', fill: 'rgba(252, 165, 165, 0.18)' },
+      { stroke: '#D8B4FE', fill: 'rgba(216, 180, 254, 0.20)' }
+    ];
+    var TEXT_INK = '#E6EDF9';
+    var touched = new Set();
+    var scheduled = false;
+
+    function tintForLabel(label) {
+      var hash = 5381;
+      for (var i = 0; i < label.length; i++) hash = ((hash << 5) + hash + label.charCodeAt(i)) >>> 0;
+      return TINTS[hash % TINTS.length];
+    }
+
+    function darkPartBrightness(lightDarkValue) {
+      var m = /light-dark\(\s*[^,]+,\s*(rgba?\(([^)]+)\)|#[0-9a-fA-F]{3,8}|[a-zA-Z]+)\s*\)/.exec(lightDarkValue);
+      if (!m) return null;
+      var rgb = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(m[1]);
+      if (rgb) return 0.2126 * Number(rgb[1]) + 0.7152 * Number(rgb[2]) + 0.0722 * Number(rgb[3]);
+      var hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})/.exec(m[1]);
+      if (hex) {
+        var h = hex[1].length === 3 ? hex[1].replace(/(.)/g, '$1$1') : hex[1];
+        return 0.2126 * parseInt(h.slice(0, 2), 16) + 0.7152 * parseInt(h.slice(2, 4), 16) + 0.0722 * parseInt(h.slice(4, 6), 16);
+      }
+      if (/^white$/i.test(m[1])) return 255;
+      if (/^black$/i.test(m[1])) return 0;
+      return null;
+    }
+
+    function tintStyle(originalStyle, tint) {
+      var parts = originalStyle.split(';');
+      var changed = false;
+      var out = [];
+      for (var i = 0; i < parts.length; i++) {
+        var raw = parts[i];
+        var trimmed = raw.trim();
+        if (!trimmed) continue;
+        var colon = trimmed.indexOf(':');
+        if (colon < 0) { out.push(trimmed); continue; }
+        var prop = trimmed.slice(0, colon).trim().toLowerCase();
+        var value = trimmed.slice(colon + 1).trim();
+        if (prop === 'fill') {
+          if (/^(none|transparent)$/i.test(value)) { out.push(trimmed); continue; }
+          var fillLum = darkPartBrightness(value);
+          if (fillLum === null) fillLum = 18; // plain color declaration on a preview shape -> treat as surface fill
+          out.push('fill: ' + (fillLum >= 110 ? tint.stroke : tint.fill));
+          changed = true;
+        } else if (prop === 'stroke') {
+          if (/^(none|transparent)$/i.test(value)) { out.push(trimmed); continue; }
+          out.push('stroke: ' + tint.stroke);
+          changed = true;
+        } else if (prop === 'color') {
+          var textLum = darkPartBrightness(value);
+          if (textLum !== null) { out.push(trimmed); continue; } // light-dark() already resolves to a readable dark-theme ink
+          var plain = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(value);
+          if (plain) {
+            var lum = 0.2126 * Number(plain[1]) + 0.7152 * Number(plain[2]) + 0.0722 * Number(plain[3]);
+            if (lum < 120) { out.push('color: ' + TEXT_INK); changed = true; continue; }
+          }
+          out.push(trimmed);
+        } else {
+          out.push(trimmed);
+        }
+      }
+      return changed ? out.join('; ') : null;
+    }
+
+    function restore(el) {
+      var orig = el.__noteOrigStyle;
+      if (orig === undefined) return;
+      if (orig === null) el.removeAttribute('style');
+      else el.setAttribute('style', orig);
+      try { delete el.__noteOrigStyle; } catch (_e) { el.__noteOrigStyle = undefined; }
+    }
+
+    function apply() {
+      scheduled = false;
+      if (!document.body) return;
+      var dark = document.body.classList.contains('geDarkMode');
+      var items = document.querySelectorAll('.geSidebarContainer .geItem');
+      if (!dark) {
+        items.forEach(function (item) { item.querySelectorAll('[data-note-tinted="1"]').forEach(restore); });
+        touched.forEach(function (el) { if (!el.isConnected) touched.delete(el); });
+        return;
+      }
+      for (var n = 0; n < items.length; n++) {
+        var item = items[n];
+        var svg = item.querySelector('svg');
+        if (!svg) continue;
+        var label = item.getAttribute('aria-label') || item.getAttribute('title') || '';
+        var tint = tintForLabel(label);
+        var nodes = svg.querySelectorAll('rect, ellipse, circle, path, polygon, polyline, line, text, tspan, div, span');
+        for (var j = 0; j < nodes.length; j++) {
+          var el = nodes[j];
+          if (el.__noteOrigStyle !== undefined) continue;
+          var style = el.getAttribute('style');
+          if (style === null && !el.hasAttribute('fill') && !el.hasAttribute('stroke')) continue;
+          var currentStyle = style || '';
+          if (/visibility\s*:\s*hidden/i.test(currentStyle) || el.getAttribute('visibility') === 'hidden') continue;
+          var next = tintStyle(currentStyle, tint);
+          var extra = [];
+          if (!/(?:^|;)\s*fill\s*:/i.test(currentStyle) && el.hasAttribute('fill')) {
+            var fillAttr = el.getAttribute('fill');
+            if (fillAttr && !/^(none|transparent)$/i.test(fillAttr)) extra.push('fill: ' + tint.fill);
+          }
+          if (!/(?:^|;)\s*stroke\s*:/i.test(currentStyle) && el.hasAttribute('stroke')) {
+            var strokeAttr = el.getAttribute('stroke');
+            if (strokeAttr && !/^(none|transparent)$/i.test(strokeAttr)) extra.push('stroke: ' + tint.stroke);
+          }
+          if (next === null && extra.length === 0) continue;
+          el.__noteOrigStyle = style;
+          el.setAttribute('style', [next, extra.join('; ')].filter(Boolean).join('; '));
+          el.setAttribute('data-note-tinted', '1');
+          touched.add(el);
+        }
+      }
+      touched.forEach(function (el) { if (!el.isConnected) touched.delete(el); });
+    }
+
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      (window.requestAnimationFrame || window.setTimeout)(apply, 60);
+    }
+
+    function boot() {
+      if (!document.body) return;
+      if (!document.getElementById('note-stencil-tint-css')) {
+        var css = document.createElement('style');
+        css.id = 'note-stencil-tint-css';
+        css.textContent =
+          'body.geDarkMode .geSidebarContainer .geItem { opacity: 0.94; }' +
+          'body.geDarkMode .geSidebarContainer .geItem:hover { opacity: 1; }' +
+          'body.geDarkMode .geSidebarContainer .geItem canvas { filter: brightness(2.05) contrast(1.08); opacity: 0.92; }';
+        (document.head || document.documentElement).appendChild(css);
+      }
+      var observer = new MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          var target = records[i].target;
+          if (records[i].type === 'attributes' && target === document.body) { schedule(); return; }
+          if (records[i].type === 'childList' && target && target.nodeType === 1) {
+            var el = target;
+            if (el.closest && el.closest('.geSidebarContainer')) { schedule(); return; }
+            if (records[i].addedNodes && records[i].addedNodes.length) {
+              for (var k = 0; k < records[i].addedNodes.length; k++) {
+                var added = records[i].addedNodes[k];
+                if (added.nodeType === 1 && added.matches && (added.matches('.geSidebarContainer') || added.querySelector && added.querySelector('.geSidebarContainer'))) { schedule(); return; }
+              }
+            }
+          }
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      schedule();
+    }
+
+    if (document.body) boot();
+    else document.addEventListener('DOMContentLoaded', boot, { once: true });
+  })();
+
   window.NoteDrawioBridge = Bridge;
 
   // =========================================================================

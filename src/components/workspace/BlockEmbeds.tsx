@@ -36,7 +36,7 @@ export interface BlockContext {
   beforeFlush?: Set<() => void>;
   insideSynced?: boolean;
   pageId: string; pages: BlockPage[]; databases: WorkspaceDatabase[]; allBlocks: PageBlock[]; revealBlockId?: string;
-  onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void; onOpenMap: (id: string) => void; onOpenFlow: (id: string, section?: 'pad' | 'artboard') => void;
+  onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void; onOpenMap: (id: string) => void; onOpenFlow: (id: string, section?: 'artboard') => void;
   createEmbed: (kind: DiagramEmbedKind) => Promise<{ id: string; title: string }>;
   pickImage: (targetId?: string | null, replace?: boolean) => void;
   onError: (error: unknown) => void; onCatalogChange: () => void;

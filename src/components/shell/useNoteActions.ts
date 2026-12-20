@@ -11,7 +11,7 @@ import { useLanguage } from '../common/useLanguage';
 
 interface Host {
   onChanged: () => void;
-  onOpen: (section: 'pages' | 'pad', id: string) => void;
+  onOpen: (section: 'pages' | 'artboard', id: string) => void;
   onNotice: (message: string) => void;
 }
 
@@ -68,9 +68,9 @@ export function useNoteActions(note: NoteActionTarget | null, host: Host) {
       id: current.id, expectedUpdatedAt: current.updatedAt, direction: 'leftToRight', splitHeadingsIntoSubNotes: true,
     }));
     const id = text(diagram.id);
-    if (!id) throw new Error(t('节点流图响应缺少有效 ID。', 'The Node Flow response has no valid ID.'));
-    host.onChanged(); host.onOpen('pad', id);
-    host.onNotice(t('已将笔记结构生成节点流图', 'Compiled note structure into Node Flow'));
+    if (!id) throw new Error(t('画板响应缺少有效 ID。', 'The canvas response has no valid ID.'));
+    host.onChanged(); host.onOpen('artboard', id);
+    host.onNotice(t('已将笔记结构生成画板', 'Compiled note structure into a canvas'));
   });
   return { exportActive, exportPdf, printCurrent, copyMarkdown, copyDeepLink, openWindow, closeLockedNotes, convertToPage, compileToPad };
 }

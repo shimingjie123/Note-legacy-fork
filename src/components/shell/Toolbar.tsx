@@ -75,7 +75,7 @@ export function Toolbar({
     ...buildInsertItems(t, (command, value) => onEditorCommand(command, value)),
     { id: 'd-page', separator: true }, { id: 'page-tools', section: t('页面', 'Page') },
     { id: 'convert-page', label: t('转为块页面…', 'Convert to Block Page…'), icon: <Grid2X2 size={12.5} />, disabled: !canConvertToPage, onSelect: onConvertToPage },
-    { id: 'compile-pad', label: t('编译为 Pad 流程图…', 'Compile to Pad Flowchart…'), icon: <Workflow size={12.5} />, disabled: !canEdit, onSelect: onCompileToPad },
+    { id: 'compile-pad', label: t('编译为画板…', 'Compile to Canvas…'), icon: <Workflow size={12.5} />, disabled: !canEdit, onSelect: onCompileToPad },
   ];
   const searchLabel = searchLayout.size === 'full' ? t('搜索笔记、画板与图谱…', 'Search notes, Pad & Map…')
     : searchLayout.size === 'compact' ? t('搜索…', 'Search…') : t('搜索', 'Search');
@@ -128,7 +128,7 @@ export function Toolbar({
         </IconButton>
         <Dropdown className="ax-toolbar-labeled ax-toolbar-toned ax-tone-violet" label={t('插入', 'Insert')} disabled={!canEdit}
           trigger={<><Plus size={17} strokeWidth={1.7} /><span className="ax-toolbar-label" aria-hidden="true">{t('插入', 'Insert')}</span></>} items={insert}
-          help={t('插入多维表格、思维导图、流程图、公式、附件等内容', 'Insert bitable views, mind maps, flowcharts, equations, attachments and more')}
+          help={t('插入多维表格、思维导图、画板、公式、附件等内容', 'Insert bitable views, mind maps, canvases, equations, attachments and more')}
           minWidth={300} maxWidth={360} maxHeight={680} resignFirstResponderOnOpen={false} />
       </>}
       {showInspectorToggle && <IconButton className="ax-toolbar-inspector ax-toolbar-labeled ax-toolbar-toned ax-tone-cyan" label={t('切换右侧检查器', 'Toggle Inspector') + ' (' + shortcutLabel('I', { alt: true }) + ')'}

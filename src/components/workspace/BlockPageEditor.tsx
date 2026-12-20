@@ -89,7 +89,7 @@ function insertAfterBlock(blocks: PageBlock[], targetId: string | null, inserted
 }
 export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage, onOpenNote, onOpenMap, onOpenFlow, onSaved, onCatalogChange, onDelete, onDuplicate, onConvert, onApplyTemplate, onEmbedDatabase, onNotice, onError }: {
   page: BlockPage; navigation: PageNavigationProps; pages: BlockPage[]; databases: WorkspaceDatabase[]; onOpenPage: (id: string) => void; onOpenNote?: (id: string) => void;
-  onOpenMap: (id: string) => void; onOpenFlow: (id: string, section?: 'pad' | 'artboard') => void; onSaved: (page: BlockPage) => void; onCatalogChange: () => void;
+  onOpenMap: (id: string) => void; onOpenFlow: (id: string, section?: 'artboard') => void; onSaved: (page: BlockPage) => void; onCatalogChange: () => void;
   onDelete: (discardCurrentDraft?: boolean) => Promise<void>; onDuplicate: () => void; onConvert: () => void; onError: (error: unknown) => void;
   onApplyTemplate: () => void; onEmbedDatabase: () => void; onNotice: (message: string) => void;
 }) {

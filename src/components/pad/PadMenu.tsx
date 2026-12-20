@@ -22,7 +22,7 @@ interface PadMenuProps {
 /** Arrowless, viewport-clamped menu matching WorkspaceDropdownKit. */
 export function PadMenu({ title, label, children, width = 248, maxHeight: heightLimit, className = '', disabled, allowOutsidePad = false, contextPoint, contextOnly = false, onPresent, mode = 'menu' }: PadMenuProps) {
   const section = useWorkspaceStore((state) => state.section);
-  const canRender = allowOutsidePad || section === 'pad';
+  const canRender = allowOutsidePad || section === 'artboard';
   const [open, setOpen] = useState(false);
   const [point, setPoint] = useState<{x: number; y: number} | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);

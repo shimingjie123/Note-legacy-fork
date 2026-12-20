@@ -185,7 +185,7 @@ function PagesWorkspaceOwner({ selectedId: controlledId, folderId: controlledFol
   const openMap = (id: string) => {
     void writeBarrier(() => select('map', id)).catch(onError);
   };
-  const openFlow = (id: string, section: 'pad' | 'artboard' = 'pad') => {
+  const openFlow = (id: string, section: 'artboard' = 'artboard') => {
     void writeBarrier(() => select(section, id)).catch(onError);
   };
   const changed = () => refresh();

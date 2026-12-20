@@ -140,7 +140,7 @@ export function ContainmentWorkspace({ translate: t, onBackToMaps }: Props) {
     if (!target) return;
     const section = target.type === 'container'
       ? target.kind === 'note' ? 'notes' : 'pages'
-      : target.subtype === 'mindMap' ? 'map' : target.subtype === 'canvas' ? 'artboard' : 'pad';
+      : target.subtype === 'mindMap' ? 'map' : 'artboard';
     void withWorkspaceWriteBarrier(() => { useWorkspaceStore.getState().navigateTo(section, target.entityId); })
       .catch((cause: unknown) => { if (mounted.current) setError(errorText(cause)); });
   }, [targets]);

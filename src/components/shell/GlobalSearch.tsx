@@ -63,7 +63,7 @@ export function GlobalSearch({ onClose, onOpen, onNew, onShortcuts, onInspector,
   const commands: Command[] = [
     { id: 'new-note', kind: 'note', symbol: 'square.and.pencil', title: t('新建笔记', 'New Note'), subtitle: shortcutLabel('N'), run: () => onNew('notes') },
     { id: 'new-page', kind: 'page', symbol: 'doc.richtext', title: t('新建块页面', 'New Block Page'), subtitle: shortcutLabel('N', { alt: true }), run: () => onNew('pages') },
-    { id: 'new-pad', kind: 'canvas', symbol: 'rectangle.3.group', title: t('新建流程图', 'New Flowchart'), subtitle: 'Flowchart', run: () => onNew('pad') },
+    { id: 'new-pad', kind: 'canvas', symbol: 'rectangle.3.group', title: t('新建画板', 'New Canvas'), subtitle: 'Canvas', run: () => onNew('pad') },
     { id: 'new-mindmap', kind: 'mindmap', symbol: 'network', title: t('新建思维导图', 'New Mind Map'), subtitle: 'Mind Map', run: () => onNew('map') },
     { id: 'new-graph', kind: 'topology', symbol: 'point.3.connected.trianglepath.dotted', title: t('新建图谱', 'New Graph'), subtitle: 'Graph', run: () => onNew('graph') },
     { id: 'shortcuts', kind: 'action', symbol: 'keyboard', title: t('打开快捷键速查表', 'Open Shortcut Cheat Sheet'), subtitle: shortcutLabel('/'), run: onShortcuts },
@@ -97,7 +97,7 @@ export function GlobalSearch({ onClose, onOpen, onNew, onShortcuts, onInspector,
   });
   const categories: [OmniCategory, string][] = [
     ['all', t('全部', 'All')], ['notes', 'Notes'], ['workspace', t('块页面', 'Block Pages')],
-    ['canvas', t('流程图与图谱', 'Flowcharts & Graphs')], ['pad', t('流程图', 'Flowchart')], ['map', t('思维导图与图谱', 'Mind Maps & Graphs')],
+    ['canvas', t('画板与图谱', 'Canvases & Graphs')], ['pad', t('画板', 'Canvas')], ['map', t('思维导图与图谱', 'Mind Maps & Graphs')],
     ['attachments', t('附件', 'Attachments')], ['commands', t('命令', 'Commands')],
   ];
   const badges: Record<OmniResult['kind'], string> = {
@@ -128,7 +128,7 @@ export function GlobalSearch({ onClose, onOpen, onNew, onShortcuts, onInspector,
         }
         return t('块页面', 'Block Page');
       }
-      case 'canvas': return t('Pad 节点流图', 'Pad Diagram');
+      case 'canvas': return t('画板', 'Canvas');
       case 'topology':
         if (item.mapKind === 'mindmap') {
           return item.nodeCount + t(' 节点 · ', ' topics · ') + item.edgeCount + t(' 笔记', ' notes');
@@ -138,7 +138,7 @@ export function GlobalSearch({ onClose, onOpen, onNew, onShortcuts, onInspector,
     }
   };
   const placeholder = folderId ? t('搜索当前文件夹…', 'Search this folder…')
-    : t('搜索笔记、页面、流程图、思维导图、图谱，或输入 > 执行命令…', 'Search Notes, Pages, Flowcharts, Mind Maps, Graphs, or type > for commands…');
+    : t('搜索笔记、页面、画板、思维导图、图谱，或输入 > 执行命令…', 'Search Notes, Pages, Canvases, Mind Maps, Graphs, or type > for commands…');
   const changeQuery = (value: string) => { setSelected(0); setQuery(value); };
   const changeScope = (id: OmniCategory) => {
     if (id !== 'commands' && commandMode) setQuery(query.replace(/^\s*>\s*/, ''));

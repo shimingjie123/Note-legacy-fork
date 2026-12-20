@@ -21,6 +21,7 @@ import { MapFitSymbol, MindMapSymbol } from './MapSymbols';
 import { MindMapCanvas } from './MindMapCanvas';
 import type { MindMapCanvasHandle } from './MindMapCanvas';
 import { errorText, mapApi } from './mapApi';
+import { publishMapSummary } from './metadata';
 import {
   addChildTopicToSheet, addSiblingTopicToSheet, countSheetTopics, createDefaultMindSheet, createTopic,
   findTopic, findTopicIdByNoteId, findTopicParent, getTopicBinding, mapTopicTree, MIND_SKELETON_GROUPS,
@@ -97,6 +98,80 @@ function topicAsMapNode(topic: MindTopic): MapNode {
   };
 }
 
+const IMPORT_SAMPLES: Record<'markdown' | 'mermaid', string> = {
+  markdown: '# 中心主题\n\n## 分支一\n- 子主题 A\n- 子主题 B\n\n## 分支二\n- 子主题 C\n',
+  mermaid: 'mindmap\n  root((中心主题))\n    分支一\n      子主题 A\n      子主题 B\n    分支二\n      子主题 C\n',
+};
+
+function xmlChildElements(parent: Element, name: string): Element[] {
+  return Array.from(parent.children).filter(child => (child.localName || child.tagName).toLowerCase() === name);
+}
+
+function parseXmlDocument(text: string): Document {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length > 0) {
+    throw new Error('XML 文件格式无效，无法解析。');
+  }
+  return doc;
+}
+
+function topicFromXmlElement(element: Element, childTag: string, titleAttrs: string[]): MindTopic {
+  let title = '';
+  for (const attr of titleAttrs) {
+    const value = element.getAttribute(attr);
+    if (value && value.trim()) { title = value.trim(); break; }
+  }
+  return createTopic(title || '未命名主题', xmlChildElements(element, childTag).map(child => topicFromXmlElement(child, childTag, titleAttrs)));
+}
+
+/** FreeMind / Freeplane .mm — <map><node TEXT="..."><node .../></node></map> */
+function parseFreeMindSheet(text: string, fallbackTitle: string, isChinese: boolean): MindSheet {
+  const doc = parseXmlDocument(text);
+  const mapEl = doc.documentElement.localName?.toLowerCase() === 'map' ? doc.documentElement : doc.getElementsByTagName('map')[0];
+  const rootEl = mapEl ? xmlChildElements(mapEl, 'node')[0] : undefined;
+  if (!rootEl) throw new Error('未在 .mm 文件中找到 FreeMind 节点。');
+  const root = topicFromXmlElement(rootEl, 'node', ['TEXT', 'text']);
+  if (!root.title || root.title === '未命名主题') root.title = fallbackTitle || (isChinese ? '中心主题' : 'Central Topic');
+  return { ...createDefaultMindSheet(root.title, isChinese), title: root.title, root };
+}
+
+/** OPML outline files — <opml><body><outline text="..."><outline .../></outline></body></opml> */
+function parseOpmlSheet(text: string, fallbackTitle: string, isChinese: boolean): MindSheet {
+  const doc = parseXmlDocument(text);
+  const bodyEl = doc.getElementsByTagName('body')[0];
+  const outlines = bodyEl ? xmlChildElements(bodyEl, 'outline') : [];
+  if (!outlines.length) throw new Error('未在 .opml 文件中找到 outline 节点。');
+  const parsed = outlines.map(outline => topicFromXmlElement(outline, 'outline', ['text', 'title', '_note']));
+  const root = parsed.length === 1
+    ? parsed[0]
+    : createTopic(fallbackTitle || (isChinese ? '中心主题' : 'Central Topic'), parsed);
+  return { ...createDefaultMindSheet(root.title, isChinese), title: root.title, root };
+}
+
+function unwrapImportFence(text: string): { text: string; lang: string } {
+  const match = text.match(/^\s*```([a-zA-Z0-9_-]*)\s*\r?\n([\s\S]*?)\r?\n```\s*$/);
+  return match ? { text: match[2], lang: match[1].toLowerCase() } : { text, lang: '' };
+}
+
+function detectImportFormat(text: string, ext: string): 'markdown' | 'mermaid' {
+  if (ext === 'mmd' || ext === 'mermaid') return 'mermaid';
+  const body = text.trimStart();
+  if (/^mindmap\b/i.test(body)) return 'mermaid';
+  if (/^(?:%%[^\n]*\r?\n\s*)+mindmap\b/i.test(body)) return 'mermaid';
+  return 'markdown';
+}
+
+function readFileAsBase64(file: File): Promise<string> {
+  return file.arrayBuffer().then(buffer => {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+  });
+}
+
 export function MindMapWorkspace({
   map, state, notes, catalogReady, onNotesChange, revision, visibility, masked,
   splitWidth, maximumSplit, onSplitWidthCommit, translate: t,
@@ -142,9 +217,11 @@ export function MindMapWorkspace({
   const [confirmUnbind, setConfirmUnbind] = useState<{ topic: MindTopic; choice: BindingChoice } | null>(null);
   const [calloutTarget, setCalloutTarget] = useState<{ topicId: string; draft: string } | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const pendingImageTopicRef = useRef<string | null>(null);
   const [linkDraft, setLinkDraft] = useState('');
   const [codeDialog, setCodeDialog] = useState<{ format: 'markdown' | 'mermaid'; text: string; error?: string | null } | null>(null);
+  const [importDialog, setImportDialog] = useState<{ format: 'markdown' | 'mermaid'; text: string; error?: string | null } | null>(null);
   const [zoomPct, setZoomPct] = useState(100);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -181,6 +258,7 @@ export function MindMapWorkspace({
     setLinkingFromId(null);
     setRenamingMap(false);
     setCodeDialog(null);
+    setImportDialog(null);
     setCalloutTarget(null);
     setLinkDraft('');
     setViewMode('canvas');
@@ -617,6 +695,114 @@ export function MindMapWorkspace({
     }
   };
 
+  const importMindSheet = async (imported: MindSheet, fallbackTitle: string) => {
+    const root = imported.root ?? createTopic(fallbackTitle || t('中心主题', 'Central Topic'));
+    const title = (fallbackTitle || imported.title?.trim() || root.title?.trim() || t('导入的脑图', 'Imported Mind Map')).trim();
+    const sheetToSave: MindSheet = { ...imported, title, root: { ...root, title: root.title?.trim() || title } };
+    const created = await mapApi.create(title, map.folderId ?? null, { mapKind: 'mindmap', mindmap: sheetToSave });
+    if (!store.current() || maskedRef.current || visibility !== mapVisibility()) return;
+    // Publish the new summary before selecting so the sidebar already knows this id
+    // and its selection-sync effect does not bounce back to the previous map.
+    publishMapSummary(created, created.updatedAt);
+    const workspace = useWorkspaceStore.getState();
+    workspace.navigateTo('map', created.id);
+    workspace.refresh();
+    window.dispatchEvent(new CustomEvent('note:toast', { detail: { message: t(`已导入「${title}」`, `Imported "${title}"`) } }));
+  };
+
+  const openImport = (kind: 'file' | 'markdown' | 'mermaid') => {
+    if (masked || visibility !== mapVisibility()) return;
+    if (kind === 'file') { importInputRef.current?.click(); return; }
+    canvasRef.current?.commitEdit();
+    setImportDialog({ format: kind, text: IMPORT_SAMPLES[kind], error: null });
+  };
+
+  const switchImportFormat = (format: 'markdown' | 'mermaid') => {
+    setImportDialog(prev => {
+      if (!prev) return prev;
+      const untouched = !prev.text.trim() || prev.text === IMPORT_SAMPLES[prev.format];
+      return { ...prev, format, text: untouched ? IMPORT_SAMPLES[format] : prev.text, error: null };
+    });
+  };
+
+  const applyImportCode = async () => {
+    if (!importDialog || busyRef.current || masked || visibility !== mapVisibility()) return;
+    const text = importDialog.text.trim();
+    if (!text) {
+      setImportDialog(prev => (prev ? { ...prev, error: t('请输入有效的 Mermaid 或 Markdown 大纲内容。', 'Please enter valid Mermaid or Markdown outline content.') } : null));
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await flush();
+      if (visibility !== mapVisibility()) return;
+      const { sheet: parsed } = await mapApi.mindParseCode(text, importDialog.format);
+      if (!store.current()) return;
+      setImportDialog(null);
+      if (maskedRef.current || visibility !== mapVisibility()) return;
+      await importMindSheet(parsed, '');
+    } catch (cause) {
+      if (store.current()) {
+        setImportDialog(prev => (prev ? { ...prev, error: errorText(cause) } : null));
+      }
+    } finally {
+      busyRef.current = false;
+      if (store.current()) setBusy(false);
+    }
+  };
+
+  const handleImportFile = async (file: File | undefined) => {
+    if (!file || masked || visibility !== mapVisibility() || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      if (file.size > 30 * 1024 * 1024) {
+        throw new Error(t('文件过大（上限 30 MB）。', 'File is too large (limit 30 MB).'));
+      }
+      await flush();
+      if (visibility !== mapVisibility()) return;
+      const baseName = file.name.replace(/\.[^.]+$/, '').trim();
+      const ext = (file.name.match(/\.([^.]+)$/)?.[1] ?? '').toLowerCase();
+      let imported: MindSheet | null = null;
+      if (ext === 'xmind') {
+        const base64 = await readFileAsBase64(file);
+        const result = await mapApi.mindImportXmind(base64);
+        imported = result.workbook?.sheets?.[0] ?? null;
+        if (!imported) throw new Error(t('未在 .xmind 文件中找到有效画布。', 'No valid sheet found in .xmind file.'));
+      } else {
+        const raw = (await file.text()).replace(/^\uFEFF/, '');
+        if (!raw.trim()) throw new Error(t('文件内容为空。', 'The file is empty.'));
+        if (ext === 'mm') {
+          imported = parseFreeMindSheet(raw, baseName, isChinese);
+        } else if (ext === 'opml') {
+          imported = parseOpmlSheet(raw, baseName, isChinese);
+        } else {
+          const head = raw.trimStart().slice(0, 4096).toLowerCase();
+          if (ext !== 'md' && ext !== 'markdown' && ext !== 'txt' && ext !== 'mmd' && ext !== 'mermaid') {
+            if (head.includes('<map') && head.includes('<node')) imported = parseFreeMindSheet(raw, baseName, isChinese);
+            else if (head.includes('<opml') || head.includes('<outline')) imported = parseOpmlSheet(raw, baseName, isChinese);
+          }
+          if (!imported) {
+            const fenced = unwrapImportFence(raw);
+            const fenceIsMermaid = fenced.lang === 'mermaid' || fenced.lang === 'mmd';
+            const format = fenceIsMermaid ? 'mermaid' : detectImportFormat(fenced.text, ext);
+            const parsed = await mapApi.mindParseCode(fenced.text, format);
+            imported = parsed.sheet;
+          }
+        }
+      }
+      if (!imported) throw new Error(t('未能将该文件解析为脑图。', 'Could not parse this file as a mind map.'));
+      if (!store.current() || maskedRef.current || visibility !== mapVisibility()) return;
+      await importMindSheet(imported, baseName);
+    } catch (cause) {
+      if (store.current()) setMessage(errorText(cause));
+    } finally {
+      busyRef.current = false;
+      if (store.current()) setBusy(false);
+    }
+  };
+
   // Clear open modal/inline drafts whenever visibility epoch advances or map is masked to prevent leaking/applying stale pre-lock plaintext.
   useEffect(() => {
     if (masked) {
@@ -624,6 +810,7 @@ export function MindMapWorkspace({
       setEditingInitialText(null);
       setCalloutTarget(null);
       setCodeDialog(null);
+      setImportDialog(null);
       setPopover(null);
       setConfirmUnbind(null);
     }
@@ -635,6 +822,7 @@ export function MindMapWorkspace({
       setEditingInitialText(null);
       setCalloutTarget(null);
       setCodeDialog(null);
+      setImportDialog(null);
       setPopover(null);
       setConfirmUnbind(null);
     }
@@ -880,6 +1068,7 @@ export function MindMapWorkspace({
       onOpenStructure={(anchor, branchOnly) => togglePopover({ kind: 'structure', anchor, branchOnly })}
       onOpenTheme={anchor => togglePopover({ kind: 'theme', anchor })}
       onOpenOverflow={anchor => togglePopover({ kind: 'overflow', anchor })}
+      onImport={openImport}
       onExportSvg={() => { run(exportSvg()); }}
       onExportXmind={() => { run(exportXmind()); }}
       onCopyCode={format => { void handleCopyCode(format); }}
@@ -895,6 +1084,11 @@ export function MindMapWorkspace({
     {!masked && <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="mind-file-input"
       aria-label={t('选择节点图片', 'Choose topic image')} tabIndex={-1}
       onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void handleTopicImageFile(file); }} />}
+
+    {!masked && <input ref={importInputRef} type="file" className="mind-file-input" tabIndex={-1}
+      accept=".xmind,.md,.markdown,.mmd,.mermaid,.mm,.opml,.txt,text/plain,text/markdown,application/xml,text/xml"
+      aria-label={t('选择要导入的脑图文件', 'Choose a mind map file to import')}
+      onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void handleImportFile(file); }} />}
 
     {masked && (
       <div className="map-workspace-empty" role="status">
@@ -1258,6 +1452,34 @@ export function MindMapWorkspace({
         <footer>
           <button className="map-button" disabled={busy} onClick={() => setCodeDialog(null)}>{t('取消', 'Cancel')}</button>
           <button className="map-button is-primary" disabled={busy} onClick={() => { void applyLiveCode(); }}>{t('应用代码', 'Apply Code')}</button>
+        </footer>
+      </MapDialog>
+    )}
+
+    {/* Import Mind Map Dialog: Mermaid / Markdown outline */}
+    {!masked && importDialog && (
+      <MapDialog title={t('导入脑图（Mermaid / Markdown 大纲）', 'Import Mind Map (Mermaid / Markdown Outline)')}
+        className="mind-code-dialog mind-import-dialog" onClose={() => setImportDialog(null)} busy={busy}>
+        <h2>{t('导入脑图', 'Import Mind Map')}</h2>
+        <div className="mind-dialog-body mind-code-modal-body">
+          <div className="mind-import-hint">{t('导入后会创建一张新的脑图，不会改动当前脑图。', 'Importing creates a new mind map without changing the current one.')}</div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className={'mind-pill-btn' + (importDialog.format === 'markdown' ? ' is-primary' : '')}
+              onClick={() => switchImportFormat('markdown')}>{t('Markdown 大纲', 'Markdown Outline')}</button>
+            <button type="button" className={'mind-pill-btn' + (importDialog.format === 'mermaid' ? ' is-primary' : '')}
+              onClick={() => switchImportFormat('mermaid')}>Mermaid</button>
+          </div>
+          <textarea data-autofocus="true" className="mind-code-textarea" spellCheck={false}
+            placeholder={importDialog.format === 'mermaid'
+              ? 'mindmap\n  root((中心主题))\n    分支一\n      子主题'
+              : '# 中心主题\n\n## 分支一\n- 子主题 A\n- 子主题 B'}
+            value={importDialog.text}
+            onChange={e => setImportDialog({ ...importDialog, text: e.target.value, error: null })} />
+          {importDialog.error && <div className="mind-code-error" role="alert">{importDialog.error}</div>}
+        </div>
+        <footer>
+          <button className="map-button" disabled={busy} onClick={() => setImportDialog(null)}>{t('取消', 'Cancel')}</button>
+          <button className="map-button is-primary" disabled={busy} onClick={() => { void applyImportCode(); }}>{t('导入为新脑图', 'Import as New Mind Map')}</button>
         </footer>
       </MapDialog>
     )}

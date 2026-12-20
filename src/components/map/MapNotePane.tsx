@@ -313,7 +313,7 @@ export function MapNotePane({ node, notes, revision, translate: t, masked, onClo
   };
   const openEmbed = (kind: 'database' | 'drawioDiagram' | 'mindMap', targetId: string) => {
     if (!store.current()) return;
-    void flushWorkspaceChanges().then(() => { store.assert(); useWorkspaceStore.getState().navigateTo(kind === 'database' ? 'pages' : kind === 'mindMap' ? 'map' : 'pad', targetId); })
+    void flushWorkspaceChanges().then(() => { store.assert(); useWorkspaceStore.getState().navigateTo(kind === 'database' ? 'pages' : kind === 'mindMap' ? 'map' : 'artboard', targetId); })
       .catch((cause: unknown) => { if (store.current()) setError(errorText(cause)); });
   };
   const insertExternalBlock = async (kind: ExternalBlockKind, options?: { preferredViewType?: string }): Promise<unknown | null> => {

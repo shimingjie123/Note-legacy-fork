@@ -3,8 +3,8 @@ import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown,
   CodeXml, Copy, CornerDownRight, Crosshair, Download, FileCode2, FileText, GitBranch, ImagePlus, Italic, LayoutGrid, Link, Link2, List,
-  ListTree, LocateFixed, MessageSquare, Minus, MoreHorizontal, PaintBucket, Palette, Plus, Redo2, Search,
-  Shapes, SquareDashed, Strikethrough, Trash2, Underline, Undo2, Waypoints, X, ImageOff,
+  FolderOpen, ListTree, LocateFixed, MessageSquare, Minus, MoreHorizontal, PaintBucket, Palette, Plus, Redo2, Search,
+  Shapes, SquareDashed, Strikethrough, Trash2, Underline, Undo2, Upload, Waypoints, X, ImageOff,
 } from 'lucide-react';
 import { MapFitSymbol } from './MapSymbols';
 import { MapPopover } from './MapPopover';
@@ -15,12 +15,13 @@ import type { MindSheet, MindTopic, MindTopicImagePlacement, MindTopicStyle } fr
 import { NODE_COLORS } from './types';
 import type { Translate } from './types';
 
-type TabKey = 'home' | 'style' | 'insert' | 'view' | 'export';
+type TabKey = 'home' | 'style' | 'insert' | 'view';
 type PickerKey = 'fontSize' | 'shape' | 'borderWidth' | 'borderDash' | 'fillOpacity' | 'lineWidth' | 'branchDash' | 'numbering';
 type PaletteField = 'fill' | 'border' | 'textColor' | 'branchColor';
 type LocalMenu =
   | { id: string; kind: 'picker'; key: PickerKey; anchor: HTMLElement }
   | { id: string; kind: 'palette'; field: PaletteField; anchor: HTMLElement }
+  | { id: 'header-import' | 'header-export'; kind: 'headerMenu'; which: 'import' | 'export'; anchor: HTMLElement }
   | { id: string; kind: 'search'; anchor: HTMLElement };
 
 const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 40];
@@ -100,6 +101,7 @@ export interface MindMapRibbonProps {
   onOpenStructure: (anchor: HTMLElement, branchOnly: boolean) => void;
   onOpenTheme: (anchor: HTMLElement) => void;
   onOpenOverflow: (anchor: HTMLElement) => void;
+  onImport: (kind: 'file' | 'markdown' | 'mermaid') => void;
   onExportSvg: () => void;
   onExportXmind: () => void;
   onCopyCode: (format: 'markdown' | 'mermaid') => void;
@@ -151,7 +153,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
     onExpandAll, onCollapseLevelOne, onStartLink, onAddBoundary, onAddSummary, onEditCallout,
     onOpenOrBindNote, onManageBinding, onPickImage, onRemoveImage, onSetImagePlacement, onEditTopicLink, onRemoveTopicLink,
     onUpdateTopicStyle, onUpdateSheet, onOpenStructure, onOpenTheme,
-    onOpenOverflow, onExportSvg, onExportXmind, onCopyCode, onOpenLiveCode, onRevealTopic, onSetViewMode,
+    onOpenOverflow, onImport, onExportSvg, onExportXmind, onCopyCode, onOpenLiveCode, onRevealTopic, onSetViewMode,
     onZoomIn, onZoomOut, onResetZoom, onFit,
   } = props;
   const [tab, setTab] = useState<TabKey>('home');
@@ -190,7 +192,6 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
     { key: 'insert', zh: '插入', en: 'Insert' },
     { key: 'style', zh: '样式', en: 'Style' },
     { key: 'view', zh: '视图', en: 'View' },
-    { key: 'export', zh: '导出', en: 'Export' },
   ];
 
   const toggle = (next: LocalMenu) => setMenu(prev => (prev?.id === next.id ? null : next));
@@ -317,6 +318,87 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
         </div>
       </MapPopover>;
     }
+    if (menu.kind === 'headerMenu') {
+      const runItem = (action: () => void) => { setMenu(null); action(); };
+      if (menu.which === 'import') {
+        return <MapPopover anchor={menu.anchor} onClose={closeMenu} label={t('导入脑图', 'Import Mind Map')} className="mind-rb-popover mind-rb-io-popover">
+          <div className="mind-rb-menu mind-rb-menu-io">
+            <div className="mind-rb-menu-section">{t('从本地文件导入', 'Import from File')}</div>
+            <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(() => onImport('file'))}>
+              <FolderOpen size={16} />
+              <span className="mind-rb-menu-rich-text">
+                <strong>{t('选择本地文件…', 'Choose Local File…')}</strong>
+                <small>.xmind · .md · .mmd · .mm · .opml · .txt</small>
+              </span>
+            </button>
+            <div className="mind-rb-menu-section">{t('用语法或代码导入', 'Import from Syntax')}</div>
+            <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(() => onImport('mermaid'))}>
+              <FileCode2 size={16} />
+              <span className="mind-rb-menu-rich-text">
+                <strong>Mermaid mindmap</strong>
+                <small>{t('粘贴缩进式 Mermaid 脑图代码', 'Paste indented Mermaid mind map code')}</small>
+              </span>
+            </button>
+            <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(() => onImport('markdown'))}>
+              <FileText size={16} />
+              <span className="mind-rb-menu-rich-text">
+                <strong>{t('Markdown 大纲', 'Markdown Outline')}</strong>
+                <small>{t('标题、列表与缩进大纲均可', 'Headings, lists, or indented outlines')}</small>
+              </span>
+            </button>
+          </div>
+        </MapPopover>;
+      }
+      return <MapPopover anchor={menu.anchor} onClose={closeMenu} label={t('导出脑图', 'Export Mind Map')} className="mind-rb-popover mind-rb-io-popover">
+        <div className="mind-rb-menu mind-rb-menu-io">
+          <div className="mind-rb-menu-section">{t('导出文件', 'Export File')}</div>
+          <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(onExportSvg)}>
+            <Download size={16} />
+            <span className="mind-rb-menu-rich-text">
+              <strong>SVG</strong>
+              <small>{t('导出为 .svg 矢量图', 'Export as .svg vector image')}</small>
+            </span>
+          </button>
+          <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(onExportXmind)}>
+            <Download size={16} />
+            <span className="mind-rb-menu-rich-text">
+              <strong>XMind</strong>
+              <small>{t('导出为 .xmind 文件', 'Export as .xmind file')}</small>
+            </span>
+          </button>
+          <div className="mind-rb-menu-section">{t('复制源码', 'Copy Source')}</div>
+          <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(() => onCopyCode('markdown'))}>
+            <Copy size={16} />
+            <span className="mind-rb-menu-rich-text">
+              <strong>{t('复制 Markdown 大纲', 'Copy Markdown Outline')}</strong>
+              <small>{t('复制为 Markdown 大纲语法', 'Copy as Markdown outline syntax')}</small>
+            </span>
+          </button>
+          <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(() => onCopyCode('mermaid'))}>
+            <Copy size={16} />
+            <span className="mind-rb-menu-rich-text">
+              <strong>{t('复制 Mermaid 代码', 'Copy Mermaid Code')}</strong>
+              <small>{t('复制为 Mermaid mindmap 语法', 'Copy as Mermaid mindmap syntax')}</small>
+            </span>
+          </button>
+          <div className="mind-rb-menu-section">{t('代码编辑', 'Edit as Code')}</div>
+          <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(() => onOpenLiveCode('markdown'))}>
+            <CodeXml size={16} />
+            <span className="mind-rb-menu-rich-text">
+              <strong>{t('实时代码编辑', 'Live Code Editor')}</strong>
+              <small>{t('用 Markdown / Mermaid 编辑当前脑图', 'Edit this mind map in Markdown / Mermaid')}</small>
+            </span>
+          </button>
+          <button type="button" className="mind-rb-menu-item mind-rb-menu-item-rich" onClick={() => runItem(() => onOpenLiveCode('mermaid'))}>
+            <FileCode2 size={16} />
+            <span className="mind-rb-menu-rich-text">
+              <strong>Mermaid</strong>
+              <small>{t('打开 Mermaid 实时代码编辑', 'Open Mermaid live code editor')}</small>
+            </span>
+          </button>
+        </div>
+      </MapPopover>;
+    }
     return <MapPopover anchor={menu.anchor} onClose={closeMenu} label={t('查找主题', 'Find Topic')} className="mind-rb-search-popover">
       <div className="mind-rb-search">
         <Search size={14} />
@@ -373,7 +455,26 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
             onClick={() => { setMenu(null); setTab(item.key); if (ribbonCollapsed) setRibbonCollapsed(false); }}>{t(item.zh, item.en)}</button>
         ))}
       </div>
-      <div className="mind-header-side">{stats}
+      <div className="mind-header-side">
+        <div className="mind-header-io" role="group" aria-label={t('导入与导出', 'Import & Export')}>
+          <button type="button" className={'mind-header-action' + (menu?.id === 'header-import' ? ' is-open' : '')}
+            aria-haspopup="menu" aria-expanded={menu?.id === 'header-import'}
+            title={t('导入脑图：本地文件、Mermaid、Markdown 大纲', 'Import mind map: local file, Mermaid, Markdown outline')}
+            onClick={event => toggle({ id: 'header-import', kind: 'headerMenu', which: 'import', anchor: event.currentTarget })}>
+            <Upload size={14} strokeWidth={1.9} aria-hidden="true" />
+            <span>{t('导入', 'Import')}</span>
+            <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
+          </button>
+          <button type="button" className={'mind-header-action' + (menu?.id === 'header-export' ? ' is-open' : '')}
+            aria-haspopup="menu" aria-expanded={menu?.id === 'header-export'}
+            title={t('导出与复制脑图', 'Export and copy mind map')}
+            onClick={event => toggle({ id: 'header-export', kind: 'headerMenu', which: 'export', anchor: event.currentTarget })}>
+            <Download size={14} strokeWidth={1.9} aria-hidden="true" />
+            <span>{t('导出', 'Export')}</span>
+            <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+        {stats}
         <button type="button" className="ax-toolbar-collapse mind-ribbon-collapse" aria-expanded={!ribbonCollapsed}
           title={ribbonCollapsed ? t('展开功能区工具栏', 'Expand Ribbon') : t('收起功能区工具栏', 'Collapse Ribbon')}
           aria-label={ribbonCollapsed ? t('展开功能区工具栏', 'Expand Ribbon') : t('收起功能区工具栏', 'Collapse Ribbon')}
@@ -518,23 +619,6 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
           expanded={menu?.id === 'search'} onClick={event => toggle({ id: 'search', kind: 'search', anchor: event.currentTarget })} />
         <RibbonButton icon={<ChevronsUpDown size={17} />} label={t('展开全部', 'Expand All')} title={t('展开全部分支', 'Expand All')} disabled={busy} onClick={onExpandAll} />
         <RibbonButton icon={<ChevronsDownUp size={17} />} label={t('折叠到一级', 'Level 1')} title={t('折叠到一级分支', 'Collapse to Level 1')} disabled={busy} onClick={onCollapseLevelOne} />
-      </RibbonGroup>}
-
-      {tab === 'export' && <RibbonGroup>
-        <RibbonButton icon={<Download size={17} />} label="SVG" title={t('导出为 .svg 矢量图', 'Export .svg')} onClick={onExportSvg} />
-        <RibbonButton icon={<Download size={17} />} label="XMind" title={t('导出为 .xmind 文件', 'Export .xmind')} onClick={onExportXmind} />
-      </RibbonGroup>}
-      {tab === 'export' && <RibbonSeparator />}
-      {tab === 'export' && <RibbonGroup>
-        <RibbonButton icon={<Copy size={17} />} label={t('复制 Markdown', 'Copy Markdown')} title={t('复制为 Markdown 大纲', 'Copy as Markdown outline')} onClick={() => onCopyCode('markdown')} />
-        <RibbonButton icon={<Copy size={17} />} label={t('复制 Mermaid', 'Copy Mermaid')} title={t('复制为 Mermaid 代码', 'Copy as Mermaid code')} onClick={() => onCopyCode('mermaid')} />
-      </RibbonGroup>}
-      {tab === 'export' && <RibbonSeparator />}
-      {tab === 'export' && <RibbonGroup>
-        <RibbonButton icon={<CodeXml size={17} />} label={t('实时代码编辑', 'Live Code Editor')} title={t('打开 Markdown / Mermaid 实时代码编辑', 'Open Markdown / Mermaid live code editor')}
-          disabled={busy} onClick={() => onOpenLiveCode('markdown')} />
-        <RibbonButton icon={<FileCode2 size={17} />} label="Mermaid" title={t('打开 Mermaid 实时代码编辑', 'Open Mermaid live code editor')} disabled={busy}
-          onClick={() => onOpenLiveCode('mermaid')} />
       </RibbonGroup>}
 
       <button type="button" className="mind-ribbon-more" title={t('更多操作', 'More Actions')} aria-label={t('更多操作', 'More Actions')}
