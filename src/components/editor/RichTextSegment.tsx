@@ -911,7 +911,12 @@ function RichTextSegmentEditor(props: RichTextSegmentProps) {
     { id: "select-all", label: t("全选", "Select All"), shortcut: `${mod}A`, onSelect: () => { editor.chain().focus().selectAll().run(); } },
   ] : [];
   itemsRef.current = items;
-  return <div className="ax-editor-rich-segment" data-segment-id={props.segmentId}
+  // Tiptap creates the editor instance in an effect, so `editor` is still null on the first
+  // frame after a preview hands off to the live editor. Keep showing the preview until the
+  // real editor exists; otherwise the segment collapses to zero height for a frame and the
+  // rest of the note jumps up (visible flash when opening a note).
+  const live = editor !== null && !editor.isDestroyed;
+  return <div className={"ax-editor-rich-segment" + (live ? "" : " ax-editor-rich-preview")} data-segment-id={props.segmentId}
     onMouseDown={event => {
       if (event.button === 2 && editor && !editor.isDestroyed && !editor.state.selection.empty) {
         const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
@@ -920,7 +925,7 @@ function RichTextSegmentEditor(props: RichTextSegmentProps) {
       }
     }}
     onContextMenu={handleContextMenu}>
-    <EditorContent editor={editor} />
+    {editor && !editor.isDestroyed ? <EditorContent editor={editor} /> : <RichTextPreview paragraphs={props.paragraphs} readOnly={props.readOnly} />}
     {trigger && editor && !editor.isDestroyed && !props.readOnly && <SmartMenu anchor={anchor}
       contextElement={editor.view.dom} getCaret={() => caretBounds(editor, trigger.to)} kind={trigger.kind} query={trigger.query} items={items} selected={selected}
       onSelect={index => { selectedRef.current = index; setSelected(index); }} onClose={closeTrigger} />}

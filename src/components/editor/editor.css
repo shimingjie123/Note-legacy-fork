@@ -200,6 +200,7 @@ button.ax-editor-display-math { cursor:pointer; }
 .ax-editor-table-block:hover > .ax-editor-block-tools,
 .ax-editor-table-block:focus-within > .ax-editor-block-tools { opacity:1; pointer-events:auto; transform:none; }
 @media (prefers-reduced-motion:reduce) { .ax-editor-table-block > .ax-editor-block-tools { transition:none; transform:none; } }
+.ax-editor-table-preview > .ax-editor-block-tools,.ax-editor-table-preview:hover > .ax-editor-block-tools,.ax-editor-table-preview:focus-within > .ax-editor-block-tools { opacity:0; pointer-events:none; transform:translateY(2px); transition:none; }
 .ax-editor-block-tools button[aria-pressed="true"] { color:var(--ax-accent-ink,var(--ax-accent)); background:color-mix(in srgb,var(--ax-accent) 13%,transparent); }
 .ax-editor-table-scroll { overflow:auto; }.ax-editor-table-scroll table { border-collapse:collapse; min-width:100%; table-layout:fixed; }
 .ax-editor-table-scroll td { min-width:90px; position:relative; border-right:.7px solid var(--ax-divider); border-bottom:.7px solid var(--ax-divider); padding:0; vertical-align:top; }.ax-editor-table-scroll tr:last-child td { border-bottom:0; }.ax-editor-table-scroll td:last-child { border-right:0; }

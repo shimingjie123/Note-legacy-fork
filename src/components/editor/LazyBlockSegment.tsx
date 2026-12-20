@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { Columns3, Rows3, Table2 } from "lucide-react";
 import { BlockSegment } from "./BlockSegments";
 import type { BlockSegmentProps } from "./BlockSegments";
 import { InlineMarkdown } from "./InlineMarkdown";
+import { useLanguage } from "../common/useLanguage";
 import { array, number, readSegment, text } from "./model";
 import { tableData } from "./TableBlock";
 import type { JsonRecord, NoteReference } from "./types";
@@ -28,10 +30,18 @@ function StaticTablePreview({ data, readOnly, notes, onOpenNote, onMount, hostRe
   data: JsonRecord; readOnly: boolean; notes?: readonly NoteReference[];
   onOpenNote?: (noteId: string, subId?: string) => void; onMount: () => void; hostRef: RefObject<HTMLDivElement | null>;
 }) {
+  const t = useLanguage();
   const rows = array(data.rows).map(row => array(row));
   const columns = Math.max(1, ...rows.map(row => row.length));
   const widths = array(data.columnWidths);
+  // The live table keeps its (hidden until hover) tool row in the layout flow; mirror that
+  // row here so swapping to the real table does not shift everything below it.
   return <div ref={hostRef} className="ax-editor-table-block ax-editor-table-preview" onPointerDownCapture={onMount}>
+    {!readOnly && <div className="ax-editor-block-tools" aria-hidden="true" inert>
+      <button type="button" tabIndex={-1}><Rows3 size={13} />{t("添加行", "Add Row")}</button>
+      <button type="button" tabIndex={-1}><Columns3 size={13} />{t("添加列", "Add Column")}</button>
+      <button type="button" tabIndex={-1} aria-pressed={data.hasHeaderRow === true}><Table2 size={13} />{t("表头", "Header")}</button>
+    </div>}
     <div className="ax-editor-table-scroll">
       <table>
         <colgroup>{Array.from({ length: columns }, (_, index) => {
