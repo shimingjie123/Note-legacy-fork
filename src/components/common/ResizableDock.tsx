@@ -4,15 +4,15 @@ import './common.css';
 
 const STORAGE_PREFIX = 'note.dock.';
 
-function readStoredWidth(key: string, fallback: number, minimum: number, maximum: number): number {
+function readStoredWidth(key: string, fallback: number): number {
   try {
     const raw = window.localStorage.getItem(key);
     if (raw !== null) {
       const value = Number(raw);
-      if (Number.isFinite(value)) return Math.round(Math.min(maximum, Math.max(minimum, value)));
+      if (Number.isFinite(value)) return Math.round(Math.max(0, value));
     }
   } catch { /* storage unavailable */ }
-  return Math.round(Math.min(maximum, Math.max(minimum, fallback)));
+  return Math.max(0, Math.round(fallback));
 }
 
 function writeStoredWidth(key: string, width: number): void {
@@ -41,17 +41,36 @@ export interface ResizableDockProps {
  * frame) and persisted only when the drag, keyboard step or double-click finishes.
  */
 export function ResizableDock({ storageKey, defaultWidth, minWidth, maxWidth, label, hint, className, style, children, onWidthChange }: ResizableDockProps) {
+  // `minWidth` / `maxWidth` are kept for API compatibility but intentionally ignored:
+  // docks now resize freely between 0 and the available host width.
+  void minWidth; void maxWidth;
   const fullKey = STORAGE_PREFIX + storageKey;
-  const clamp = useCallback((value: number) => Math.round(Math.min(maxWidth, Math.max(minWidth, value))), [minWidth, maxWidth]);
-  const [width, setWidth] = useState(() => readStoredWidth(fullKey, defaultWidth, minWidth, maxWidth));
+  const [available, setAvailable] = useState(100000);
+  const limit = Math.max(0, available);
+  const clamp = useCallback((value: number) => Math.round(Math.max(0, Math.min(limit, value))), [limit]);
+  const [width, setWidth] = useState(() => readStoredWidth(fullKey, defaultWidth));
   const panel = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointerId: number; startX: number; startWidth: number; live: number; moved: boolean } | null>(null);
   const frame = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
-  const latest = useRef({ clamp, minWidth, maxWidth, onWidthChange, storageKey: fullKey });
-  latest.current = { clamp, minWidth, maxWidth, onWidthChange, storageKey: fullKey };
+  const latest = useRef({ clamp, onWidthChange, storageKey: fullKey });
+  latest.current = { clamp, onWidthChange, storageKey: fullKey };
 
-  // Keep the clamped value in sync when limits change (e.g. window narrows).
+  // Track the host width so the dock can be dragged from fully collapsed to full width.
+  useEffect(() => {
+    const host = panel.current?.parentElement;
+    if (!host) return;
+    const measure = () => {
+      const next = Math.floor(host.clientWidth);
+      if (next > 0) setAvailable(prev => prev === next ? prev : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  // Keep the clamped value in sync when the host narrows (never below 0).
   useEffect(() => {
     setWidth(current => {
       const next = clamp(current);
@@ -115,8 +134,8 @@ export function ResizableDock({ storageKey, defaultWidth, minWidth, maxWidth, la
     let next: number | null = null;
     if (event.key === 'ArrowLeft') next = width - 16;
     else if (event.key === 'ArrowRight') next = width + 16;
-    else if (event.key === 'Home') next = minWidth;
-    else if (event.key === 'End') next = maxWidth;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = limit;
     else if (event.key === 'Enter') next = defaultWidth;
     if (next === null) return;
     event.preventDefault();
@@ -129,7 +148,7 @@ export function ResizableDock({ storageKey, defaultWidth, minWidth, maxWidth, la
       {children}
     </div>
     <div className="ax-dock-resizer" role="separator" aria-orientation="vertical" aria-label={label}
-      aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={width} tabIndex={0}
+      aria-valuemin={0} aria-valuemax={limit} aria-valuenow={width} tabIndex={0}
       data-dragging={dragging || undefined} title={hint || label}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
       onPointerCancel={event => finishDrag(event.pointerId)}

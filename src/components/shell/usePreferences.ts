@@ -80,10 +80,12 @@ export function usePreferences() {
     const task = save().finally(() => { if (work.current === task) work.current = null; });
     work.current = task; return task;
   }, []);
-  const zoom = useCallback((step: -1 | 0 | 1) => {
+  const zoom = useCallback((steps: number) => {
     const previous = Math.round(current.current.zoomScale * 100);
-    const proposed = Math.max(70, Math.min(200, previous + step * 10));
-    const percent = step === 0 || (previous - 100) * (proposed - 100) < 0 ? 100 : proposed;
+    const delta = Number.isFinite(steps) ? Math.trunc(steps) : 0;
+    if (delta === 0) return previous === 100 ? Promise.resolve() : update({ zoomScale: 1 });
+    const proposed = Math.max(70, Math.min(200, previous + delta * 10));
+    const percent = (previous - 100) * (proposed - 100) < 0 ? 100 : proposed;
     return percent === previous ? Promise.resolve() : update({ zoomScale: percent / 100 });
   }, [update]);
   useEffect(() => registerWorkspaceFlush(() => {

@@ -32,9 +32,41 @@ export const PAD_STENCIL_GROUPS: ReadonlyArray<{ title: [string, string]; items:
     ['actor', '智能体角色', 'Actor', '#2563EB'],
     ['smartEdge', '正交连线', 'Connector', '#475569'],
   ] },
+  { title: ['常用线条与箭头', 'Lines & Arrows'], items: [
+    ['line', '直线', 'Line', '#475569'],
+    ['arrow', '单向箭头', 'Arrow', '#2563EB'],
+    ['doubleArrow', '双向箭头', 'Double Arrow', '#7C3AED'],
+    ['dashedLine', '虚线', 'Dashed Line', '#0D9488'],
+    ['dashedArrow', '虚线箭头', 'Dashed Arrow', '#D97706'],
+    ['dottedArrow', '点线箭头', 'Dotted Arrow', '#DB2777'],
+    ['elbowArrow', '直角折线箭头', 'Elbow Arrow', '#4F46E5'],
+    ['curvedArrow', '曲线箭头', 'Curved Arrow', '#059669'],
+  ] },
 ];
 
+const LINE_KINDS = new Set<PadShapeKind>(['line', 'arrow', 'doubleArrow', 'dashedLine', 'dashedArrow', 'dottedArrow', 'elbowArrow', 'curvedArrow']);
+
 export function StencilGlyph({ kind }: { kind: PadShapeKind }) {
+  if (LINE_KINDS.has(kind)) {
+    const dashed = kind === 'dashedLine' || kind === 'dashedArrow';
+    const dotted = kind === 'dottedArrow';
+    const arrow = kind !== 'line' && kind !== 'dashedLine';
+    const double = kind === 'doubleArrow';
+    const dash = dotted ? '0.1 3.2' : dashed ? '2.8 2.2' : undefined;
+    return <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor"
+      strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
+      {kind === 'elbowArrow' ? <>
+        <path d="M2.5 13.6H8V4.6H13" />
+        <path d="M10.8 2.6 13 4.6 10.8 6.6" />
+      </> : kind === 'curvedArrow' ? <>
+        <path d="M2.5 13.6C6.8 13.6 7.2 4.6 13 4.6" />
+        <path d="M10.8 2.6 13 4.6 10.8 6.6" />
+      </> : <>
+        <path d={double ? 'M5.4 5.6 2.4 9 5.4 12.4M12.6 5.6 15.6 9 12.6 12.4M2.4 9H15.6' : arrow ? 'M2.5 9H14.6' : 'M2.5 9H15.5'} strokeDasharray={dash} />
+        {arrow && !double && <path d="M11.6 6 14.8 9 11.6 12" />}
+      </>}
+    </svg>;
+  }
   if (kind === 'text') return <b>Aa</b>;
   if (kind === 'ellipse' || kind === 'triangle') {
     return <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor"
@@ -50,11 +82,11 @@ export function StencilGlyph({ kind }: { kind: PadShapeKind }) {
         : <><circle cx="2.5" cy="3" r="1.6" /><circle cx="15.5" cy="15" r="1.6" /><path d="M2.5 4.6V6a3 3 0 0 0 3 3h7a3 3 0 0 1 3 3v1.4" /></>}
     </svg>;
   }
-  const Icon = {
+  const Icon = ({
     roundedCard: RectangleHorizontal, rectangle: Square, callout: MessageSquare, container: PanelTop,
     diamond: Diamond, circle: Circle, hexagon: Hexagon, queue: Columns3, document: FileText,
     database: Database, cloud: Cloud, actor: CircleUserRound,
-  }[kind];
+  } as Partial<Record<PadShapeKind, typeof Square>>)[kind] ?? Square;
   return <Icon size={17} strokeWidth={2.25} fill={kind === 'callout' ? 'currentColor' : 'none'} />;
 }
 

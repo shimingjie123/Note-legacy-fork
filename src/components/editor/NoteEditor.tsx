@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { resolveTypography } from "../../styles/theme";
+import { editorTypographyVars } from "../../styles/theme";
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
@@ -524,20 +524,7 @@ function NoteEditorSession(props: NoteEditorProps) {
     });
     return result;
   }, [document.segments, props.enableMathNotes]);
-  const metrics = resolveTypography({ defaultFontSize: props.fontSize, zoomScale: props.zoom });
-  const pixel = (value: number) => value + "px";
-  const style = {
-    "--ax-editor-body-size": pixel(metrics.body), "--ax-editor-title-size": pixel(metrics.title), "--ax-editor-heading-size": pixel(metrics.heading),
-    "--ax-editor-subheading-size": pixel(metrics.subheading),
-    "--ax-editor-heading4-size": pixel(metrics.heading4), "--ax-editor-heading5-size": pixel(metrics.heading5),
-    "--ax-editor-heading6-size": pixel(metrics.heading6), "--ax-editor-mono-size": pixel(metrics.mono),
-    "--ax-editor-zoom": metrics.zoomScale, "--ax-editor-scale": metrics.scale,
-    "--ax-editor-indent": pixel(metrics.indentStep), "--ax-editor-mono-indent": pixel(metrics.monoIndentStep),
-    "--ax-editor-check-leading": pixel(metrics.checklistLeading), "--ax-editor-checkbox": pixel(metrics.checkboxSize), "--ax-editor-marker-gap": pixel(metrics.markerGap),
-    "--ax-editor-checklist-inset": pixel(metrics.checklistIndent), "--ax-editor-bullet-inset": pixel(metrics.bulletIndent),
-    "--ax-editor-number-inset": pixel(metrics.numberedIndent), "--ax-editor-quote-inset": pixel(metrics.quoteIndent), "--ax-editor-mono-inset": pixel(metrics.monoIndent),
-    "--ax-editor-line-space": pixel(metrics.lineSpacing), "--ax-editor-heading-space": pixel(metrics.headingLineSpacing), "--ax-editor-mono-space": pixel(metrics.monoLineSpacing),
-  } as CSSProperties;
+  const style = editorTypographyVars({ defaultFontSize: props.fontSize, zoomScale: props.zoom }) as CSSProperties;
   const reorder = (id: string, delta: number) => {
     flushAllSegments();
     const segments = [...current.current.segments], index = segments.findIndex((segment, index) => segmentKey(segment, index) === id), next = index + delta;

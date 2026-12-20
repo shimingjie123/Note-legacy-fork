@@ -55,7 +55,8 @@ export interface PadBindingTarget {
 export interface PadPage { id: string; name: string; index: number }
 export interface PadFloatingNoteTarget { noteId: string; cellId?: string; shapeLabel?: string; pageId?: string }
 export type PadTool = 'select' | 'pan' | 'connect';
-export type PadShape = 'roundedCard' | 'rectangle' | 'pill' | 'ellipse' | 'triangle' | 'diamond' | 'circle' | 'database' | 'text' | 'container' | 'parallelogram' | 'hexagon' | 'cloud' | 'document' | 'actor' | 'queue' | 'callout';
+export type PadShape = 'roundedCard' | 'rectangle' | 'pill' | 'ellipse' | 'triangle' | 'diamond' | 'circle' | 'database' | 'text' | 'container' | 'parallelogram' | 'hexagon' | 'cloud' | 'document' | 'actor' | 'queue' | 'callout'
+  | 'line' | 'arrow' | 'doubleArrow' | 'dashedLine' | 'dashedArrow' | 'dottedArrow' | 'elbowArrow' | 'curvedArrow';
 
 export interface PadSelection {
   arrange: readonly string[];

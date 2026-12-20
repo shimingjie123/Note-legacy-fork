@@ -27,24 +27,35 @@ function Skeleton({ children }: { children: ReactNode }) {
 }
 
 function RadialPreview({ accent, branches = 4 }: { accent: string; branches?: number }) {
-  const right = branches >= 4 ? [36, 82, 132] : branches === 3 ? [46, 120] : [62, 112];
-  const left = branches >= 4 ? [108] : branches === 3 ? [84] : [];
-  const cardW = 76, cardH = 26;
+  // Balanced, non-overlapping card slots: 5 branches -> 3 right + 2 left,
+  // 4 -> 2 + 2, 3 -> 1 + 2, 2 -> 2 + 0. Cards stay within the 320x200 viewBox.
+  const cardH = 28;
+  const rightCount = branches >= 5 ? 3 : branches >= 3 ? 2 : 2;
+  const leftCount = branches >= 5 ? 2 : branches === 4 ? 2 : branches === 3 ? 1 : 0;
+  const slots = (count: number) => count === 3 ? [26, 86, 146] : count === 2 ? [44, 128] : count === 1 ? [86] : [];
+  const right = slots(rightCount);
+  const left = slots(leftCount);
+  const root = { x: 108, y: 82, w: 66, h: 36 };
+  const rootMidY = root.y + root.h / 2;
   return <Skeleton>
-    <path d="M128 92 C 146 60, 160 58, 186 58" fill="none" stroke={BRANCH_COLORS[0]} strokeWidth="2"/>
-    <Swatch x={192} y={45} w={cardW} h={cardH} color={BRANCH_COLORS[0]}/>
-    <path d="M128 106 C 146 132, 160 142, 186 142" fill="none" stroke={BRANCH_COLORS[1]} strokeWidth="2"/>
-    <Swatch x={192} y={129} w={cardW} h={cardH} color={BRANCH_COLORS[1]}/>
-    {right.slice(0, right.length - 1).map((y, index) => <g key={y}>
-      <path d={`M128 100 C 150 100, 160 ${y}, 186 ${y + 12}`} fill="none" stroke={BRANCH_COLORS[index + 2]} strokeWidth="2"/>
-      <Swatch x={192} y={y} w={cardW - 14} h={cardH} color={BRANCH_COLORS[index + 2]}/>
-    </g>)}
-    {left.map((y, index) => <g key={y}>
-      <path d={`M110 94 C 88 70, 80 ${y}, 56 ${y + 12}`} fill="none" stroke={BRANCH_COLORS[3 + index]} strokeWidth="2"/>
-      <Swatch x={14} y={y} w={44} h={23} color={BRANCH_COLORS[3 + index]} line={false}/>
-    </g>)}
-    <rect x="66" y="82" width="62" height="36" rx="12" fill={accent} fillOpacity=".16" stroke={accent} strokeWidth="1.8"/>
-    <rect x="80" y="96" width="34" height="6" rx="3" fill={accent} fillOpacity=".7"/>
+    {right.map((y, index) => {
+      const color = BRANCH_COLORS[index % BRANCH_COLORS.length];
+      const cardX = 200, cardW = 86, cy = y + cardH / 2;
+      return <g key={`r-${y}`}>
+        <path d={`M ${root.x + root.w} ${rootMidY} C 182 ${rootMidY}, 190 ${cy}, ${cardX} ${cy}`} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round"/>
+        <Swatch x={cardX} y={y} w={cardW} h={cardH} color={color} rx={8}/>
+      </g>;
+    })}
+    {left.map((y, index) => {
+      const color = BRANCH_COLORS[(index + right.length) % BRANCH_COLORS.length];
+      const cardX = 16, cardW = 58, cy = y + cardH / 2;
+      return <g key={`l-${y}`}>
+        <path d={`M ${root.x} ${rootMidY} C 94 ${rootMidY}, 86 ${cy}, ${cardX + cardW} ${cy}`} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round"/>
+        <Swatch x={cardX} y={y} w={cardW} h={cardH} color={color} rx={8} line={false}/>
+      </g>;
+    })}
+    <rect x={root.x} y={root.y} width={root.w} height={root.h} rx="12" fill={accent} fillOpacity=".16" stroke={accent} strokeWidth="1.8"/>
+    <rect x={root.x + 15} y={rootMidY - 3} width="36" height="6" rx="3" fill={accent} fillOpacity=".7"/>
   </Skeleton>;
 }
 
@@ -55,8 +66,8 @@ function LogicPreview({ accent }: { accent: string }) {
     {rows.map((y, index) => <g key={y}>
       <path d={`M88 100 H 112 V ${y + 16} H 136`} fill="none" stroke={BRANCH_COLORS[index % BRANCH_COLORS.length]} strokeWidth="1.8"/>
       <Swatch x={140} y={y} w={72} h={30} color={BRANCH_COLORS[index % BRANCH_COLORS.length]}/>
-      <rect x={224} y={y + 5} width={54} height={7} rx="3.5" fill="#CBD5E1"/>
-      <rect x={224} y={y + 18} width={38} height={7} rx="3.5" fill="#CBD5E1" opacity=".7"/>
+      <rect x={224} y={y + 5} width={54} height={7} rx="3.5" fill="var(--tc-muted, #CBD5E1)"/>
+      <rect x={224} y={y + 18} width={38} height={7} rx="3.5" fill="var(--tc-muted, #CBD5E1)" opacity=".7"/>
     </g>)}
   </Skeleton>;
 }
@@ -80,24 +91,24 @@ export function MindMapTemplatePreview({ id }: { id: MindMapTemplateId }) {
   if (def.skeleton === 'organization') {
     return <Skeleton>
       <Swatch x={118} y={20} w={84} h={34} color={def.accent} rx={9}/>
-      <path d="M160 54 V 82 M 56 82 H 264 M 56 82 V 106 M 160 82 V 106 M 264 82 V 106" fill="none" stroke="#94A3B8" strokeWidth="1.6"/>
+      <path d="M160 54 V 82 M 56 82 H 264 M 56 82 V 106 M 160 82 V 106 M 264 82 V 106" fill="none" stroke="var(--tc-line-strong, #94A3B8)" strokeWidth="1.6"/>
       <Swatch x={18} y={108} w={76} h={28} color="#0EA5E9" rx={8}/>
       <Swatch x={122} y={108} w={76} h={28} color="#7B61FF" rx={8}/>
       <Swatch x={226} y={108} w={76} h={28} color="#00A870" rx={8}/>
-      <path d="M160 136 V 152 M 160 152 H 72 M 72 152 V 168 M 160 152 H 248 M 248 152 V 168" fill="none" stroke="#94A3B8" strokeWidth="1.5"/>
+      <path d="M160 136 V 152 M 160 152 H 72 M 72 152 V 168 M 160 152 H 248 M 248 152 V 168" fill="none" stroke="var(--tc-line-strong, #94A3B8)" strokeWidth="1.5"/>
       <Swatch x={40} y={168} w={64} h={22} color="#7B61FF" rx={7} line={false}/>
       <Swatch x={216} y={168} w={64} h={22} color="#7B61FF" rx={7} line={false}/>
     </Skeleton>;
   }
   if (def.skeleton.startsWith('timeline')) {
     return <Skeleton>
-      <line x1="24" y1="100" x2="296" y2="100" stroke="#94A3B8" strokeWidth="2.5" strokeLinecap="round"/>
+      <line x1="24" y1="100" x2="296" y2="100" stroke="var(--tc-line-strong, #94A3B8)" strokeWidth="2.5" strokeLinecap="round"/>
       {[52, 124, 196, 268].map((x, index) => <g key={x}>
         <circle cx={x} cy={100} r="8" fill={BRANCH_COLORS[index]} fillOpacity=".22" stroke={BRANCH_COLORS[index]} strokeWidth="2"/>
         <circle cx={x} cy={100} r="3" fill={BRANCH_COLORS[index]}/>
         {index % 2 === 0
-          ? <g><line x1={x} y1={92} x2={x} y2={48} stroke="#CBD5E1" strokeWidth="1.4"/><Swatch x={x - 27} y={22} w={54} h={26} color={BRANCH_COLORS[index]} rx={8}/></g>
-          : <g><line x1={x} y1={108} x2={x} y2={150} stroke="#CBD5E1" strokeWidth="1.4"/><Swatch x={x - 27} y={150} w={54} h={26} color={BRANCH_COLORS[index]} rx={8}/></g>}
+          ? <g><line x1={x} y1={92} x2={x} y2={48} stroke="var(--tc-muted, #CBD5E1)" strokeWidth="1.4"/><Swatch x={x - 27} y={22} w={54} h={26} color={BRANCH_COLORS[index]} rx={8}/></g>
+          : <g><line x1={x} y1={108} x2={x} y2={150} stroke="var(--tc-muted, #CBD5E1)" strokeWidth="1.4"/><Swatch x={x - 27} y={150} w={54} h={26} color={BRANCH_COLORS[index]} rx={8}/></g>}
       </g>)}
     </Skeleton>;
   }
@@ -132,12 +143,12 @@ export function MindMapTemplatePreview({ id }: { id: MindMapTemplateId }) {
   if (def.skeleton === 'bracket') {
     return <Skeleton>
       <Swatch x={18} y={82} w={78} h={36} color={def.accent} rx={10}/>
-      <path d="M104 44 Q 122 100, 104 156" fill="none" stroke="#94A3B8" strokeWidth="2.2" strokeLinecap="round"/>
-      <path d="M104 44 H 128 M 104 156 H 128 M 104 100 H 128" fill="none" stroke="#94A3B8" strokeWidth="2"/>
+      <path d="M104 44 Q 122 100, 104 156" fill="none" stroke="var(--tc-line-strong, #94A3B8)" strokeWidth="2.2" strokeLinecap="round"/>
+      <path d="M104 44 H 128 M 104 156 H 128 M 104 100 H 128" fill="none" stroke="var(--tc-line-strong, #94A3B8)" strokeWidth="2"/>
       {[36, 86, 136].map((y, index) => <g key={y}>
         <Swatch x={128} y={y} w={76} h={28} color={BRANCH_COLORS[index]} rx={8}/>
-        <rect x={216} y={y + 4} width={64} height={7} rx="3.5" fill="#CBD5E1"/>
-        <rect x={216} y={y + 18} width={46} height={7} rx="3.5" fill="#CBD5E1" opacity=".7"/>
+        <rect x={216} y={y + 4} width={64} height={7} rx="3.5" fill="var(--tc-muted, #CBD5E1)"/>
+        <rect x={216} y={y + 18} width={46} height={7} rx="3.5" fill="var(--tc-muted, #CBD5E1)" opacity=".7"/>
       </g>)}
     </Skeleton>;
   }

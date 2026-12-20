@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { ChevronDown, ChevronLeft, CircleEllipsis, CircleX, Plus, Search, SquarePen, Workflow, Grid2X2, Undo2, Lock, LockOpen } from 'lucide-react';
+import { ChevronDown, ChevronLeft, CircleEllipsis, CircleX, PenLine, Plus, Search, SquarePen, Workflow, Grid2X2, Undo2, Lock, LockOpen } from 'lucide-react';
 import { usePersistedFlag } from '../common/usePersistedFlag';
 import { SidebarLeftSymbol } from '../sidebar/ui';
 import { IconButton } from '../common/IconButton';
@@ -16,7 +16,7 @@ interface Props {
   sidebarVisible: boolean; inspectorVisible: boolean; canEdit: boolean; showEditorTools: boolean; canGoBack: boolean;
   readOnlyMode?: boolean; canToggleReadOnly?: boolean; onToggleReadOnly?: () => void;
   canConvertToPage: boolean; onConvertToPage: () => void; onCompileToPad: () => void;
-  showInspectorToggle?: boolean; showNewNote: boolean; zoomScale?: number; searchOpen?: boolean;
+  showInspectorToggle?: boolean; penMode?: boolean; onTogglePen?: () => void; showNewNote: boolean; zoomScale?: number; searchOpen?: boolean;
   searchQuery: string; searchCount: number; onClearSearch: () => void;
   nodeFlowLabel?: string;
   onSidebar: () => void; onInspector: () => void; onBack: () => void; onNew: () => void; onSearch: () => void;
@@ -27,7 +27,7 @@ type SearchSize = 'full' | 'compact' | 'minimal';
 export function Toolbar({
   sidebarVisible, inspectorVisible, canEdit, showEditorTools, canGoBack, canConvertToPage,
   readOnlyMode = false, canToggleReadOnly = false, onToggleReadOnly,
-  onConvertToPage, onCompileToPad, showInspectorToggle = showEditorTools, showNewNote, zoomScale = 1, searchOpen = false, searchQuery, searchCount, onClearSearch, nodeFlowLabel,
+  onConvertToPage, onCompileToPad, showInspectorToggle = showEditorTools, penMode = false, onTogglePen, showNewNote, zoomScale = 1, searchOpen = false, searchQuery, searchCount, onClearSearch, nodeFlowLabel,
   onSidebar, onInspector, onBack, onNew, onSearch, onEditorCommand, moreItems,
 }: Props) {
   const t = useLanguage(), modifier = modifierLabel(), mac = isMac();
@@ -70,7 +70,7 @@ export function Toolbar({
     const observer = new ResizeObserver(measure);
     observer.observe(root); observer.observe(left); observer.observe(right);
     return () => observer.disconnect();
-  }, [canGoBack, showEditorTools, showInspectorToggle, showNewNote, scale, collapsed]);
+  }, [canGoBack, showEditorTools, showInspectorToggle, showNewNote, penMode, scale, collapsed]);
   const insert: MenuItem[] = [
     ...buildInsertItems(t, (command, value) => onEditorCommand(command, value)),
     { id: 'd-page', separator: true }, { id: 'page-tools', section: t('页面', 'Page') },
@@ -133,6 +133,9 @@ export function Toolbar({
       </>}
       {showInspectorToggle && <IconButton className="ax-toolbar-inspector ax-toolbar-labeled ax-toolbar-toned ax-tone-cyan" label={t('切换右侧检查器', 'Toggle Inspector') + ' (' + shortcutLabel('I', { alt: true }) + ')'}
         active={inspectorVisible} onClick={onInspector}><SidebarLeftSymbol size={17} strokeWidth={inspectorVisible ? 1.85 : 1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('检查器', 'Inspector')}</span></IconButton>}
+      {onTogglePen && <IconButton className={`ax-toolbar-pen ax-toolbar-labeled ax-toolbar-toned ${penMode ? 'ax-tone-amber' : 'ax-tone-orange'}`}
+        label={penMode ? t('退出画笔模式 (Esc)', 'Exit Freehand Mode (Esc)') : t('画笔批注（画笔 / 荧光笔 / 橡皮擦）', 'Freehand Draw (pen / highlighter / eraser)')}
+        active={penMode} onClick={onTogglePen}><PenLine size={17} strokeWidth={penMode ? 1.9 : 1.55} /><span className="ax-toolbar-label" aria-hidden="true">{penMode ? t('退出画笔', 'Exit Draw') : t('画笔', 'Draw')}</span></IconButton>}
       <Dropdown className="ax-toolbar-more ax-toolbar-labeled ax-toolbar-toned ax-tone-indigo" label={t('更多操作', 'More Actions')} trigger={<><CircleEllipsis size={17.5} strokeWidth={1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('更多', 'More')}</span></>}
         help={t('更多操作（模板、画廊、专注模式、锁定、导出、删除）', 'More Actions (Templates, Gallery, Focus, Lock, Export, Delete)')} items={moreItems} minWidth={288} maxWidth={340} maxHeight={780} resignFirstResponderOnOpen />
       <button type="button" className="ax-toolbar-collapse ax-toolbar-collapse-end ax-toolbar-toned ax-tone-slate" aria-expanded={true}

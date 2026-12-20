@@ -9,11 +9,11 @@ export interface WorkspaceLayoutPreferences {
 export const WORKSPACE_LAYOUT = Object.freeze({
   railWidth: 62,
   sidebarDefault: 286,
-  sidebarMinimum: 176,
-  sidebarMaximum: 640,
+  sidebarMinimum: 0,
+  sidebarMaximum: 100000,
   inspectorDefault: 275,
-  inspectorMinimum: 200,
-  inspectorMaximum: 560,
+  inspectorMinimum: 0,
+  inspectorMaximum: 100000,
   inspectorDrawerMinimum: 265,
   inspectorDrawerMaximum: 295,
 });

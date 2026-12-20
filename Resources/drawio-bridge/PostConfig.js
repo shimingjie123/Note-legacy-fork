@@ -4321,11 +4321,12 @@ window.ICON_SERVICE_PATH = null;
       var merged = Boolean(options.merged);
       var armed = Boolean(options.armed) || merged;
       var width = Number(options.width);
-      if (!isFinite(width) || width <= 0) width = 224;
-      width = Math.max(120, Math.min(720, Math.round(width)));
+      if (!isFinite(width) || width < 0) width = 224;
+      // No fixed 120-720 clamp: the host dock can be dragged freely from 0 to full width.
+      width = Math.max(0, Math.round(width));
       var top = Number(options.top);
       if (!isFinite(top) || top < 0) top = 0;
-      top = Math.round(Math.min(4000, top));
+      top = Math.round(top);
       this.dockUnderlay = { merged: merged, armed: armed, width: width, top: merged ? top : 0 };
       this._applyDockUnderlayVars();
       return true;
@@ -4436,6 +4437,48 @@ window.ICON_SERVICE_PATH = null;
       }
 
       var isDark = (typeof Editor !== 'undefined' && Editor.isDarkMode && Editor.isDarkMode());
+
+      // Standalone lines & arrows (floating edges with terminal points, no endpoints).
+      if (shapeKind === 'line' || shapeKind === 'arrow' || shapeKind === 'doubleArrow' || shapeKind === 'dashedLine' ||
+          shapeKind === 'dashedArrow' || shapeKind === 'dottedArrow' || shapeKind === 'elbowArrow' || shapeKind === 'curvedArrow') {
+        var edgeSpecs = {
+          line: { style: 'edgeStyle=none;html=1;rounded=0;strokeWidth=1.8;strokeColor=#475569;endArrow=none;startArrow=none;' },
+          arrow: { style: 'edgeStyle=none;html=1;rounded=0;strokeWidth=1.8;strokeColor=#2563EB;endArrow=block;endFill=1;endSize=8;startArrow=none;' },
+          doubleArrow: { style: 'edgeStyle=none;html=1;rounded=0;strokeWidth=1.8;strokeColor=#7C3AED;startArrow=block;startFill=1;startSize=8;endArrow=block;endFill=1;endSize=8;' },
+          dashedLine: { style: 'edgeStyle=none;html=1;rounded=0;strokeWidth=1.8;strokeColor=#0D9488;dashed=1;dashPattern=6 4;endArrow=none;startArrow=none;' },
+          dashedArrow: { style: 'edgeStyle=none;html=1;rounded=0;strokeWidth=1.8;strokeColor=#D97706;dashed=1;dashPattern=6 4;endArrow=block;endFill=1;endSize=8;startArrow=none;' },
+          dottedArrow: { style: 'edgeStyle=none;html=1;rounded=0;strokeWidth=1.8;strokeColor=#DB2777;dashed=1;dashPattern=1 4;endArrow=open;endFill=0;endSize=7;startArrow=none;' },
+          elbowArrow: { style: 'edgeStyle=orthogonalEdgeStyle;html=1;rounded=1;jettySize=auto;strokeWidth=1.8;strokeColor=#4F46E5;endArrow=block;endFill=1;endSize=8;startArrow=none;', bend: 56 },
+          curvedArrow: { style: 'edgeStyle=orthogonalEdgeStyle;curved=1;html=1;rounded=1;jettySize=auto;strokeWidth=1.8;strokeColor=#059669;endArrow=block;endFill=1;endSize=8;startArrow=none;', bend: 56 }
+        };
+        var edgeSpec = edgeSpecs[shapeKind];
+        var edgeCenter = graph.getCenterInsertPoint(new mxRectangle(0, 0, 170, 56 + (edgeSpec.bend || 0)));
+        var existingEdges = graph.getChildEdges(parent) || [];
+        var cascade = (existingEdges.length % 5) * 14;
+        var sx = Math.round(edgeCenter.x - 85);
+        var sy = Math.round(edgeCenter.y - (28 + (edgeSpec.bend || 0) / 2) + cascade);
+        var tx = sx + 170;
+        var ty = sy + (edgeSpec.bend || 0);
+        var edgeGeometry = new mxGeometry();
+        edgeGeometry.relative = true;
+        edgeGeometry.setTerminalPoint(new mxPoint(sx, sy), true);
+        edgeGeometry.setTerminalPoint(new mxPoint(tx, ty), false);
+        var createdEdge = null;
+        model.beginUpdate();
+        try {
+          createdEdge = graph.insertEdge(parent, null, '', null, null, edgeSpec.style);
+          model.setGeometry(createdEdge, edgeGeometry);
+        } finally {
+          model.endUpdate();
+        }
+        if (createdEdge) {
+          this.setToolMode('select');
+          graph.setSelectionCell(createdEdge);
+          graph.scrollCellToVisible(createdEdge, false);
+        }
+        return createdEdge ? createdEdge.id : null;
+      }
+
       var presets = {
         roundedCard: {
           w: 188, h: 68, title: L('核心模块', 'Core Module'),

@@ -9,6 +9,8 @@
   --tc-secondary: var(--text-secondary, #646a73);
   --tc-tertiary: var(--text-tertiary, #8f959e);
   --tc-line: var(--divider, rgb(0 0 0 / 9%));
+  --tc-muted: color-mix(in srgb, var(--tc-ink) 18%, transparent);
+  --tc-line-strong: color-mix(in srgb, var(--tc-ink) 32%, transparent);
   --tc-hover: var(--hover-bg, rgb(0 0 0 / 4%));
   --tc-focus: var(--accent, #3370ff);
   --tc-brand: #3370ff;

@@ -16,7 +16,7 @@ import { NODE_COLORS } from './types';
 import type { Translate } from './types';
 
 type TabKey = 'home' | 'style' | 'insert' | 'view';
-type PickerKey = 'fontSize' | 'shape' | 'borderWidth' | 'borderDash' | 'fillOpacity' | 'lineWidth' | 'branchDash' | 'numbering';
+type PickerKey = 'fontSize' | 'shape' | 'borderWidth' | 'borderDash' | 'fillOpacity' | 'lineWidth' | 'branchShape' | 'branchDash' | 'numbering';
 type PaletteField = 'fill' | 'border' | 'textColor' | 'branchColor';
 type LocalMenu =
   | { id: string; kind: 'picker'; key: PickerKey; anchor: HTMLElement }
@@ -41,6 +41,16 @@ const DASHES: { value: string; zh: string; en: string }[] = [
   { value: 'solid', zh: '实线', en: 'Solid' },
   { value: 'dashed', zh: '虚线', en: 'Dashed' },
   { value: 'dotted', zh: '点线', en: 'Dotted' },
+  { value: 'dashdot', zh: '点划线', en: 'Dash-dot' },
+  { value: 'longdash', zh: '长虚线', en: 'Long Dash' },
+  { value: 'dense', zh: '短点线', en: 'Dense Dots' },
+];
+const LINE_SHAPES: { value: string; zh: string; en: string }[] = [
+  { value: 'bezier', zh: '贝塞尔曲线', en: 'Curve' },
+  { value: 'straight', zh: '直线', en: 'Straight' },
+  { value: 'elbow', zh: '直角折线', en: 'Elbow' },
+  { value: 'roundedElbow', zh: '圆角折线', en: 'Rounded Elbow' },
+  { value: 'wave', zh: '波浪线', en: 'Wave' },
 ];
 const OPACITIES = [1, 0.85, 0.7, 0.5, 0.3, 0.15];
 const NUMBERINGS: { value: string; zh: string; en: string }[] = [
@@ -100,7 +110,6 @@ export interface MindMapRibbonProps {
   onUpdateSheet: (patch: { numberingStyle?: string | null; options?: Partial<MindSheet['options']> }) => void;
   onOpenStructure: (anchor: HTMLElement, branchOnly: boolean) => void;
   onOpenTheme: (anchor: HTMLElement) => void;
-  onOpenOverflow: (anchor: HTMLElement) => void;
   onImport: (kind: 'file' | 'markdown' | 'mermaid') => void;
   onExportSvg: () => void;
   onExportXmind: () => void;
@@ -153,7 +162,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
     onExpandAll, onCollapseLevelOne, onStartLink, onAddBoundary, onAddSummary, onEditCallout,
     onOpenOrBindNote, onManageBinding, onPickImage, onRemoveImage, onSetImagePlacement, onEditTopicLink, onRemoveTopicLink,
     onUpdateTopicStyle, onUpdateSheet, onOpenStructure, onOpenTheme,
-    onOpenOverflow, onImport, onExportSvg, onExportXmind, onCopyCode, onOpenLiveCode, onRevealTopic, onSetViewMode,
+    onImport, onExportSvg, onExportXmind, onCopyCode, onOpenLiveCode, onRevealTopic, onSetViewMode,
     onZoomIn, onZoomOut, onResetZoom, onFit,
   } = props;
   const [tab, setTab] = useState<TabKey>('home');
@@ -186,6 +195,9 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
   // (parent is the root); deeper branches are tapered only when explicitly opted in.
   const tapered = Boolean(style.tapered ?? (sheet.taperedDefault && depth === 1));
   const numbering = options.numbering ? (sheet.numberingStyle || '1') : '';
+  const lineShape = options.branchLineStyle || 'bezier';
+  const lineShapeInfo = LINE_SHAPES.find(item => item.value === lineShape);
+  const lineShapeLabel = t('连线形状', 'Line Shape');
 
   const tabs: { key: TabKey; zh: string; en: string }[] = [
     { key: 'home', zh: '开始', en: 'Home' },
@@ -218,7 +230,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
   );
   const pickerTrigger = (key: PickerKey, icon: ReactNode, label: ReactNode, tip: string) => (
     <RibbonButton key={key} icon={icon} label={label} title={tip} chevron
-      expanded={menu?.id === 'picker:' + key} disabled={!editable && key !== 'numbering'}
+      expanded={menu?.id === 'picker:' + key} disabled={!editable && key !== 'numbering' && key !== 'branchShape'}
       onClick={event => toggle({ id: 'picker:' + key, kind: 'picker', key, anchor: event.currentTarget })} />
   );
 
@@ -283,6 +295,22 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
               <button key={item.value} type="button" className={'mind-rb-menu-item' + (numbering === item.value ? ' is-active' : '')}
                 onClick={() => { onUpdateSheet({ numberingStyle: item.value, options: { ...sheet.options, numbering: true } }); setMenu(null); }}>
                 <span>{t(item.zh, item.en)}</span>{numbering === item.value && <Check size={13} />}
+              </button>
+            ))}
+          </div>
+        </MapPopover>;
+      }
+      if (key === 'branchShape') {
+        return <MapPopover anchor={menu.anchor} onClose={closeMenu} label={t('连线形状', 'Branch Line Shape')}>
+          <div className="mind-rb-menu mind-rb-shape-menu">
+            {LINE_SHAPES.map(item => (
+              <button key={item.value} type="button" className={'mind-rb-menu-item' + (lineShape === item.value ? ' is-active' : '')}
+                onClick={() => { onUpdateSheet({ options: { ...sheet.options, branchLineStyle: item.value } }); setMenu(null); }}>
+                <span className="mind-rb-shape-row">
+                  <span className="mind-rb-shape-preview" aria-hidden="true"><LineShapePreview shape={item.value} /></span>
+                  <span>{t(item.zh, item.en)}</span>
+                </span>
+                {lineShape === item.value && <Check size={13} />}
               </button>
             ))}
           </div>
@@ -540,6 +568,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
       {tab === 'style' && <RibbonGroup>
         {paletteTrigger('branchColor', <GitBranch size={17} />, t('连线颜色', 'Branch Color'), t('分支连线与边框颜色', 'Branch Color'))}
         {pickerTrigger('lineWidth', <Minus size={17} />, style.lineWidth !== undefined ? `${style.lineWidth}px` : t('连线粗细', 'Branch Width'), t('分支连线粗细', 'Branch Line Width'))}
+        {pickerTrigger('branchShape', <Waypoints size={17} />, lineShape === 'bezier' ? lineShapeLabel : (lineShapeInfo ? t(lineShapeInfo.zh, lineShapeInfo.en) : lineShapeLabel), t('分支连线形状（曲线 / 直线 / 折线 / 波浪线）', 'Branch Line Shape (curve, straight, elbow, rounded, wave)'))}
         {pickerTrigger('branchDash', <MoreHorizontal size={17} />, t('连线线型', 'Branch Style'), t('分支连线线型', 'Branch Line Style'))}
         <RibbonButton icon={<GitBranch size={17} />} label={t('渐细分支', 'Tapered')} title={isRoot ? t('中心主题没有上级分支', 'The central topic has no incoming branch') : t('渐细有机分支（一级分支默认开启）', 'Tapered organic branch (on by default for level 1)')}
           active={editable && !isRoot ? tapered : undefined} disabled={!editable || isRoot} onClick={() => setStyle({ tapered: !tapered })} />
@@ -621,12 +650,7 @@ export function MindMapRibbon(props: MindMapRibbonProps) {
         <RibbonButton icon={<ChevronsDownUp size={17} />} label={t('折叠到一级', 'Level 1')} title={t('折叠到一级分支', 'Collapse to Level 1')} disabled={busy} onClick={onCollapseLevelOne} />
       </RibbonGroup>}
 
-      <button type="button" className="mind-ribbon-more" title={t('更多操作', 'More Actions')} aria-label={t('更多操作', 'More Actions')}
-        aria-expanded={props.popoverKind === 'overflow'} onClick={event => onOpenOverflow(event.currentTarget)}>
-        <MoreHorizontal size={18} />
-        <span className="mind-rb-label">{t('更多', 'More')}</span>
-      </button>
-    </div>}
+      </div>}
     {renderPopover()}
   </header>;
 }
@@ -637,6 +661,18 @@ function GrowFont() {
 
 function LayoutGridIcon() {
   return <LayoutGrid size={17} strokeWidth={1.8} aria-hidden="true" />;
+}
+
+/** Mini preview for each branch line shape offered by the line-shape picker. */
+function LineShapePreview({ shape }: { shape: string }) {
+  const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  return <svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true">
+    {shape === 'bezier' && <path d="M3 14 C 9 14, 11 4, 27 4" {...stroke} />}
+    {shape === 'straight' && <path d="M3 14 L 27 4" {...stroke} />}
+    {shape === 'elbow' && <path d="M3 14 H 15 V 4 H 27" {...stroke} />}
+    {shape === 'roundedElbow' && <path d="M3 14 H 11 Q 15 14 15 10 V 8 Q 15 4 19 4 H 27" {...stroke} />}
+    {shape === 'wave' && <path d="M3 10 C 6 3, 9 3, 12 10 S 18 17, 21 10 S 25 6, 27 7" {...stroke} />}
+  </svg>;
 }
 
 /** Mini outline preview for each topic shape offered by the shape picker. */

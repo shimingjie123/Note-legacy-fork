@@ -19,6 +19,7 @@ export interface MindMapCanvasProps {
   sheet: MindSheet;
   layout: MindSheetLayout | null;
   selectedTopicId: string | null;
+  selectedTopicIds?: readonly string[];
   editingTopicId: string | null;
   editingInitialText?: string | null;
   noteTitlesByTopicId: ReadonlyMap<string, { label: string; isDetached: boolean; isRedacted?: boolean }>;
@@ -30,6 +31,7 @@ export interface MindMapCanvasProps {
   onAddChild: (parentId: string) => void;
   onAddSibling: (targetId: string, before?: boolean) => void;
   onDeleteTopic: (topicId: string) => void;
+  onDeleteTopics?: (topicIds: string[]) => void;
   onToggleCollapse: (topicId: string) => void;
   onReparent: (sourceId: string, targetId: string, placement: 'child' | 'before' | 'after') => void;
   onOpenNoteForTopic: (topicId: string) => void;
@@ -146,19 +148,31 @@ function drawTopicShape(ctx: CanvasRenderingContext2D, node: MindLayoutNode, x: 
   return 'fillAndStroke' as const;
 }
 
-function drawEdge(ctx: CanvasRenderingContext2D, edge: MindLayoutEdge) {
+function dashPattern(dash?: string): number[] {
+  switch (dash) {
+    case 'dashed': return [6, 4];
+    case 'dotted': return [2, 4];
+    case 'dashdot': return [9, 4, 2, 4];
+    case 'longdash': return [14, 5];
+    case 'dense': return [3, 3];
+    default: return [];
+  }
+}
+
+function drawEdge(ctx: CanvasRenderingContext2D, edge: MindLayoutEdge, lineStyle = 'bezier') {
   const pts = edge.points;
   if (!pts || pts.length < 2) return;
+  const shape = lineStyle || 'bezier';
+  const dash = dashPattern(edge.dash);
   ctx.save();
   ctx.strokeStyle = edge.color || '#8c7a5b';
   ctx.fillStyle = edge.color || '#8c7a5b';
   ctx.lineWidth = Math.max(1.2, edge.width || 1.8);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  if (edge.dash === 'dashed') ctx.setLineDash([6, 4]);
-  else if (edge.dash === 'dotted') ctx.setLineDash([2, 4]);
+  if (dash.length) ctx.setLineDash(dash);
 
-  if (edge.tapered && pts.length === 4) {
+  if (edge.tapered && pts.length === 4 && shape === 'bezier' && dash.length === 0) {
     // Smooth tapered filled bezier polygon (organic branch feel)
     const [p0, c1, c2, p3] = pts;
     const steps = 16;
@@ -190,9 +204,61 @@ function drawEdge(ctx: CanvasRenderingContext2D, edge: MindLayoutEdge) {
     return;
   }
 
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  if (shape === 'straight') {
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    ctx.lineTo(last.x, last.y);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  if (shape === 'elbow' || shape === 'roundedElbow') {
+    const midX = (first.x + last.x) / 2;
+    const raw: Point[] = pts.length === 4
+      ? [first, { x: midX, y: first.y }, { x: midX, y: last.y }, last]
+      : pts;
+    const corners = raw.filter((point, index) => index === 0 || Math.hypot(point.x - raw[index - 1].x, point.y - raw[index - 1].y) > 0.5);
+    if (corners.length < 2) corners.push(last);
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x, corners[0].y);
+    if (shape === 'roundedElbow') {
+      for (let i = 1; i < corners.length - 1; i += 1) {
+        const prev = corners[i - 1], corner = corners[i], next = corners[i + 1];
+        const radius = Math.min(12, Math.hypot(corner.x - prev.x, corner.y - prev.y) / 2, Math.hypot(next.x - corner.x, next.y - corner.y) / 2);
+        ctx.arcTo(corner.x, corner.y, next.x, next.y, Math.max(1, radius));
+      }
+    } else {
+      for (let i = 1; i < corners.length - 1; i += 1) ctx.lineTo(corners[i].x, corners[i].y);
+    }
+    ctx.lineTo(corners[corners.length - 1].x, corners[corners.length - 1].y);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  if (shape === 'wave') {
+    const dx = last.x - first.x, dy = last.y - first.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const nx = -dy / length, ny = dx / length;
+    const cycles = length > 180 ? 4 : 3;
+    const amp = Math.min(7, Math.max(3, length * 0.07));
+    const steps = 36;
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      const offset = Math.sin(t * Math.PI * 2 * cycles) * amp * Math.sin(Math.PI * t);
+      ctx.lineTo(first.x + dx * t + nx * offset, first.y + dy * t + ny * offset);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
   ctx.beginPath();
-  ctx.moveTo(pts[0].x, pts[0].y);
-  if (pts.length === 4 && (edge.kind === 'bezier' || edge.kind === 'brace')) {
+  ctx.moveTo(first.x, first.y);
+  if (pts.length === 4 && (edge.kind === 'bezier' || edge.kind === 'brace' || shape === 'bezier')) {
     ctx.bezierCurveTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y, pts[3].x, pts[3].y);
   } else {
     for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
@@ -202,9 +268,9 @@ function drawEdge(ctx: CanvasRenderingContext2D, edge: MindLayoutEdge) {
 }
 
 export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>(function MindMapCanvas({
-  sheet, layout, selectedTopicId, editingTopicId, editingInitialText, noteTitlesByTopicId, linkingFromId,
+  sheet, layout, selectedTopicId, selectedTopicIds, editingTopicId, editingInitialText, noteTitlesByTopicId, linkingFromId,
   onSelectTopic, onStartEdit, onCommitEdit, onCancelEdit,
-  onAddChild, onAddSibling, onDeleteTopic, onToggleCollapse, onReparent,
+  onAddChild, onAddSibling, onDeleteTopic, onDeleteTopics, onToggleCollapse, onReparent,
   onOpenNoteForTopic, onOpenLinkForTopic, onContextMenuTopic, onCompleteLink, onCancelLink, onUndo, onRedo, onZoomChange,
 }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -240,6 +306,8 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
     if (sheet.root) walkTopics(sheet.root, t => map.set(t.id, t));
     return map;
   }, [sheet]);
+  const selectedIdSet = useMemo(() => new Set(selectedTopicIds && selectedTopicIds.length ? selectedTopicIds : selectedTopicId ? [selectedTopicId] : []), [selectedTopicIds, selectedTopicId]);
+  const branchLineStyle = sheet.options?.branchLineStyle || 'bezier';
   const topicsByIdRef = useRef(topicsById);
   topicsByIdRef.current = topicsById;
   const lastAnimatedLayoutRef = useRef<MindSheetLayout | null>(null);
@@ -568,7 +636,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
 
       // 2. Edges
       for (const edge of layout.edges ?? []) {
-        drawEdge(ctx, edge);
+        drawEdge(ctx, edge, branchLineStyle);
       }
 
       // 3. Summaries
@@ -663,7 +731,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
         const pos = interp.get(node.id) ?? { x: node.x, y: node.y };
         const x = pos.x;
         const y = pos.y;
-        const isSelected = node.id === selectedTopicId;
+        const isSelected = selectedIdSet.has(node.id);
         const isHovered = node.id === hoveredId;
         const isLinkingSrc = node.id === linkingFromId;
         const isDragging = dragState?.active && dragState.sourceId === node.id;
@@ -961,7 +1029,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
 
     rafId = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(rafId);
-  }, [layout, camera, viewport, selectedTopicId, hoveredId, editingTopicId, noteTitlesByTopicId, linkingFromId, dragState, nodesById, imageTick]);
+  }, [layout, camera, viewport, selectedTopicId, selectedIdSet, branchLineStyle, hoveredId, editingTopicId, noteTitlesByTopicId, linkingFromId, dragState, nodesById, imageTick]);
 
   const hitTest = useCallback((worldPt: Point) => {
     if (!layout) return null;
@@ -1176,8 +1244,16 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
     if (event.key === 'Tab' && selectedTopicId) { event.preventDefault(); event.stopPropagation(); onAddChild(selectedTopicId); return; }
     if (event.key === 'Enter' && selectedTopicId) { event.preventDefault(); event.stopPropagation(); onAddSibling(selectedTopicId, event.shiftKey); return; }
     if ((event.key === 'F2' || event.key === ' ') && selectedTopicId) { event.preventDefault(); event.stopPropagation(); onStartEdit(selectedTopicId); return; }
-    if ((event.key === 'Backspace' || event.key === 'Delete') && selectedTopicId && selectedTopicId !== sheet.root.id) {
-      event.preventDefault(); event.stopPropagation(); onDeleteTopic(selectedTopicId); return;
+    if ((event.key === 'Backspace' || event.key === 'Delete')) {
+      const targets = (selectedTopicIds && selectedTopicIds.length ? selectedTopicIds : selectedTopicId ? [selectedTopicId] : [])
+        .filter(id => id !== sheet.root.id);
+      if (targets.length) {
+        event.preventDefault(); event.stopPropagation();
+        if (targets.length === 1) onDeleteTopic(targets[0]);
+        else if (onDeleteTopics) onDeleteTopics(targets);
+        else onDeleteTopic(targets[0]);
+        return;
+      }
     }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault(); event.stopPropagation(); navigateArrow(event.key); return;
@@ -1186,7 +1262,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
       event.preventDefault();
       event.stopPropagation();
       if (linkingFromId) onCancelLink?.();
-      else onSelectTopic(null);
+      else { setDragState(null); onSelectTopic(null); }
       return;
     }
     if (!mod && !event.altKey && event.key.length === 1 && selectedTopicId) {

@@ -3,7 +3,9 @@ import { assertPadStore, padRequest, padStoreVersion, trackPadTask } from './pad
 
 const splitWidthKey = 'note.drawio.splitNoteWidth.v1';
 const defaultSplitWidth = 400;
-const clampSplitWidth = (value: number) => Math.min(640, Math.max(320, value));
+// The pane can be dragged freely between fully collapsed and the full stage width;
+// keep only the sanity bounds here so persisted values never go negative.
+const clampSplitWidth = (value: number) => Math.min(100000, Math.max(0, value));
 
 export interface PadSplitWidthState {
   splitWidth: number;

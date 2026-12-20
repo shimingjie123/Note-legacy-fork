@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ChevronsDownUp, ChevronsUpDown, CodeXml, Download, ExternalLink, FilePlus2, FileText, GitBranch,
+  ExternalLink, FilePlus2, FileText, GitBranch,
   ImageOff, ImagePlus, Link, Link2, Link2Off, MessageSquare,
   Pencil, Plus, SquareDashed, StickyNote, Trash2, Waypoints, X,
 } from 'lucide-react';
@@ -17,7 +17,7 @@ import { MapInlineField } from './MapObjects';
 import { MapNotePane } from './MapNotePane';
 import { MapPopover } from './MapPopover';
 import type { PopoverAnchor } from './MapPopover';
-import { MapFitSymbol, MindMapSymbol } from './MapSymbols';
+import { MindMapSymbol } from './MapSymbols';
 import { MindMapCanvas } from './MindMapCanvas';
 import type { MindMapCanvasHandle } from './MindMapCanvas';
 import { errorText, mapApi } from './mapApi';
@@ -82,7 +82,6 @@ type PopoverState =
   | { kind: 'topicLink'; anchor: PopoverAnchor; topicId: string }
   | { kind: 'color'; anchor: PopoverAnchor; topicId: string }
   | { kind: 'annotate'; anchor: PopoverAnchor; topicId: string }
-  | { kind: 'overflow'; anchor: PopoverAnchor }
   | { kind: 'context'; anchor: Point; topicId: string };
 
 function topicAsMapNode(topic: MindTopic): MapNode {
@@ -207,7 +206,11 @@ export function MindMapWorkspace({
   );
 
   const [layout, setLayout] = useState<MindSheetLayout | null>(null);
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
+  const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
+  const setSelectedTopicId = useCallback((id: string | null) => { setSelectedTopicIds(id ? [id] : []); }, []);
+  const selectedTopicId = selectedTopicIds[0] ?? null;
+  const selectedTopicIdsRef = useRef(selectedTopicIds);
+  selectedTopicIdsRef.current = selectedTopicIds;
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null);
   const [editingInitialText, setEditingInitialText] = useState<string | null>(null);
   const [openTopicId, setOpenTopicId] = useState<string | null>(null);
@@ -251,7 +254,7 @@ export function MindMapWorkspace({
 
   // Reset UI selection when switching MindMaps
   useEffect(() => {
-    setSelectedTopicId(sheet.root.id);
+    setSelectedTopicIds([sheet.root.id]);
     setEditingTopicId(null);
     setOpenTopicId(null);
     setPopover(null);
@@ -290,6 +293,29 @@ export function MindMapWorkspace({
   }, [layout, viewMode]);
 
   const isMapActive = useWorkspaceStore(s => s.section === 'map');
+
+  // Ctrl/Cmd+A selects every topic in the mind map (canvas or outline), unless the
+  // focus is inside a text field/dialog where native Select All should win.
+  useEffect(() => {
+    if (!isMapActive || masked) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'a' || event.defaultPrevented) return;
+      if (editingTopicId || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const ids = layout?.nodes.map(node => node.id) ?? [];
+      if (!ids.length) return;
+      const rootId = sheet.root.id;
+      setSelectedTopicIds([rootId, ...ids.filter(id => id !== rootId)]);
+      setEditingTopicId(null);
+      setPopover(null);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isMapActive, masked, editingTopicId, layout, sheet.root.id]);
 
   // Support "Focus Note in Map" navigation for MindMap topics too
   useEffect(() => {
@@ -455,8 +481,38 @@ export function MindMapWorkspace({
     })));
   }, [mutateSheet, run]);
 
+  const handleDeleteTopics = useCallback((topicIds: string[]) => {
+    const targets = Array.from(new Set(topicIds)).filter(id => id && id !== sheet.root.id);
+    if (!targets.length) return;
+    let fallback: string | null = null;
+    run(flush().then(() => mutateSheet(prev => {
+      let next = prev;
+      let changed = false;
+      for (const id of targets) {
+        const res = removeTopicFromSheet(next, id);
+        if (!res) continue;
+        next = res.sheet;
+        fallback = res.fallbackId;
+        changed = true;
+      }
+      return changed ? next : prev;
+    })).then(() => {
+      if (!store.current()) return;
+      setOpenTopicId(open => open && targets.includes(open) ? null : open);
+      setSelectedTopicIds(current => {
+        const remaining = current.filter(id => !targets.includes(id));
+        if (remaining.length) return remaining;
+        return fallback ? [fallback] : sheet.root.id ? [sheet.root.id] : [];
+      });
+    }));
+    setEditingTopicId(null);
+    setEditingInitialText(null);
+    setPopover(null);
+  }, [sheet.root.id, flush, mutateSheet, run, store]);
+
   const handleUpdateTopicStyle = useCallback((topicId: string, patch: MindTopicStyle | null) => {
-    run(mutateSheet(prev => updateTopicInSheet(prev, topicId, item => {
+    const targets = selectedTopicIdsRef.current.length ? selectedTopicIdsRef.current : [topicId];
+    run(mutateSheet(prev => targets.reduce((sheet, targetId) => updateTopicInSheet(sheet, targetId, item => {
       if (item.isRedacted) return item;
       if (patch === null) return { ...item, style: undefined };
       const nextStyle: Record<string, unknown> = { ...(item.style ?? {}) };
@@ -465,7 +521,7 @@ export function MindMapWorkspace({
         else nextStyle[key] = value;
       }
       return { ...item, style: nextStyle as MindTopicStyle };
-    })));
+    }), prev)));
   }, [mutateSheet, run]);
 
   const handleUpdateSheet = useCallback((patch: { numberingStyle?: string | null; options?: Partial<MindSheet['options']> }) => {
@@ -960,7 +1016,11 @@ export function MindMapWorkspace({
     undo: handleUndo,
     redo: handleRedo,
     addChild: () => handleAddChild(selectedTopicId ?? sheet.root.id),
-    remove: () => { if (selectedTopicId && selectedTopicId !== sheet.root.id) handleDeleteTopic(selectedTopicId); },
+    remove: () => {
+      const ids = selectedTopicIdsRef.current.filter(id => id !== sheet.root.id);
+      if (ids.length > 1) handleDeleteTopics(ids);
+      else if (ids.length === 1) handleDeleteTopic(ids[0]);
+    },
   };
   const maskedRef = useRef(masked);
   maskedRef.current = masked;
@@ -1044,7 +1104,7 @@ export function MindMapWorkspace({
       onAddChild={handleAddChild}
       onAddSibling={handleAddSibling}
       onAddParent={handleAddParent}
-      onDeleteTopic={handleDeleteTopic}
+      onDeleteTopic={topicId => { if (selectedTopicIdsRef.current.length > 1) handleDeleteTopics(selectedTopicIdsRef.current); else handleDeleteTopic(topicId); }}
       onToggleCollapse={handleToggleCollapse}
       onExpandAll={handleExpandAll}
       onCollapseLevelOne={handleCollapseLevelOne}
@@ -1067,7 +1127,6 @@ export function MindMapWorkspace({
       onUpdateSheet={handleUpdateSheet}
       onOpenStructure={(anchor, branchOnly) => togglePopover({ kind: 'structure', anchor, branchOnly })}
       onOpenTheme={anchor => togglePopover({ kind: 'theme', anchor })}
-      onOpenOverflow={anchor => togglePopover({ kind: 'overflow', anchor })}
       onImport={openImport}
       onExportSvg={() => { run(exportSvg()); }}
       onExportXmind={() => { run(exportXmind()); }}
@@ -1141,6 +1200,7 @@ export function MindMapWorkspace({
           sheet={sheet}
           layout={layout}
           selectedTopicId={selectedTopicId}
+          selectedTopicIds={selectedTopicIds}
           editingTopicId={editingTopicId}
           editingInitialText={editingInitialText}
           noteTitlesByTopicId={noteTitlesByTopicId}
@@ -1157,6 +1217,7 @@ export function MindMapWorkspace({
           onAddChild={handleAddChild}
           onAddSibling={handleAddSibling}
           onDeleteTopic={handleDeleteTopic}
+          onDeleteTopics={handleDeleteTopics}
           onToggleCollapse={handleToggleCollapse}
           onReparent={handleReparent}
           onOpenNoteForTopic={handleOpenOrBindTopicNote}
@@ -1378,33 +1439,7 @@ export function MindMapWorkspace({
       </MapPopover>
     )}
 
-    {/* Header Overflow Menu */}
-    {!masked && popover?.kind === 'overflow' && (
-      <MapPopover anchor={popover.anchor} onClose={() => setPopover(null)} label={t('脑图菜单', 'Mind Map Menu')}>
-        <button className="map-menu-row" onClick={() => { setPopover(null); run(openLiveCode('markdown')); }}><CodeXml size={14} /><span>{t('实时代码编辑 (Markdown / Mermaid)…', 'Live Code (Markdown / Mermaid)…')}</span></button>
-        <div className="map-menu-divider" />
-        <button className="map-menu-row" onClick={() => { setPopover(null); run(exportXmind()); }}><Download size={14} /><span>{t('导出为 .xmind 文件', 'Export .xmind')}</span></button>
-        <button className="map-menu-row" onClick={() => { setPopover(null); run(exportSvg()); }}><Download size={14} /><span>{t('导出为 .svg 矢量图', 'Export .svg')}</span></button>
-        <div className="map-menu-divider" />
-        <button className="map-menu-row" onClick={() => {
-          run(mutateSheet(prev => ({ ...prev, root: mapTopicTree(prev.root, item => ({ ...item, collapsed: false })) })));
-          setPopover(null);
-        }}><ChevronsUpDown size={14} /><span>{t('展开全部分支', 'Expand All')}</span></button>
-        <button className="map-menu-row" onClick={() => {
-          run(mutateSheet(prev => ({
-            ...prev,
-            root: {
-              ...prev.root,
-              collapsed: false,
-              children: prev.root.children.map(c => ({ ...c, collapsed: c.children.length > 0 })),
-            },
-          })));
-          setPopover(null);
-        }}><ChevronsDownUp size={14} /><span>{t('折叠至一级分支', 'Collapse to Level 1')}</span></button>
-        <button className="map-menu-row" onClick={() => { canvasRef.current?.fit(); setPopover(null); }}><MapFitSymbol size={18} /><span>{t('适应画布', 'Fit to View')}</span></button>
-      </MapPopover>
-    )}
-
+    
     {/* Callout Editor Dialog */}
     {!masked && calloutTarget && (
       <MapDialog title={t('编辑标注气泡', 'Edit Callout')} className="mind-callout-dialog" onClose={() => setCalloutTarget(null)} busy={busy}>

@@ -434,6 +434,7 @@
   pointer-events: auto;
   background: var(--pad-panel);
 }
+.pad-dock-vresizer { display: none; }
 .pad-stage.is-drawer-merged .pad-shape-dock-body {
   flex: 0 1 auto;
   max-height: min(46%, 440px);
@@ -442,6 +443,33 @@
   border-bottom: .5px solid var(--pad-line);
   overscroll-behavior: contain;
 }
+/* Horizontal splitter between the quick shape library and the merged full stencil
+   sidebar below it: drag up/down freely from 0 to the available stage height. */
+.pad-stage.is-drawer-merged .pad-dock-vresizer {
+  display: block;
+  flex: 0 0 10px;
+  position: relative;
+  pointer-events: auto;
+  cursor: row-resize;
+  background: var(--pad-panel);
+  border-bottom: .5px solid var(--pad-line);
+  touch-action: none;
+  outline: none;
+}
+.pad-stage.is-drawer-merged .pad-dock-vresizer::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 3px;
+  border-radius: 3px;
+  transform: translate(-50%, -50%);
+  background: var(--pad-line-strong, var(--pad-line));
+  transition: background .14s ease, width .14s ease;
+}
+.pad-stage.is-drawer-merged .pad-dock-vresizer:hover::after,
+.pad-stage.is-drawer-merged .pad-dock-vresizer:focus-visible::after { width: 48px; background: var(--pad-accent, #c68a12); }
 /* Narrow/overlay stage: the dock already floats over the left edge of the
    iframe, so the iframe stays put and the native column lines up underneath. */
 .pad-workspace.pad-dock-overlay .pad-stage.is-drawer-merged .pad-canvas-area { margin-left: 0; }

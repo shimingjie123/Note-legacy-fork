@@ -96,30 +96,43 @@ fn render_sheet(
             svg.push_str(&format!("<polyline points=\"{coords}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n"));
         }
     }
+    let branch_line_style = sheet.options.native_fields.get("branchLineStyle")
+        .and_then(|value| value.as_str()).unwrap_or("bezier");
     for path in &geometry.connections {
         let e=&layout.edges[path.edge_index];
         let Some(first) = path.points.first() else {
             continue;
         };
         let color = paint(&e.color, ink);
-        if e.tapered && dash(&e.dash).is_empty() {
+        let dash_attr = dash(&e.dash);
+        if branch_line_style == "bezier" && e.tapered && dash_attr.is_empty() {
             if let Some(outline) = tapered_branch(e) {
                 svg.push_str(&format!("<path d=\"{outline}\" fill=\"{color}\"/>\n"));
                 continue;
             }
         }
-        let mut d = format!("M {} {}", first.x, first.y);
-        if path.kind == "cubic" && path.points.len() == 4 {
-            d.push_str(" C");
-            for p in &path.points[1..] {
-                d.push_str(&format!(" {} {}", p.x, p.y));
-            }
+        let last = path.points.last().unwrap_or(first);
+        let d = if branch_line_style == "straight" {
+            format!("M {} {} L {} {}", first.x, first.y, last.x, last.y)
+        } else if branch_line_style == "elbow" || branch_line_style == "roundedElbow" {
+            elbow_path(first, last, branch_line_style == "roundedElbow")
+        } else if branch_line_style == "wave" {
+            wave_path(first, last)
         } else {
-            for p in &path.points[1..] {
-                d.push_str(&format!(" L {} {}", p.x, p.y));
+            let mut d = format!("M {} {}", first.x, first.y);
+            if path.kind == "cubic" && path.points.len() == 4 {
+                d.push_str(" C");
+                for p in &path.points[1..] {
+                    d.push_str(&format!(" {} {}", p.x, p.y));
+                }
+            } else {
+                for p in &path.points[1..] {
+                    d.push_str(&format!(" L {} {}", p.x, p.y));
+                }
             }
-        }
-        svg.push_str(&format!("<path d=\"{d}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"{}\" {} stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n",e.width,dash(&e.dash)));
+            d
+        };
+        svg.push_str(&format!("<path d=\"{d}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"{}\" {} stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n",e.width,dash_attr));
     }
     for r in &layout.relationships {
         let color = paint(&r.line_color, ink);
@@ -481,8 +494,50 @@ fn dash(style: &str) -> &'static str {
     match style {
         "dash" | "dashed" => "stroke-dasharray=\"6 4\"",
         "dot" | "dotted" => "stroke-dasharray=\"1 3\"",
+        "dashdot" => "stroke-dasharray=\"9 4 2 4\"",
+        "longdash" => "stroke-dasharray=\"14 5\"",
+        "dense" => "stroke-dasharray=\"3 3\"",
         _ => "",
     }
+}
+
+fn elbow_path(first: &crate::Point2D, last: &crate::Point2D, rounded: bool) -> String {
+    let mid_x = (first.x + last.x) / 2.0;
+    let dx = (last.x - first.x).abs();
+    let dy = (last.y - first.y).abs();
+    if rounded && dx > 4.0 && dy > 4.0 {
+        let r = 10.0_f64.min(dx / 2.0).min(dy / 2.0);
+        let sx = if last.x >= first.x { 1.0 } else { -1.0 };
+        let sy = if last.y >= first.y { 1.0 } else { -1.0 };
+        return format!(
+            "M {} {} L {} {} Q {} {} {} {} L {} {} Q {} {} {} {} L {} {}",
+            first.x, first.y,
+            mid_x - sx * r, first.y,
+            mid_x, first.y, mid_x, first.y + sy * r,
+            mid_x, last.y - sy * r,
+            mid_x, last.y, mid_x + sx * r, last.y,
+            last.x, last.y
+        );
+    }
+    format!("M {} {} L {} {} L {} {} L {} {}", first.x, first.y, mid_x, first.y, mid_x, last.y, last.x, last.y)
+}
+
+fn wave_path(first: &crate::Point2D, last: &crate::Point2D) -> String {
+    let dx = last.x - first.x;
+    let dy = last.y - first.y;
+    let length = (dx * dx + dy * dy).sqrt().max(1.0);
+    let nx = -dy / length;
+    let ny = dx / length;
+    let cycles = if length > 180.0 { 4.0 } else { 3.0 };
+    let amp = (length * 0.07).clamp(3.0, 7.0);
+    let steps = 28;
+    let mut d = format!("M {} {}", first.x, first.y);
+    for i in 1..=steps {
+        let t = i as f64 / steps as f64;
+        let offset = (t * std::f64::consts::PI * 2.0 * cycles).sin() * amp * (std::f64::consts::PI * t).sin();
+        d.push_str(&format!(" L {} {}", first.x + dx * t + nx * offset, first.y + dy * t + ny * offset));
+    }
+    d
 }
 
 fn paint<'a>(input: &'a str, fallback: &'a str) -> &'a str {

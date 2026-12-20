@@ -70,6 +70,24 @@ export function resolveTypography(settings: TypographySettings = {}): EditorTypo
   };
 }
 
+/** CSS custom properties consumed by `.ax-note-editor` for a given font size + zoom. */
+export function editorTypographyVars(settings: TypographySettings = {}): Record<string, string> {
+  const metrics = resolveTypography(settings);
+  const pixel = (value: number) => value + 'px';
+  return {
+    '--ax-editor-body-size': pixel(metrics.body), '--ax-editor-title-size': pixel(metrics.title), '--ax-editor-heading-size': pixel(metrics.heading),
+    '--ax-editor-subheading-size': pixel(metrics.subheading),
+    '--ax-editor-heading4-size': pixel(metrics.heading4), '--ax-editor-heading5-size': pixel(metrics.heading5),
+    '--ax-editor-heading6-size': pixel(metrics.heading6), '--ax-editor-mono-size': pixel(metrics.mono),
+    '--ax-editor-zoom': String(metrics.zoomScale), '--ax-editor-scale': String(metrics.scale),
+    '--ax-editor-indent': pixel(metrics.indentStep), '--ax-editor-mono-indent': pixel(metrics.monoIndentStep),
+    '--ax-editor-check-leading': pixel(metrics.checklistLeading), '--ax-editor-checkbox': pixel(metrics.checkboxSize), '--ax-editor-marker-gap': pixel(metrics.markerGap),
+    '--ax-editor-checklist-inset': pixel(metrics.checklistIndent), '--ax-editor-bullet-inset': pixel(metrics.bulletIndent),
+    '--ax-editor-number-inset': pixel(metrics.numberedIndent), '--ax-editor-quote-inset': pixel(metrics.quoteIndent), '--ax-editor-mono-inset': pixel(metrics.monoIndent),
+    '--ax-editor-line-space': pixel(metrics.lineSpacing), '--ax-editor-heading-space': pixel(metrics.headingLineSpacing), '--ax-editor-mono-space': pixel(metrics.monoLineSpacing),
+  };
+}
+
 /** SidebarStore.uiZoomScale constrains chrome independently of rich text. */
 function interfaceScale(zoomScale: number): number {
   return Math.min(1.5, Math.max(0.8, zoomScale));
@@ -148,20 +166,14 @@ export function resolveSidebarMetrics(options: SidebarMetricOptions = {}): Sideb
   const availableWidth = options.availableWidth;
   const viewport = availableWidth !== undefined && Number.isFinite(availableWidth) && availableWidth > 0
     ? availableWidth : undefined;
-  const narrowCanvas = viewport !== undefined && viewport < 1040 && options.isCanvas === true;
-  // Keep a usable floor (files/rows stay legible) while letting the sidebar shrink
-  // freely towards the left edge, like WPS / Feishu / VS Code side panels.
-  const zoomedMin = Math.round((narrowCanvas ? 160 : 176) * Math.min(1.25, widthFactor));
-  const zoomedMax = Math.round(640 * Math.min(1.25, widthFactor));
-  const minWidth = viewport !== undefined
-    ? Math.min(zoomedMin, Math.max(150, Math.floor(viewport - railWidth - 2 - 360)))
-    : zoomedMin;
-  const roomForPanel = viewport !== undefined
-    ? (narrowCanvas ? Math.floor(viewport * 0.30) : viewport - railWidth - 2 - 360)
-    : zoomedMax;
-  const maxWidth = Math.max(minWidth, Math.min(zoomedMax, Math.floor(roomForPanel)));
+  // No artificial minimum/maximum distance: the sidebar can be dragged freely from
+  // fully collapsed up to the remaining viewport width.
+  const minWidth = 0;
+  const maxWidth = viewport !== undefined
+    ? Math.max(0, Math.floor(viewport - railWidth - 2))
+    : 100000;
   const preferred = options.persistedWidth ?? 286;
-  const savedWidth = Number.isFinite(preferred) && preferred > 0 ? preferred : 286;
+  const savedWidth = Number.isFinite(preferred) && preferred >= 0 ? preferred : 286;
   const rawWidth = Math.round(savedWidth * widthFactor);
   return { railWidth, widthFactor, minWidth, maxWidth, width: Math.min(Math.max(rawWidth, minWidth), maxWidth) };
 }

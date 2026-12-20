@@ -51,6 +51,9 @@ export function ResizableSplitPane({
   storageKey, defaultRatio = 0.46, minFirst = 240, minSecond = 260,
   className, firstClassName, secondClassName, label, hint, first, second,
 }: ResizableSplitPaneProps) {
+  // minFirst / minSecond are kept for API compatibility but ignored: panes can be
+  // dragged freely from fully collapsed to the full available width.
+  void minFirst; void minSecond;
   const [saved, setSaved] = useState<number | null>(() => readStoredWidth(storageKey));
   const [live, setLive] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -68,10 +71,9 @@ export function ResizableSplitPane({
   }, [storageKey]);
 
   const clamp = useCallback((value: number, available = latest.current.containerWidth) => {
-    const { minFirst: minA, minSecond: minB } = latest.current;
-    if (available <= 0) return Math.round(Math.max(minA, value));
-    const maximum = Math.max(minA, Math.round(available - minB - HANDLE_SIZE));
-    return Math.round(Math.min(maximum, Math.max(minA, value)));
+    if (available <= 0) return Math.max(0, Math.round(value));
+    const maximum = Math.max(0, Math.round(available - HANDLE_SIZE));
+    return Math.round(Math.min(maximum, Math.max(0, value)));
   }, []);
 
   useLayoutEffect(() => {
@@ -132,8 +134,8 @@ export function ResizableSplitPane({
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     const total = latest.current.containerWidth;
-    const maximum = Math.max(latest.current.minFirst, Math.round(total - latest.current.minSecond - HANDLE_SIZE));
-    active.live = Math.round(Math.min(maximum, Math.max(latest.current.minFirst, active.startWidth + event.clientX - active.startX)));
+    const maximum = Math.max(0, Math.round(total - HANDLE_SIZE));
+    active.live = Math.round(Math.min(maximum, Math.max(0, active.startWidth + event.clientX - active.startX)));
     if (frame.current === null) frame.current = requestAnimationFrame(() => {
       frame.current = null;
       const current = drag.current;
@@ -147,11 +149,11 @@ export function ResizableSplitPane({
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const width = currentWidth();
-    const maximum = Math.max(minFirst, Math.round(containerWidth - minSecond - HANDLE_SIZE));
+    const maximum = Math.max(0, Math.round(containerWidth - HANDLE_SIZE));
     let next: number | null = null;
     if (event.key === 'ArrowLeft') next = width - 16;
     else if (event.key === 'ArrowRight') next = width + 16;
-    else if (event.key === 'Home') next = minFirst;
+    else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = maximum;
     else if (event.key === 'Enter') { commit(null); event.preventDefault(); return; }
     if (next === null) return;
@@ -163,12 +165,12 @@ export function ResizableSplitPane({
   const firstStyle: CSSProperties = effectiveWidth !== null
     ? { flexBasis: `${effectiveWidth}px` }
     : { flexBasis: `${Math.round(defaultRatio * 1000) / 10}%` };
-  const maximum = Math.max(minFirst, Math.round(containerWidth - minSecond - HANDLE_SIZE));
+  const maximum = Math.max(0, Math.round(containerWidth - HANDLE_SIZE));
 
   return <div ref={containerRef} className={'ax-split-container' + (className ? ` ${className}` : '')}>
     <div ref={firstRef} className={'ax-split-pane is-first' + (firstClassName ? ` ${firstClassName}` : '')} style={firstStyle}>{first}</div>
     <div className={'ax-split-handle' + (dragging ? ' is-dragging' : '')} role="separator" aria-orientation="vertical"
-      aria-label={label} aria-valuemin={minFirst} aria-valuemax={maximum} aria-valuenow={effectiveWidth ?? undefined}
+      aria-label={label} aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={effectiveWidth ?? undefined}
       tabIndex={0} title={hint || label} data-dragging={dragging || undefined}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
       onPointerCancel={event => finishDrag(event.pointerId)}

@@ -9,11 +9,30 @@ export function ResizableSplit({ visible = true, narrow = false, minimum, maximu
   handleClass: string; paneClass: string; label: string; onCommit: (width: number) => void; children: ReactNode;
 }) {
   const [preview, setPreview] = useState<number | null>(null);
+  // `minimum` / `maximum` props are legacy hints; the handle can freely travel from 0
+  // up to the available host width instead of a fixed minimum/maximum distance.
+  void minimum; void maximum;
+  const [hostWidth, setHostWidth] = useState(0);
+  const handleRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; width: number; next: number } | null>(null);
   const frame = useRef<number | null>(null);
   const keyboard = useRef<number | null>(null);
-  const clamp = (width: number) => Math.max(minimum, Math.min(maximum, width));
+  const maxAllowed = hostWidth > 0 ? Math.max(0, Math.round(hostWidth - 8)) : Math.max(0, Math.round(maximum));
+  const clamp = (width: number) => Math.round(Math.max(0, Math.min(maxAllowed, width)));
   const width = clamp(preview ?? savedWidth);
+  useLayoutEffect(() => {
+    const host = handleRef.current?.parentElement;
+    if (!host) return;
+    const measure = () => {
+      const next = Math.floor(host.clientWidth);
+      if (next > 0) setHostWidth(previous => previous === next ? previous : next);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [visible, narrow]);
   const cancelFrame = () => {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
@@ -47,10 +66,13 @@ export function ResizableSplit({ visible = true, narrow = false, minimum, maximu
     return cancelFrame;
   }, [visible, narrow]);
   return <>
-    {visible && !narrow && <div className={handleClass} role="separator" aria-orientation="vertical"
-      aria-label={label} aria-valuemin={minimum} aria-valuemax={maximum} aria-valuenow={width} tabIndex={0}
+    {visible && !narrow && <div ref={handleRef} className={handleClass} role="separator" aria-orientation="vertical"
+      aria-label={label} aria-valuemin={0} aria-valuemax={maxAllowed} aria-valuenow={width} tabIndex={0}
       onKeyDown={event => {
-        if (drag.current || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+        if (drag.current) return;
+        if (event.key === 'Home') { event.preventDefault(); commit(0); return; }
+        if (event.key === 'End') { event.preventDefault(); commit(maxAllowed); return; }
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
         keyboard.current = clamp((keyboard.current ?? width) + (event.key === 'ArrowLeft' ? 16 : -16));
         setPreview(keyboard.current);

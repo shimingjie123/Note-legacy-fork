@@ -516,7 +516,7 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
   // SwiftUI allocates the bounded DSL pane before giving the remaining width to the canvas.
   const inlineCodeWidth = Math.min(460, Math.max(260, (width - 0.5) / 2));
   const stageWidth = width - (codeVisible && state.diagram && !unavailable && width >= 780 ? inlineCodeWidth + 0.5 : 0);
-  const splitMaximum = Math.min(640, Math.max(320, stageWidth - 389), Math.max(320, stageWidth * 0.45));
+  const splitMaximum = Math.max(0, stageWidth);
   const narrow = stageWidth < 760;
   const floating = state.floatingNote;
   const mainNoteId = noteVisible ? state.noteId : floating?.noteId ?? null;
@@ -566,13 +566,15 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
     const panel = stageEl.querySelector<HTMLElement>(':scope > .pad-shape-dock');
     const head = panel?.querySelector<HTMLElement>('.pad-shape-dock-head') ?? null;
     const dockBody = panel?.querySelector<HTMLElement>('.pad-shape-dock-body') ?? null;
+    const dockVResizer = panel?.querySelector<HTMLElement>('.pad-dock-vresizer') ?? null;
     if (!panel || !head || !dockBody) return;
     let raf = 0;
     let last = { width: 0, top: 0, sent: false };
     const measure = () => {
       raf = 0;
       const width = Math.round(panel.getBoundingClientRect().width);
-      const top = Math.round(head.getBoundingClientRect().height + dockBody.getBoundingClientRect().height);
+      const resizerHeight = dockVResizer ? dockVResizer.getBoundingClientRect().height : 0;
+      const top = Math.round(head.getBoundingClientRect().height + dockBody.getBoundingClientRect().height + resizerHeight);
       stageEl.style.setProperty('--pad-dock-w', `${width}px`);
       if (last.sent && width === last.width && top === last.top) return;
       last = { width, top, sent: true };

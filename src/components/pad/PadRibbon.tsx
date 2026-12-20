@@ -472,6 +472,10 @@ export function PadRibbon(props: PadRibbonProps) {
           {PAD_STENCIL_GROUPS[2].items.filter(([kind]) => kind !== 'smartEdge').map(([kind, zh, en]) => <RibbonButton key={kind} icon={<span className="pad-rb-glyph"><StencilGlyph kind={kind} /></span>}
             label={t(zh, en)} title={t(zh, en)} disabled={disabled} onClick={() => shape(kind)} />)}
         </RibbonGroup>
+        <RibbonGroup caption={t('线条与箭头', 'Lines & Arrows')}>
+          {PAD_STENCIL_GROUPS[3].items.map(([kind, zh, en]) => <RibbonButton key={kind} icon={<span className="pad-rb-glyph"><StencilGlyph kind={kind} /></span>}
+            label={t(zh, en)} title={t(zh, en)} disabled={disabled} onClick={() => shape(kind)} />)}
+        </RibbonGroup>
       </>}
 
       {tab === 'page' && <>

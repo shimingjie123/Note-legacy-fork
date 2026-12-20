@@ -15,6 +15,7 @@ import { TrashView } from './components/notes/TrashView';
 import { TemplatesDialog } from './components/notes/TemplatesDialog';
 import { PasswordDialog } from './components/notes/PasswordDialog';
 import { ConfirmDialog } from './components/common/Dialog';
+import { FreehandOverlay } from './components/common/FreehandOverlay';
 import { useLanguage } from './components/common/useLanguage';
 import { items, message, record, text } from './components/common/models';
 import { checkForAppUpdate, request } from './api';
@@ -85,6 +86,8 @@ function WorkspaceApp() {
   const [width, setWidth] = useState(window.innerWidth);
   const sidebarHost = useRef<HTMLElement>(null);
   const [discardDraft, setDiscardDraft] = useState(false);
+  const [penMode, setPenMode] = useState(false);
+  const penScopeKey = `${section}:${section === 'notes' && app.sessionNoteId ? app.sessionNoteId : selectedId ?? 'default'}`;
   const drag = useRef<{ pointerId: number; startX: number; startWidth: number; live?: number } | null>(null);
   const [artboardMounted, setArtboardMounted] = useState(section === 'artboard');
   const [mapMounted, setMapMounted] = useState(section === 'map');
@@ -104,9 +107,8 @@ function WorkspaceApp() {
     observer.observe(node); return () => observer.disconnect();
   }, []);
   const metrics = resolveSidebarMetrics({ zoomScale: preferences.value.zoomScale, availableWidth: width, isCanvas: section === 'artboard' || section === 'map' || section === 'graph', persistedWidth: state.sidebarWidth });
-  // The sidebar can always be dragged down to its minimum width (176px at 100% zoom),
-  // regardless of how large the rest of the layout is.
-  const minWidth = Math.min(metrics.maxWidth, Math.round(WORKSPACE_LAYOUT.sidebarMinimum * metrics.widthFactor));
+  // Free resize range: 0 up to the remaining viewport width (no fixed distance limit).
+  const minWidth = 0;
   const clampWidth = (value: number) => Math.round(Math.max(minWidth, Math.min(metrics.maxWidth, value)));
   const sidebarVisible = state.sidebarVisible && !state.focusMode;
   const cancelResize = useCallback(() => {
@@ -122,7 +124,7 @@ function WorkspaceApp() {
   const persistSidebarWidth = (width: number) => {
     // Save the unscaled preference only when the visible divider actually moved.
     if (width === metrics.width) return;
-    const sidebarWidth = Math.min(WORKSPACE_LAYOUT.sidebarMaximum, Math.max(WORKSPACE_LAYOUT.sidebarMinimum, Math.round(width / metrics.widthFactor)));
+    const sidebarWidth = Math.max(0, Math.round(width / metrics.widthFactor));
     if (sidebarWidth === state.sidebarWidth) return;
     state.setSidebarWidth(sidebarWidth);
     app.run(() => preferences.update({ sidebarWidth }));
@@ -147,8 +149,8 @@ function WorkspaceApp() {
   const toggleInspector = () => app.run(() => dispatchWorkspaceCommand('view.inspector'));
   const remaining = width - (state.focusMode ? 0 : metrics.railWidth) - (sidebarVisible ? metrics.width : 0);
   const inspectorScale = metrics.widthFactor;
-  const inspectorMin = Math.round(WORKSPACE_LAYOUT.inspectorMinimum * Math.min(1.2, inspectorScale));
-  const inspectorMax = Math.max(inspectorMin, Math.min(Math.round(WORKSPACE_LAYOUT.inspectorMaximum * Math.min(1.2, inspectorScale)), remaining - 480));
+  const inspectorMin = 0;
+  const inspectorMax = Math.max(0, Math.floor(remaining));
   const clampInspector = (value: number) => Math.round(Math.max(inspectorMin, Math.min(inspectorMax, value)));
   const inspectorWidth = dockInspector
     ? clampInspector(state.inspectorWidth * inspectorScale)
@@ -161,7 +163,7 @@ function WorkspaceApp() {
     if (!dockInspector || !inspectorVisible) cancelInspectorResize();
   }, [dockInspector, inspectorVisible, cancelInspectorResize]);
   const persistInspectorWidth = (value: number) => {
-    const stored = Math.min(WORKSPACE_LAYOUT.inspectorMaximum, Math.max(WORKSPACE_LAYOUT.inspectorMinimum, Math.round(value / inspectorScale)));
+    const stored = Math.max(0, Math.round(value / inspectorScale));
     if (stored === state.inspectorWidth) return;
     state.setInspectorWidth(stored);
     app.run(() => preferences.update({ inspectorWidth: stored }));
@@ -215,7 +217,7 @@ function WorkspaceApp() {
       event.preventDefault();
     }}>
     <WindowTitleBar section={section} viewMode={app.viewMode} language={preferences.value.language} focusMode={state.focusMode} sidebarVisible={sidebarVisible} inspectorVisible={section === 'artboard' ? padSplitVisible : inspectorVisible} />
-    <Toolbar sidebarVisible={sidebarVisible} inspectorVisible={section === 'artboard' ? padSplitVisible : inspectorVisible} canEdit={editingEnabled} showEditorTools={showEditor && (section !== 'tags' || !!session.note)} showInspectorToggle={section === 'artboard' || inspectorApplicable} showNewNote={section !== 'pages' || !sidebarVisible} readOnlyMode={readOnlyMode} canToggleReadOnly={canEdit} onToggleReadOnly={() => setReadOnlyMode(value => !value)} zoomScale={preferences.value.zoomScale} searchOpen={state.isGlobalSearchOpen} searchQuery={activeQuery} searchCount={scopedNoteSearchIds?.size ?? 0} onClearSearch={() => setSearchQuery('')} canGoBack={state.canNavigateBack} nodeFlowLabel={nodeFlowOrigin ? nodeFlowDisplayLabel(nodeFlowOrigin) || t('节点流图', 'Node Flow') : undefined} onSidebar={app.toggleSidebar} onInspector={toggleInspector} onBack={app.goBack} onNew={() => app.run(() => app.create('notes'))} onSearch={app.toggleSearch} onEditorCommand={app.command} onConvertToPage={() => app.run(app.noteActions.convertToPage)} onCompileToPad={() => app.run(app.noteActions.compileToPad)} canConvertToPage={editingEnabled && !session.note?.isLocked && !session.revalidatingMask} moreItems={more} />
+    <Toolbar sidebarVisible={sidebarVisible} inspectorVisible={section === 'artboard' ? padSplitVisible : inspectorVisible} canEdit={editingEnabled} showEditorTools={showEditor && (section !== 'tags' || !!session.note)} showInspectorToggle={section === 'artboard' || inspectorApplicable} showNewNote={section !== 'pages' || !sidebarVisible} readOnlyMode={readOnlyMode} canToggleReadOnly={canEdit} onToggleReadOnly={() => setReadOnlyMode(value => !value)} penMode={penMode} onTogglePen={() => setPenMode(value => !value)} zoomScale={preferences.value.zoomScale} searchOpen={state.isGlobalSearchOpen} searchQuery={activeQuery} searchCount={scopedNoteSearchIds?.size ?? 0} onClearSearch={() => setSearchQuery('')} canGoBack={state.canNavigateBack} nodeFlowLabel={nodeFlowOrigin ? nodeFlowDisplayLabel(nodeFlowOrigin) || t('节点流图', 'Node Flow') : undefined} onSidebar={app.toggleSidebar} onInspector={toggleInspector} onBack={app.goBack} onNew={() => app.run(() => app.create('notes'))} onSearch={app.toggleSearch} onEditorCommand={app.command} onConvertToPage={() => app.run(app.noteActions.convertToPage)} onCompileToPad={() => app.run(app.noteActions.compileToPad)} canConvertToPage={editingEnabled && !session.note?.isLocked && !session.revalidatingMask} moreItems={more} />
     <div className="ax-workspace ax-shell-client">
       {!state.focusMode && <div className="ax-rail-host" inert={drawerOpen} style={{ width: metrics.railWidth }} data-workspace-focus="sidebar"><ActivityRail section={section} sidebarExpanded={sidebarVisible} onSectionChange={app.selectRail} onSettings={app.openSettings} updateVersion={updateVersion} revision={state.revision} /></div>}
       <aside ref={sidebarHost} className="ax-sidebar-host" hidden={!sidebarVisible} inert={!sidebarVisible || drawerOpen} aria-hidden={!sidebarVisible} style={{ '--ax-sidebar-width': `${metrics.width}px` } as CSSProperties} data-workspace-focus="sidebar"><Sidebar library={library} onLibraryChange={setLibrary} section={section} attachmentKind={app.filter.attachmentKind ?? null} selectedId={selectedId} revision={state.revision} onSelect={app.onOpen} onReserveSectionIntent={app.reserveSectionIntent} onSectionChange={app.changeSection} onChanged={state.refresh} onError={app.onError} onNotice={app.notify} onFilterChange={app.setFilter} onBeforeMutation={app.beforeMutation} onCreationDestinationChange={app.setCreationDestination} onVisibleNotesChange={app.setVisibleNoteIds} defaultSort={preferences.value.defaultSort} sortDirection={preferences.value.sortDirection} newNoteStartsWith={preferences.value.newNoteStartsWith} noteQuery={searchQuery} noteSearchIds={noteSearchIds} onNoteQueryChange={setSearchQuery} onNoteDestinationChange={setNotesDestination} /></aside>
@@ -296,6 +298,7 @@ function WorkspaceApp() {
         }} />}
       {panel.present && <aside ref={inspectorHost} tabIndex={drawerOpen ? -1 : undefined} data-workspace-focus="sidebar" aria-label={t('检查器', 'Inspector')} className={`ax-inspector-host${dockInspector ? '' : ' ax-inspector-drawer'}`} style={{ '--inspector-width': inspectorWidth + 'px' } as CSSProperties}
         data-closing={panel.closing || undefined} inert={panel.closing} aria-hidden={panel.closing} onAnimationEnd={panel.finishExit}>{inspector}</aside>}
+      <FreehandOverlay active={penMode} scopeKey={penScopeKey} onClose={() => setPenMode(false)} />
     </div>
     {search.present && <GlobalSearch initialQuery={activeQuery} folderId={app.searchFolderId} onClose={() => state.setGlobalSearchOpen(false)} onOpen={app.onOpen} onNew={(kind) => app.run(() => app.create(kind))} onShortcuts={() => app.setShortcutsOpen(true)} onInspector={toggleInspector} closing={search.closing} onExit={search.finishExit} />}
     {app.settingsOpen && <SettingsPanel onImportFiles={app.importFiles} onImportFolder={app.importFolder} authentication={app.authentication} value={preferences.value} error={preferences.error} onChange={preferences.update} onClose={app.closeSettings} onChanged={state.refresh} onNotice={app.notify} onBeforeMutation={app.beforeMutation} onReload={preferences.reload} />}

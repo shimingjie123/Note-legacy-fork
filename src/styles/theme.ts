@@ -53,7 +53,7 @@ export function effectiveAccentColor(theme: ThemePreference, userAccent: string)
   return themeAccent(theme) ?? userAccent;
 }
 
-export { applyTypography, resolveTypography, resolveSidebarMetrics } from './typography';
+export { applyTypography, editorTypographyVars, resolveTypography, resolveSidebarMetrics } from './typography';
 export type { TypographySettings, EditorTypography, SidebarMetricOptions, SidebarMetrics } from './typography';
 export {
   EDITOR_TEXT_COLORS, EDITOR_HIGHLIGHTS, FOLDER_COLOR_SWATCHES,
