@@ -245,12 +245,16 @@ export async function savePagePdf(id: string, title: string): Promise<boolean> {
   return true;
 }
 
+export async function importNoteFolderPath(path: string, parentFolderId?: string): Promise<Record<string, unknown>> {
+  const convertedDocuments = await decodeRichTextFolder(path);
+  return record(await request('note.importFolder', { path, convertedDocuments, ...(parentFolderId ? { parentFolderId } : {}) }));
+}
+
 export async function importNoteFolder(parentFolderId?: string): Promise<Record<string, unknown> | null> {
   if (!isTauri()) throw new Error(loc('保留文件夹层级的导入需要桌面应用的目录选择器。', 'Importing folders requires the desktop app.'));
   const path = await open({ directory: true, multiple: false, title: loc('导入笔记文件夹', 'Import Notes Folder') });
   if (typeof path !== 'string') return null;
-  const convertedDocuments = await decodeRichTextFolder(path);
-  return record(await request('note.importFolder', { path, convertedDocuments, ...(parentFolderId ? { parentFolderId } : {}) }));
+  return importNoteFolderPath(path, parentFolderId);
 }
 
 export async function importNoteFolderSummary(): Promise<string | null> {

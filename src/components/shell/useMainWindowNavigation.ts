@@ -9,6 +9,7 @@ import { guiLink } from './guiLink';
 interface Routes {
   onOpen: (id: string, kind?: string, subId?: string) => Promise<void>;
   onFile: (path: string) => Promise<void>;
+  onFolder: (path: string) => Promise<void>;
   onSelectTag: (tag: string) => void | Promise<void>;
   onNew: () => Promise<void>;
   onQuickNote: () => Promise<void>;
@@ -49,7 +50,7 @@ export function useMainWindowNavigation(routes: Routes) {
       if (!ready || !live) return;
       pending = pending.then(async () => {
         if (!live) return;
-        for (const target of await invoke<Array<string | { path: string }>>('pending_gui_links')) {
+        for (const target of await invoke<Array<string | { path: string } | { folder: string }>>('pending_gui_links')) {
           if (!live) return;
           try {
             if (typeof target === 'string') {
@@ -58,6 +59,8 @@ export function useMainWindowNavigation(routes: Routes) {
               if ('id' in link) await current.current.onOpen(link.id, link.kind, link.subId);
               else if (link.command === 'new') await current.current.onNew();
               else await current.current.onQuickNote();
+            } else if ('folder' in target) {
+              await current.current.onFolder(target.folder);
             } else {
               await current.current.onFile(target.path);
             }

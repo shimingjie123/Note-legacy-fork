@@ -10,15 +10,25 @@ pub(crate) struct Pending(Mutex<Vec<OpenTarget>>);
 pub(crate) enum OpenTarget {
     Link(String),
     File { path: String },
+    Folder { folder: String },
 }
 
+/// File extensions the workspace can open as a note from outside the app
+/// (Explorer "Open with", Windows context menu, drag onto the executable).
+pub(crate) const FILE_EXTENSIONS: &[&str] = &["drawio", "md", "markdown", "txt", "rtf"];
+
+pub(crate) fn accepts_extension(extension: &str) -> bool {
+    FILE_EXTENSIONS.iter().any(|accepted| extension.eq_ignore_ascii_case(accepted))
+}
+
+/// A directory launches a folder import; a file must be one of the document
+/// formats the workspace can open as a note.
 fn file_target(path: &Path) -> Option<OpenTarget> {
+    if path.is_dir() {
+        return Some(OpenTarget::Folder { folder: path.to_str()?.to_owned() });
+    }
     let extension = path.extension()?.to_str()?;
-    if !["drawio", "md", "markdown", "txt", "rtf"]
-        .iter()
-        .any(|accepted| extension.eq_ignore_ascii_case(accepted))
-        || !path.is_file()
-    {
+    if !accepts_extension(extension) || !path.is_file() {
         return None;
     }
     Some(OpenTarget::File { path: path.to_str()?.to_owned() })
@@ -135,9 +145,18 @@ mod tests {
         let unsupported = fixture.path().join("foreign.html");
         std::fs::File::create(&unsupported).unwrap();
         assert!(open_target_with_cwd(unsupported.to_str().unwrap(), None).is_none());
-        let folder = fixture.path().join("not-a-file.md");
+        // Directories opened from Explorer become a folder import, whatever they are named.
+        let folder = fixture.path().join("要导入的笔记");
         std::fs::create_dir(&folder).unwrap();
-        assert!(open_target_with_cwd(folder.to_str().unwrap(), None).is_none());
+        let Some(OpenTarget::Folder { folder: received }) = open_target_with_cwd(folder.to_str().unwrap(), None) else {
+            panic!("Directories must open as folder imports");
+        };
+        assert_eq!(Path::new(&received), folder);
+        let dotted_folder = fixture.path().join("not-a-file.md");
+        std::fs::create_dir(&dotted_folder).unwrap();
+        assert!(matches!(open_target_with_cwd(dotted_folder.to_str().unwrap(), None), Some(OpenTarget::Folder { .. })));
+        let file_url = Url::from_directory_path(&folder).unwrap();
+        assert!(matches!(open_target_with_cwd(file_url.as_str(), None), Some(OpenTarget::Folder { .. })));
         assert!(matches!(open_target_with_cwd("notes://new", None), Some(OpenTarget::Link(_))));
         assert!(open_target_with_cwd("https://example.com/not-a-local-note.md", None).is_none());
         assert!(open_target_with_cwd("--unknown-flag", Some(fixture.path())).is_none());

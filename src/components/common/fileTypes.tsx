@@ -142,7 +142,10 @@ export function noteBadgeToken(icon: string, title: string): string {
   if (trimmed === 'origin.html') return 'origin.html';
   if (trimmed === 'origin.json') return 'origin.json';
   if (trimmed === 'origin.rtf') return 'file.word';
-  if (trimmed === 'origin.text' || trimmed === '' || trimmed === 'note.text' || trimmed === 'doc.text' || trimmed === 'doc') {
+  // A plain-text file stays a text document; never let an extension inside the
+  // title (e.g. a converter's "SOURCE: …\x.pdf" header) claim another type.
+  if (trimmed === 'origin.text') return 'file.text';
+  if (trimmed === '' || trimmed === 'note.text' || trimmed === 'doc.text' || trimmed === 'doc') {
     return kind ? `file.${kind}` : 'note.text';
   }
   return trimmed || 'note.text';

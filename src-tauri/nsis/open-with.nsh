@@ -1,7 +1,10 @@
 ; Note Windows installer hooks.
 ;
 ; 1. Advertise Open With for supported documents without taking over defaults.
-; 2. Show a data-location page before the finish page so first-time users know
+; 2. Register the right-click context-menu verb "用 Note 打开" for
+;    supported note files and for folders (the app also maintains the HKCU
+;    copy on every launch, so a moved executable is always tracked).
+; 3. Show a data-location page before the finish page so first-time users know
 ;    where Note stores notes and attachments, and can pick another folder.
 ;    The chosen folder is written to installer-workspace.txt next to the app's
 ;    default workspace (%LOCALAPPDATA%\Notes). The app reads that hint on
@@ -16,6 +19,46 @@ Var AxesDataDirBrowse
 Var AxesDataDirValue
 Var AxesDataDirEditable
 Var AxesDataDirState
+Var AxesMenuFileCommand
+Var AxesMenuFolderCommand
+Var AxesMenuIcon
+
+!macro AxesRegisterContextMenu ROOT
+  StrCpy $AxesMenuIcon '"$INSTDIR\${MAINBINARYNAME}.exe",0'
+  StrCpy $AxesMenuFileCommand '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
+  StrCpy $AxesMenuFolderCommand '"$INSTDIR\${MAINBINARYNAME}.exe" "%V"'
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.md\shell\Note" "" "用 Note 打开"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.md\shell\Note" "Icon" "$AxesMenuIcon"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.md\shell\Note\command" "" "$AxesMenuFileCommand"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.markdown\shell\Note" "" "用 Note 打开"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.markdown\shell\Note" "Icon" "$AxesMenuIcon"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.markdown\shell\Note\command" "" "$AxesMenuFileCommand"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.txt\shell\Note" "" "用 Note 打开"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.txt\shell\Note" "Icon" "$AxesMenuIcon"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.txt\shell\Note\command" "" "$AxesMenuFileCommand"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.rtf\shell\Note" "" "用 Note 打开"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.rtf\shell\Note" "Icon" "$AxesMenuIcon"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.rtf\shell\Note\command" "" "$AxesMenuFileCommand"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.drawio\shell\Note" "" "用 Note 打开"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.drawio\shell\Note" "Icon" "$AxesMenuIcon"
+  WriteRegStr ${ROOT} "Software\Classes\SystemFileAssociations\.drawio\shell\Note\command" "" "$AxesMenuFileCommand"
+  WriteRegStr ${ROOT} "Software\Classes\Directory\shell\Note" "" "用 Note 打开"
+  WriteRegStr ${ROOT} "Software\Classes\Directory\shell\Note" "Icon" "$AxesMenuIcon"
+  WriteRegStr ${ROOT} "Software\Classes\Directory\shell\Note\command" "" "$AxesMenuFileCommand"
+  WriteRegStr ${ROOT} "Software\Classes\Directory\Background\shell\Note" "" "用 Note 打开"
+  WriteRegStr ${ROOT} "Software\Classes\Directory\Background\shell\Note" "Icon" "$AxesMenuIcon"
+  WriteRegStr ${ROOT} "Software\Classes\Directory\Background\shell\Note\command" "" "$AxesMenuFolderCommand"
+!macroend
+
+!macro AxesUnregisterContextMenu ROOT
+  DeleteRegKey ${ROOT} "Software\Classes\SystemFileAssociations\.md\shell\Note"
+  DeleteRegKey ${ROOT} "Software\Classes\SystemFileAssociations\.markdown\shell\Note"
+  DeleteRegKey ${ROOT} "Software\Classes\SystemFileAssociations\.txt\shell\Note"
+  DeleteRegKey ${ROOT} "Software\Classes\SystemFileAssociations\.rtf\shell\Note"
+  DeleteRegKey ${ROOT} "Software\Classes\SystemFileAssociations\.drawio\shell\Note"
+  DeleteRegKey ${ROOT} "Software\Classes\Directory\shell\Note"
+  DeleteRegKey ${ROOT} "Software\Classes\Directory\Background\shell\Note"
+!macroend
 
 !macro NSIS_HOOK_PREFINISHPAGE
   Page custom AxesDataDirPage AxesDataDirLeave
@@ -128,8 +171,12 @@ FunctionEnd
   WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe\SupportedTypes" ".markdown" ""
   WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe\SupportedTypes" ".txt" ""
   WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe\SupportedTypes" ".rtf" ""
+  !insertmacro AxesRegisterContextMenu SHCTX
+  !insertmacro AxesRegisterContextMenu HKCU
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
   DeleteRegKey SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe"
+  !insertmacro AxesUnregisterContextMenu SHCTX
+  !insertmacro AxesUnregisterContextMenu HKCU
 !macroend

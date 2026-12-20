@@ -5,6 +5,8 @@ mod auth;
 mod auth_service;
 mod commands;
 mod events;
+#[cfg(target_os = "windows")]
+mod explorer_menu;
 mod gui_links;
 mod lifecycle;
 mod menu;
@@ -184,6 +186,10 @@ pub fn run() {
                     let _ = window.set_focus();
                 }
             }
+            // Release builds own the per-user Explorer verbs ("用 Note 打开").
+            // Debug binaries never rewrite the menu to point at a build directory.
+            #[cfg(all(target_os = "windows", not(debug_assertions)))]
+            explorer_menu::ensure_registered();
             for target in std::env::args_os().skip(1) {
                 if let Some(target) = target.to_str() {
                     gui_links::accept(app.handle(), target);

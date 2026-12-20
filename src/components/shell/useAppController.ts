@@ -24,7 +24,7 @@ import type { EditorCommandName } from '../editor/types';
 import { assignEditorCommandHandlers } from './commandMaps';
 import { makeRichText } from '../editor/model';
 import { createDefaultMindSheet } from '../map/mindmapTypes';
-import { backupWorkspace, exportAllNotes, importNoteFiles, importNoteFolderSummary, importNotePath } from '../common/files';
+import { backupWorkspace, exportAllNotes, importNoteFiles, importNoteFolderPath, importNoteFolderSummary, importNotePath } from '../common/files';
 import type { NoteExportFormat, PageExportFormat } from '../common/files';
 import { isTextInput, message, record, text } from '../common/models';
 import { isEnglishDocument } from '../common/useLanguage';
@@ -562,6 +562,26 @@ export function useAppController() {
           setViewMode('list'); current.navigateTo('notes', id);
         }
         current.refresh();
+      });
+    },
+    onFolder: (path) => {
+      const generation = storeGeneration.current;
+      return withWorkspaceWriteBarrier(async () => {
+        if (generation !== storeGeneration.current) return;
+        const summary = record(await importNoteFolderPath(path));
+        if (generation !== storeGeneration.current) return;
+        const current = useWorkspaceStore.getState();
+        const imported = Array.isArray(summary.notes) ? summary.notes.map(record) : [];
+        const firstNoteId = imported.map(note => text(note.id)).find(Boolean) ?? '';
+        const notes = typeof summary.notesImported === 'number' ? summary.notesImported : imported.length;
+        const folders = typeof summary.foldersCreated === 'number' ? summary.foldersCreated : 0;
+        current.setSidebarVisible(true); current.setFocusMode(false);
+        setViewMode('list');
+        if (firstNoteId) current.navigateTo('notes', firstNoteId);
+        current.refresh();
+        notify(isEnglishDocument()
+          ? `Imported ${notes} note${notes === 1 ? '' : 's'} in ${folders} folder${folders === 1 ? '' : 's'}`
+          : `已导入 ${notes} 篇笔记与 ${folders} 个文件夹`);
       });
     },
     onNew: () => create('notes'),

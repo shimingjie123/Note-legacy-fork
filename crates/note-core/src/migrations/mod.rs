@@ -6,6 +6,7 @@ use crate::{Error, Result};
 
 mod origin_backfill;
 mod import_artifacts;
+mod source_titles;
 mod tag_cleanup;
 mod reminder_categories;
 mod reminder_documents;
@@ -153,6 +154,7 @@ pub(super) fn apply(connection: &mut Connection) -> Result<()> {
         origin_backfill::backfill(&transaction)?;
         tag_cleanup::clean(&transaction)?;
         import_artifacts::clean(&transaction)?;
+        source_titles::clean(&transaction)?;
     }
     if existing.version < SCHEMA_VERSION {
         transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;

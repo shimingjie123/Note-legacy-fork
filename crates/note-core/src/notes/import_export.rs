@@ -39,6 +39,41 @@ fn imported_text(text: &str) -> Value {
     doc
 }
 
+/// Trim trailing whitespace and collapse runs of blank lines to a single blank
+/// line. Text extracted from PDF/DOCX files leaves one empty line per blank
+/// page; those runs push real content far below the first screen.
+pub(crate) fn tidy_plain_text(text: &str) -> String {
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let normalized = normalized.trim_start_matches('\u{feff}');
+    let mut lines: Vec<&str> = Vec::new();
+    let mut blank = false;
+    for raw in normalized.split('\n') {
+        let line = raw.trim_end();
+        if line.is_empty() {
+            blank = true;
+            continue;
+        }
+        if blank && !lines.is_empty() {
+            lines.push("");
+        }
+        blank = false;
+        lines.push(line);
+    }
+    lines.join("\n")
+}
+
+/// Plain-text file import: the file name is the note title and every line of
+/// the file stays in the body. Previously the first content line (for example
+/// a converter's `SOURCE: …\file.pdf` header) became the title, so the note
+/// name and file-type icon contradicted the real `.txt` file.
+fn file_text_document(text: &str, title: &str) -> Value {
+    let mut doc = document::from_text(&tidy_plain_text(text));
+    if let Some(paragraphs) = doc["segments"][0]["richText"]["paragraphs"].as_array_mut() {
+        paragraphs.insert(0, document::paragraph(title, "title"));
+    }
+    doc
+}
+
 pub(super) fn import_with_options(conn: &Connection, p: &Value, defer_incoming: bool) -> Result<Value> {
     for key in ["path", "format", "content", "title"] {
         if p.get(key).is_some_and(|value| !value.is_string()) {
@@ -46,6 +81,11 @@ pub(super) fn import_with_options(conn: &Connection, p: &Value, defer_incoming: 
         }
     }
     let path = optional_str(p,"path").map(expanded_path).transpose()?;
+    let explicit_title = optional_str(p,"title").filter(|title| !title.trim().is_empty());
+    // A text file is titled by its own file name; the first content line only
+    // serves as a title when text is pasted without a file behind it.
+    let file_title = path.as_ref().and_then(|path| path.file_stem()).and_then(|name| name.to_str())
+        .filter(|name| !name.trim().is_empty());
     let inferred = path.as_ref().and_then(|path| path.extension()).and_then(|extension| extension.to_str()).unwrap_or("text");
     let raw_format = optional_str(p,"format").unwrap_or(inferred).to_ascii_lowercase();
     let format = match raw_format.as_str() { "rtf" => "rtf", "rtfd" => "rtfd", other => format_name(other)? };
@@ -63,17 +103,17 @@ pub(super) fn import_with_options(conn: &Connection, p: &Value, defer_incoming: 
                 fs::read(&input).map_err(|error| Error::Message(format!("Cannot read {}: {error}", input.display())))?
             }
         };
-        let decoded = decode_import(&bytes, format).map_err(|error| {
+        let decoded = decode_import(&bytes, format, explicit_title.or(file_title)).map_err(|error| {
             let source = path.as_ref().map(|path| path.display().to_string()).unwrap_or_else(|| "inline content".into());
             Error::Message(format!("Cannot import {source}: {error}"))
         })?;
         pending_images = decoded.images;
         decoded.document
     };
-    if let Some(title) = optional_str(p,"title").filter(|title| !title.trim().is_empty()) {
+    if let Some(title) = explicit_title {
         document::set_title(&mut doc,title)?;
     } else if document::analyze(&doc)?["title"].as_str() == Some("New Note") {
-        if let Some(fallback) = path.as_ref().and_then(|path| path.file_stem()).and_then(|name| name.to_str()).filter(|name| !name.is_empty()) {
+        if let Some(fallback) = file_title {
             document::set_title(&mut doc,fallback)?;
         }
     }
@@ -159,7 +199,7 @@ struct DecodedImport {
     images: Vec<document::html::PendingImage>,
 }
 
-fn decode_import(bytes: &[u8], format: &str) -> Result<DecodedImport> {
+fn decode_import(bytes: &[u8], format: &str, text_title: Option<&str>) -> Result<DecodedImport> {
     if format == "rtf" || format == "rtfd" {
         return Ok(DecodedImport { document: imported_text(&document::rtf::decode(bytes)?), images: Vec::new() });
     }
@@ -178,7 +218,10 @@ fn decode_import(bytes: &[u8], format: &str) -> Result<DecodedImport> {
             document::validate(&doc)?;
             doc
         }
-        "text" => imported_text(content),
+        "text" => match text_title {
+            Some(title) => file_text_document(content, title),
+            None => imported_text(&tidy_plain_text(content)),
+        },
         _ => return Err(Error::Message(format!("Unsupported note import format: {format}"))),
     };
     Ok(DecodedImport { document, images: Vec::new() })
