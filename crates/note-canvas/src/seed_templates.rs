@@ -76,7 +76,7 @@ fn note_ids(payload: &Value, module_ids: &[&str]) -> Result<BTreeMap<String, Str
     let entries = value.as_object().ok_or("noteIdsByCellId must be an object of UUID strings.")?;
     let mut result = BTreeMap::new();
     for (cell_id, value) in entries {
-        if !module_ids.iter().any(|id| *id == cell_id.as_str()) {
+        if !module_ids.contains(&cell_id.as_str()) {
             return Err(format!("Unknown template module cell ID: {cell_id}"));
         }
         let raw = value.as_str().ok_or_else(|| format!("Note ID for {cell_id} must be a UUID string."))?;

@@ -1,17 +1,18 @@
 # Note
 
-A cross-platform desktop workspace for macOS and Windows, built with Tauri v2, Rust, React/TypeScript, and SQLite WAL/FTS5. It preserves the Schema v7 storage format (the legacy macOS-only Swift implementation remains tagged at `v1.0.0` in Git history).
+Note（原名 Note）是面向 Windows 的本地优先桌面工作台，覆盖笔记、块页面、数据库视图、画板/流程图、思维导图与代码页面，使用 Tauri v2、Rust、React/TypeScript 与 SQLite WAL/FTS5 构建。它保持 Schema v7 存储格式兼容（旧的 macOS-only Swift 实现保留在 Git 历史 `v1.0.0` 标签中）。
+
+> 自 2026-12-18 起，本项目只维护、构建、测试并发布 **Windows 桌面版**（`Note.exe` / NSIS 安装包 / WebView2）。macOS、Linux 的菜单、更新器、打包脚本与发布配置不再维护，也不作为验收范围。
 
 > **项目总纲（最高优先级）**：本项目的界面、功能与综合使用体验以 **飞书文档** 和 **WPS 365** 为长期标杆，详见 [`AGENTS.md`](./AGENTS.md)。顶部工具栏图标须配中文说明，流程图与思维导图采用 WPS 风格功能区与图形库面板。
 
 ## Downloads
 
-Prebuilt installers are published on [GitHub Releases](https://github.com/shimingjie123/Note/releases):
+Prebuilt Windows installers are published on [GitHub Releases](https://github.com/shimingjie123/Note/releases):
 
-- **macOS (Apple Silicon `arm64`)**: [Note-macos-arm64.dmg](https://github.com/shimingjie123/Note/releases/latest/download/Note-macos-arm64.dmg)
 - **Windows (`x64`)**: [Note-windows-x64-setup.exe](https://github.com/shimingjie123/Note/releases/latest/download/Note-windows-x64-setup.exe)
 
-Both installers bundle the offline Draw.io Pad engine and the matching `note` CLI binary (`Note.app/Contents/MacOS/note` on macOS, `note-cli.exe` next to `Note.exe` on Windows).
+The installer bundles the offline Draw.io Pad engine and the matching `note-cli.exe` CLI binary next to `Note.exe`. Older macOS `Note-macos-arm64.dmg` assets on the Releases page are historical and no longer maintained.
 
 ## Architecture
 
@@ -38,11 +39,11 @@ Use `--db PATH` / `NOTE_DB_PATH` and `--attachments PATH` / `NOTE_ATTACHMENTS_DI
 
 ## Development
 
-Prerequisites: Rust 1.95+, Node.js 24, npm, Python 3, Xcode Command Line Tools (macOS) or MSVC C++ Build Tools + WebView2 (Windows), and draw.io Desktop `app.asar` (set `DRAWIO_ASAR_PATH` if installed outside its default path).
+Prerequisites: Rust 1.95+, Node.js 24, npm, Python 3, MSVC C++ Build Tools + WebView2 (Windows), and draw.io Desktop `app.asar` (set `DRAWIO_ASAR_PATH` if installed outside its default path).
 
 ```sh
 npm ci
-python3 scripts/extract-drawio-webapp.py
+python scripts/extract-drawio-webapp.py
 npm run typecheck
 npm run build
 cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -53,18 +54,12 @@ Run `npm run tauri -- dev` for interactive desktop development.
 
 ## Packaging
 
-- **macOS**:
-  ```sh
-  ./scripts/build-app.sh --install
-  ./scripts/build-dmg.sh /Applications/Note.app /tmp/Note-2.0.5-macos-arm64.dmg
-  ```
-  Produces `Note.app` with `Contents/MacOS/note` bundled, verifies an ad-hoc signature, installs to `/Applications/Note.app` and `~/.local/bin/note`, and creates a verified compressed DMG.
 - **Windows** (PowerShell on Windows):
   ```powershell
   ./scripts/build-windows.ps1 -Target x86_64-pc-windows-msvc
   ```
   Also supports `-Target aarch64-pc-windows-msvc`. Packages the NSIS `.exe` installer together with the verified PDFium binary and `note-cli.exe`.
-- **Automated Releases**: Pushing a tag `v*` triggers `.github/workflows/release.yml` to build and upload the Windows `x64` NSIS `.exe` and macOS `arm64` `.dmg` installers.
+- **Historical macOS scripts**: `scripts/build-app.sh` / `scripts/build-dmg.sh` and the macOS job in `.github/workflows/release.yml` are retained for reference only and are no longer maintained.
 
 ## CLI
 

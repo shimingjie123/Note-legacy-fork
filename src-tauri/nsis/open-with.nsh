@@ -177,6 +177,9 @@ FunctionEnd
 
 !macro NSIS_HOOK_POSTUNINSTALL
   DeleteRegKey SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe"
+  ; Remove the Open With entry left behind by the pre-rename Note.exe builds.
+  DeleteRegKey SHCTX "Software\Classes\Applications\Note.exe"
+  DeleteRegKey HKCU "Software\Classes\Applications\Note.exe"
   !insertmacro AxesUnregisterContextMenu SHCTX
   !insertmacro AxesUnregisterContextMenu HKCU
 !macroend

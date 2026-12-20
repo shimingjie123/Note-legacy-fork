@@ -150,7 +150,9 @@ function drawTopicShape(ctx: CanvasRenderingContext2D, node: MindLayoutNode, x: 
 
 function dashPattern(dash?: string): number[] {
   switch (dash) {
+    case 'dash':
     case 'dashed': return [6, 4];
+    case 'dot':
     case 'dotted': return [2, 4];
     case 'dashdot': return [9, 4, 2, 4];
     case 'longdash': return [14, 5];
@@ -258,7 +260,10 @@ function drawEdge(ctx: CanvasRenderingContext2D, edge: MindLayoutEdge, lineStyle
 
   ctx.beginPath();
   ctx.moveTo(first.x, first.y);
-  if (pts.length === 4 && (edge.kind === 'bezier' || edge.kind === 'brace' || shape === 'bezier')) {
+  // Keep each skeleton's native geometry for its own connector kind (org chart /
+  // logic chart elbows, timeline and matrix frames stay polyline); only cubic branch
+  // edges draw as a smooth curve when the sheet uses the default "bezier" style.
+  if (pts.length === 4 && (edge.kind === 'bezier' || edge.kind === 'brace')) {
     ctx.bezierCurveTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y, pts[3].x, pts[3].y);
   } else {
     for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
@@ -618,7 +623,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
         ctx.fill();
         ctx.strokeStyle = b.borderColor || '#D99B00';
         ctx.lineWidth = b.borderWidth || 1.5;
-        if (b.lineStyle === 'dashed') ctx.setLineDash([6, 4]);
+        ctx.setLineDash(dashPattern(b.lineStyle));
         ctx.stroke();
         if (b.title) {
           ctx.setLineDash([]);
@@ -668,7 +673,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
         ctx.save();
         ctx.strokeStyle = rel.lineColor || '#B47B00';
         ctx.lineWidth = rel.lineWidth || 1.75;
-        if (rel.lineStyle !== 'solid') ctx.setLineDash([5, 4]);
+        ctx.setLineDash(dashPattern(rel.lineStyle));
         ctx.beginPath();
         ctx.moveTo(rel.p0.x, rel.p0.y);
         ctx.bezierCurveTo(rel.c1.x, rel.c1.y, rel.c2.x, rel.c2.y, rel.p3.x, rel.p3.y);
@@ -748,7 +753,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
 
         const mode = drawTopicShape(ctx, node, x, y);
         const dashFor = (dash: string | undefined) => {
-          ctx.setLineDash(dash === 'dashed' ? [6, 4] : dash === 'dotted' ? [2, 4] : []);
+          ctx.setLineDash(dashPattern(dash));
         };
         if (mode === 'fillAndStroke') {
           const opacity = typeof node.fillOpacity === 'number' ? Math.max(0, Math.min(1, node.fillOpacity)) : 1;

@@ -493,7 +493,8 @@ fn arrow(svg: &mut String, style: &str, p: crate::Point2D, c: crate::Point2D, co
 fn dash(style: &str) -> &'static str {
     match style {
         "dash" | "dashed" => "stroke-dasharray=\"6 4\"",
-        "dot" | "dotted" => "stroke-dasharray=\"1 3\"",
+        // Keep in sync with `dashPattern` in MindMapCanvas.tsx (2 4 dotted).
+        "dot" | "dotted" => "stroke-dasharray=\"2 4\"",
         "dashdot" => "stroke-dasharray=\"9 4 2 4\"",
         "longdash" => "stroke-dasharray=\"14 5\"",
         "dense" => "stroke-dasharray=\"3 3\"",
@@ -571,4 +572,20 @@ pub fn escape_xml(value: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dash;
+
+    #[test]
+    fn dash_patterns_match_canvas_rendering() {
+        // MindMapCanvas.tsx `dashPattern` renders the same arrays on the 2D canvas.
+        assert_eq!(dash("solid"), "");
+        assert_eq!(dash("dashed"), "stroke-dasharray=\"6 4\"");
+        assert_eq!(dash("dotted"), "stroke-dasharray=\"2 4\"");
+        assert_eq!(dash("dashdot"), "stroke-dasharray=\"9 4 2 4\"");
+        assert_eq!(dash("longdash"), "stroke-dasharray=\"14 5\"");
+        assert_eq!(dash("dense"), "stroke-dasharray=\"3 3\"");
+    }
 }

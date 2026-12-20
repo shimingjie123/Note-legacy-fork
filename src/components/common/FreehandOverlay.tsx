@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { Check, Eraser, Highlighter, PenLine, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { useLanguage } from './useLanguage';
 import './freehand.css';
 
 type InkTool = 'pen' | 'highlighter';
@@ -64,6 +65,7 @@ function cloneStrokes(strokes: Stroke[]): Stroke[] {
 
 /** Floating pen / highlighter / eraser layer available on every workspace section. */
 export function FreehandOverlay({ active, scopeKey, onClose }: FreehandOverlayProps) {
+  const t = useLanguage();
   const [tool, setTool] = useState<Tool>('pen');
   const [color, setColor] = useState('#ef4444');
   const [size, setSize] = useState(SIZE_OPTIONS[1]);
@@ -339,8 +341,9 @@ export function FreehandOverlay({ active, scopeKey, onClose }: FreehandOverlayPr
   const finishPointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const current = pointerRef.current;
     if (!current || current.id !== event.pointerId) return;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    // Clear first so a re-entrant lostpointercapture from releasePointerCapture is ignored.
     pointerRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     if (current.mode === 'draw') {
       const draft = draftRef.current;
       draftRef.current = null;
@@ -358,52 +361,63 @@ export function FreehandOverlay({ active, scopeKey, onClose }: FreehandOverlayPr
     }
   };
 
+  // A cancelled pointer (OS gesture, touch interruption) must not leave a partial stroke behind.
+  const cancelPointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const current = pointerRef.current;
+    if (!current || current.id !== event.pointerId) return;
+    pointerRef.current = null;
+    draftRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (current.mode === 'erase') strokesRef.current = current.snapshot;
+    repaint();
+  };
+
   if (!active) return null;
 
   return <div ref={layerRef} className="ax-freehand-layer" data-tool={tool}>
     <canvas ref={canvasRef} className="ax-freehand-canvas"
-      aria-label="自由书写画布"
+      aria-label={t('自由书写画布', 'Freehand canvas')}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={finishPointer}
-      onPointerCancel={finishPointer} onLostPointerCapture={finishPointer} />
-    <div className="ax-freehand-palette" role="toolbar" aria-label="自由画笔工具栏">
-      <div className="fh-tools" role="group" aria-label="画笔工具">
+      onPointerCancel={cancelPointer} onLostPointerCapture={finishPointer} />
+    <div className="ax-freehand-palette" role="toolbar" aria-label={t('自由画笔工具栏', 'Freehand pen toolbar')}>
+      <div className="fh-tools" role="group" aria-label={t('画笔工具', 'Pen tools')}>
         <button type="button" className={tool === 'pen' ? 'is-active' : ''} aria-pressed={tool === 'pen'}
-          title="画笔（自由书写）" onClick={() => setTool('pen')}><PenLine size={15} /><span>画笔</span></button>
+          title={t('画笔（自由书写）', 'Pen (freehand)')} onClick={() => setTool('pen')}><PenLine size={15} /><span>{t('画笔', 'Pen')}</span></button>
         <button type="button" className={tool === 'highlighter' ? 'is-active' : ''} aria-pressed={tool === 'highlighter'}
-          title="荧光笔（半透明高亮）" onClick={() => setTool('highlighter')}><Highlighter size={15} /><span>荧光笔</span></button>
+          title={t('荧光笔（半透明高亮）', 'Highlighter (translucent)')} onClick={() => setTool('highlighter')}><Highlighter size={15} /><span>{t('荧光笔', 'Highlighter')}</span></button>
         <button type="button" className={tool === 'eraser' ? 'is-active' : ''} aria-pressed={tool === 'eraser'}
-          title="橡皮擦（滑过即可擦除笔画）" onClick={() => setTool('eraser')}><Eraser size={15} /><span>橡皮擦</span></button>
+          title={t('橡皮擦（滑过即可擦除笔画）', 'Eraser (swipe to erase strokes)')} onClick={() => setTool('eraser')}><Eraser size={15} /><span>{t('橡皮擦', 'Eraser')}</span></button>
       </div>
       <span className="fh-divider" aria-hidden="true" />
-      <div className={`fh-colors${tool === 'eraser' ? ' is-muted' : ''}`} role="group" aria-label="画笔颜色">
+      <div className={`fh-colors${tool === 'eraser' ? ' is-muted' : ''}`} role="group" aria-label={t('画笔颜色', 'Pen colors')}>
         {COLOR_SWATCHES.map(value => (
           <button key={value} type="button" className={'fh-swatch' + (color.toLowerCase() === value ? ' is-active' : '')}
-            style={{ '--fh-swatch': value } as CSSProperties} title={`颜色 ${value}`} aria-label={`颜色 ${value}`}
+            style={{ '--fh-swatch': value } as CSSProperties} title={`${t('颜色', 'Color')} ${value}`} aria-label={`${t('颜色', 'Color')} ${value}`}
             aria-pressed={color.toLowerCase() === value}
             onClick={() => { setColor(value); if (tool === 'eraser') setTool(lastInkToolRef.current); }} />
         ))}
-        <label className="fh-swatch fh-swatch-custom" title="自定义颜色">
-          <input type="color" value={color} aria-label="自定义画笔颜色"
+        <label className="fh-swatch fh-swatch-custom" title={t('自定义颜色', 'Custom color')}>
+          <input type="color" value={color} aria-label={t('自定义画笔颜色', 'Custom pen color')}
             onChange={event => { setColor(event.target.value); if (tool === 'eraser') setTool(lastInkToolRef.current); }} />
         </label>
       </div>
       <span className="fh-divider" aria-hidden="true" />
-      <div className="fh-sizes" role="group" aria-label="画笔粗细">
+      <div className="fh-sizes" role="group" aria-label={t('画笔粗细', 'Pen thickness')}>
         {SIZE_OPTIONS.map(value => (
           <button key={value} type="button" className={size === value ? 'is-active' : ''} aria-pressed={size === value}
-            title={`粗细 ${value}px`} onClick={() => setSize(value)}>
+            title={`${t('粗细', 'Size')} ${value}px`} onClick={() => setSize(value)}>
             <i style={{ width: Math.max(4, value * 1.6), height: Math.max(4, value * 1.6) }} />
           </button>
         ))}
       </div>
       <span className="fh-divider" aria-hidden="true" />
-      <div className="fh-actions" role="group" aria-label="编辑操作">
-        <button type="button" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled={!canUndo} onClick={undo}><Undo2 size={15} /></button>
-        <button type="button" title="重做 (Ctrl+Shift+Z)" aria-label="重做" disabled={!canRedo} onClick={redo}><Redo2 size={15} /></button>
-        <button type="button" title="清空当前界面的全部笔迹" aria-label="清空笔迹" onClick={clearAll}><Trash2 size={15} /></button>
+      <div className="fh-actions" role="group" aria-label={t('编辑操作', 'Editing actions')}>
+        <button type="button" title={t('撤销 (Ctrl+Z)', 'Undo (Ctrl+Z)')} aria-label={t('撤销', 'Undo')} disabled={!canUndo} onClick={undo}><Undo2 size={15} /></button>
+        <button type="button" title={t('重做 (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')} aria-label={t('重做', 'Redo')} disabled={!canRedo} onClick={redo}><Redo2 size={15} /></button>
+        <button type="button" title={t('清空当前界面的全部笔迹', 'Clear all strokes on this view')} aria-label={t('清空笔迹', 'Clear strokes')} onClick={clearAll}><Trash2 size={15} /></button>
       </div>
-      <button type="button" className="fh-exit" title="完成并退出画笔模式 (Esc)" onClick={onClose}>
-        <Check size={15} /><span>完成</span>
+      <button type="button" className="fh-exit" title={t('完成并退出画笔模式 (Esc)', 'Finish and leave pen mode (Esc)')} onClick={onClose}>
+        <Check size={15} /><span>{t('完成', 'Done')}</span>
       </button>
     </div>
   </div>;
