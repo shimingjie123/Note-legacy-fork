@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
+import { RichTextPreview } from "./RichTextPreview";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Extension } from "@tiptap/core";
 import type { Editor, JSONContent } from "@tiptap/core";
@@ -77,6 +78,8 @@ export interface RichTextSegmentProps {
   onCreateNote?: NoteEditorProps["onCreateNote"];
   onCreateTaskCategory?: NoteEditorProps["onCreateTaskCategory"];
   onError: (message: string) => void;
+  /** Mount the live editor even before the segment scrolls near the viewport. */
+  forceMount?: boolean;
 }
 
 function freshParagraphIds(paragraphs: unknown[]): unknown[] {
@@ -229,7 +232,7 @@ function currentTrigger(editor: Editor, expected: SmartTrigger): SmartTrigger | 
   return live?.kind === expected.kind && live.query === expected.query ? live : null;
 }
 
-export function RichTextSegment(props: RichTextSegmentProps) {
+function RichTextSegmentEditor(props: RichTextSegmentProps) {
   const t = useLanguage();
   const latest = useRef(props); latest.current = props;
   const editorRef = useRef<Editor | null>(null);
@@ -969,5 +972,30 @@ export function RichTextSegment(props: RichTextSegmentProps) {
       }}
       onClose={() => { setColorPicker(null); latest.current.onHistoryBoundary(); }}
     />}
+  </div>;
+}
+
+// Segments far outside the viewport stay as inert previews so opening a note only
+// creates ProseMirror editors for the text the reader can actually reach soon.
+const SEGMENT_MOUNT_MARGIN = "900px 0px";
+export function RichTextSegment(props: RichTextSegmentProps) {
+  const [mounted, setMounted] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  const live = mounted || props.forceMount === true;
+  const mount = () => setMounted(true);
+  useEffect(() => {
+    if (live) return;
+    const element = anchor.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === "undefined") { setMounted(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setMounted(true);
+    }, { rootMargin: SEGMENT_MOUNT_MARGIN });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [live]);
+  if (live) return <RichTextSegmentEditor {...props} />;
+  return <div ref={anchor} className="ax-editor-rich-segment ax-editor-rich-preview" data-segment-id={props.segmentId} onPointerDownCapture={mount}>
+    <RichTextPreview paragraphs={props.paragraphs} readOnly={props.readOnly} />
   </div>;
 }

@@ -54,6 +54,18 @@ export function findRanges(editor: Editor, query: string): FindRange[] {
   return results;
 }
 
+export function findTextRanges(content: string, query: string): FindRange[] {
+  if (!query) return [];
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(escaped, "giu");
+  const results: FindRange[] = [];
+  for (let match = pattern.exec(content); match; match = pattern.exec(content)) {
+    if (match[0].length === 0) break;
+    results.push({ from: match.index, to: match.index + match[0].length });
+  }
+  return results;
+}
+
 export function showFindRanges(editor: Editor, ranges: FindRange[], active = -1) {
   if (!editor.isDestroyed && !editor.view.composing) editor.view.dispatch(editor.state.tr.setMeta(findPluginKey, { ranges, active }).setMeta("addToHistory", false));
 }

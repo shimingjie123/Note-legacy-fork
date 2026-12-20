@@ -8,6 +8,7 @@
 .ax-editor-rich-segment { min-width:0; }
 .ax-editor-prosemirror { padding:8px 26px; min-height:38px; outline:0; white-space:pre-wrap; overflow-wrap:anywhere; caret-color:var(--ax-accent,#e5a900); }
 .ax-editor-prosemirror:focus, .ax-editor-prosemirror:focus-visible { outline:none; }
+.ax-editor-prosemirror-static { contain:content; }
 .ax-editor-prosemirror ::selection { background:color-mix(in srgb,var(--ax-accent,#e5a900) 28%,transparent); }
 /* CRITICAL: contain:layout establishes an independent WebKit layout boundary per paragraph so macOS WKWebView Chinese IME (NSTextInputClient) typing on an empty line NEVER merges the next paragraph up. Do NOT remove! */
 .ax-editor-paragraph { contain:layout; min-height:1.272em; margin:0 0 calc(4px * var(--ax-editor-scale,1)); margin-left:calc(var(--ax-indent,0) * var(--ax-editor-indent,22px)); line-height:calc(1.224em + var(--ax-editor-line-space,4px)); font-size:var(--ax-editor-body-size,15.5px); font-weight:450; }
@@ -100,6 +101,8 @@
 .ax-editor-math-preview { max-width:100%; }.ax-editor-math-preview .katex { font-size:1.1em; }.ax-editor-math-error,.ax-editor-inline-error { color:#d53930; font-size:12px; }
 [data-resolved-theme="dark"] .ax-editor-math-error,[data-resolved-theme="dark"] .ax-editor-inline-error { color:#ff6961; }
 .ax-editor-block-segment { position:relative; margin:4px 22px 4px 26px; min-width:0; }
+.ax-editor-block-placeholder { min-width:0; border-radius:10px; background:color-mix(in srgb,var(--ax-text) 4%,transparent); }
+.ax-editor-table-preview { contain:content; }
 .ax-editor-segment-actions { position:absolute; right:4px; top:-16px; z-index:4; display:flex; gap:2px; background:var(--ax-menu-bg,var(--ax-editor-bg)); border:.5px solid var(--ax-divider); border-radius:6px; padding:2px; opacity:0; pointer-events:none; transition:opacity 120ms; box-shadow:0 2px 6px #0001; }
 .ax-editor-block-segment:hover > .ax-editor-segment-actions,.ax-editor-segment-actions:focus-within { opacity:1; pointer-events:auto; }
 .ax-editor-segment-actions button,.ax-editor-block-tools button,.ax-editor-media-heading button,.ax-editor-icon-button,.ax-editor-media-heading a,.ax-editor-sketch-footer button { display:inline-flex; align-items:center; justify-content:center; gap:5px; border:0; background:none; color:var(--ax-text-secondary); border-radius:5px; padding:5px; cursor:pointer; text-decoration:none; font-size:11px; }

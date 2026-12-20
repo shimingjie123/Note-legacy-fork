@@ -50,6 +50,17 @@ function runContent(value: unknown): JSONContent | null {
   return { type: "text", text: value.text, marks };
 }
 
+/** Mirrors the text content a ProseMirror paragraph exposes to search (leaf inline nodes become U+FFFC). */
+export function paragraphSearchText(paragraph: unknown): string {
+  let content = "";
+  for (const run of array(record(paragraph).runs)) {
+    const node = runContent(run);
+    if (!node) continue;
+    content += node.type === "text" ? (node.text ?? "") : "\uFFFC";
+  }
+  return content;
+}
+
 /** The original record travels through the editor; unknown fields never get reconstructed away. */
 export function paragraphsToTipTap(value: unknown): JSONContent {
   const paragraphs = Array.isArray(value) && value.length > 0 ? value : [makeParagraph()];

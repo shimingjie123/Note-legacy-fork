@@ -8,13 +8,14 @@ import { registerWorkspaceCommand, registerWorkspaceFlush, useWorkspaceStore, wi
 import { notifyNoteEditorSettled, registerNoteEditorProbe } from "../../store/workspace";
 import { BlockSegment } from "./BlockSegments";
 import { headingFoldLevel, NATIVE_EDITOR_MENU_COMMANDS, runEditorCommand, selectedParagraphs } from "./commands";
-import { insertSegmentsAtSelection, mergeAdjacentRichText, rememberInsertion, segmentKey } from "./documentEditing";
+import { insertSegmentsAtSelection, mergeAdjacentRichText, rememberInsertion, segmentKey, splitOversizedRichText } from "./documentEditing";
 import { FindBar } from "./FindBar";
 import { LinkPanel, TaskPanel } from "./EditorPanels";
 import { FormatToolbar } from "./FormatToolbar";
+import { LazyBlockSegment } from "./LazyBlockSegment";
 import { RichTextSegment } from "./RichTextSegment";
 import type { SegmentFlushHandle } from "./RichTextSegment";
-import { array, changeSegment, jsonKey, makeRichText, makeSegment, newId, paragraphText, readDocument, readSegment, text } from "./model";
+import { array, changeSegment, jsonKey, makeRichText, makeSegment, newId, paragraphText, readDocument, readSegment, record, text } from "./model";
 import { useLanguage } from "../common/useLanguage";
 import { editorText } from "./localization";
 import { useAudioRequests } from "./useAudioRequests";
@@ -54,7 +55,9 @@ function commandOwner(noteId: string, ownerDocument: Document): HTMLElement | nu
 
 function initialDocument(value: unknown): DecodedDocument {
   const document = readDocument(value);
-  return document.valid && !document.segments.length ? { ...document, segments: [makeRichText()] } : document;
+  const segments = splitOversizedRichText(document.segments);
+  const normalized = segments === document.segments ? document : { ...document, segments };
+  return normalized.valid && !normalized.segments.length ? { ...normalized, segments: [makeRichText()] } : normalized;
 }
 function NoteEditorSession(props: NoteEditorProps) {
   const t = useLanguage();
@@ -109,6 +112,9 @@ function NoteEditorSession(props: NoteEditorProps) {
   const [panel, setPanel] = useState<Panel | null>(null), [task, setTask] = useState<TaskTarget | null>(null);
   const [findFocusRequest, setFindFocusRequest] = useState(0), [importing, setImporting] = useState(false);
   const [activeSegment, setActiveSegment] = useState<string | null>(null);
+  // Segments requested by focus restoration, paste/append or heading navigation must mount immediately.
+  const [mountRequest, setMountRequest] = useState<string | null>(null);
+  const requestMount = useCallback((id: string | null | undefined) => { if (id) setMountRequest(id); }, []);
   const { registry, editors } = useEditorRegistry(true);
   const toolbarEditor = (activeSegment ? editors.get(activeSegment) : null)
     ?? Array.from(editors.values()).find(editor => !editor.isDestroyed) ?? null;
@@ -131,6 +137,7 @@ function NoteEditorSession(props: NoteEditorProps) {
     if (!selection) return;
     activeId.current = selection.segmentId;
     setActiveSegment(selection.segmentId);
+    requestMount(selection.segmentId);
     requestAnimationFrame(() => {
       if (!mounted.current || pendingSelection.current !== selection) return;
       const editor = registry.current.get(selection.segmentId);
@@ -143,7 +150,7 @@ function NoteEditorSession(props: NoteEditorProps) {
       const to = Math.max(1, Math.min(max, selection.to));
       editor.chain().focus().setTextSelection({ from, to }).run();
     });
-  }, [registry, isAnySegmentComposing]);
+  }, [registry, isAnySegmentComposing, requestMount]);
   const apply = (next: DecodedDocument, group = "", recordHistory = true, beforeSelection?: SavedSelection) => {
     if (latest.current.readOnly || !current.current.valid) return;
     let nextKey: string | null = null;
@@ -212,6 +219,7 @@ function NoteEditorSession(props: NoteEditorProps) {
       const target = { segmentId: next.focusId, paragraphIndex: next.focusParagraphIndex, edge: next.focusEdge };
       focusAfterMount.current = target;
       activeId.current = target.segmentId;
+      requestMount(target.segmentId);
       requestAnimationFrame(() => {
         const currentTarget = focusAfterMount.current;
         if (!currentTarget || currentTarget.segmentId !== target.segmentId) return;
@@ -416,6 +424,12 @@ function NoteEditorSession(props: NoteEditorProps) {
     if (!targetId || !visible()) return false;
     const segment = Array.from(host.current?.querySelectorAll<HTMLElement>("[data-segment-id]") ?? []).find(element => element.dataset.segmentId === targetId);
     if (segment) {
+      if (segment.classList.contains("ax-editor-rich-preview") || segment.querySelector(".ax-editor-block-placeholder")) {
+        // Mount the target chunk first so folded headings can expand before the final scroll.
+        requestMount(targetId);
+        requestAnimationFrame(() => { if (segment.isConnected) segment.scrollIntoView({ block: "center" }); });
+        return false;
+      }
       requestAnimationFrame(() => { if (segment.isConnected) segment.scrollIntoView({ block: "center", behavior: "smooth" }); });
       return true;
     }
@@ -445,8 +459,18 @@ function NoteEditorSession(props: NoteEditorProps) {
       });
       return true;
     }
+    // The paragraph may live in a rich text chunk that is still an inert preview.
+    for (let index = 0; index < current.current.segments.length; index += 1) {
+      const value = current.current.segments[index];
+      const segment = readSegment(value);
+      if (segment.kind !== "richText") continue;
+      if (array(segment.data.paragraphs).some(paragraph => text(record(paragraph).id) === targetId)) {
+        requestMount(segmentKey(value, index));
+        return false;
+      }
+    }
     return false;
-  }, []);
+  }, [requestMount]);
   useEffect(() => {
     const target = props.scrollTargetId ?? "";
     if (lastScrollTarget.current.requested !== target) lastScrollTarget.current = { requested: target, resolved: false };
@@ -555,6 +579,7 @@ function NoteEditorSession(props: NoteEditorProps) {
     const tail = current.current.segments[current.current.segments.length - 1];
     if (readSegment(tail).kind === "richText") { registry.current.get(segmentKey(tail, current.current.segments.length - 1))?.commands.focus("end"); return; }
     const segment = makeRichText(); focusAfterMount.current = { segmentId: readSegment(segment).id, paragraphIndex: 0, edge: "start" };
+    requestMount(readSegment(segment).id);
     apply({ ...current.current, segments: [...current.current.segments, segment] });
   };
   return <div ref={host} className={"ax-note-editor " + (props.className ?? "")} style={style} data-note-id={props.noteId} data-readonly={props.readOnly === true} data-workspace-focus="editor"
@@ -583,12 +608,20 @@ function NoteEditorSession(props: NoteEditorProps) {
         onCommand={(name, value) => { execute(name, value, toolbarEditor ?? undefined); }}
         onHistoryBoundary={() => { history.current.group = ""; }} />}
       <FindBar editors={editors} segments={document.segments} focusRequest={findFocusRequest} readOnly={props.readOnly === true} onReplace={replaceMatches}
+        onRevealSegment={id => {
+          requestMount(id);
+          requestAnimationFrame(() => {
+            const element = Array.from(host.current?.querySelectorAll<HTMLElement>("[data-segment-id]") ?? []).find(node => node.dataset.segmentId === id);
+            element?.scrollIntoView({ block: "center" });
+          });
+        }}
         onClose={() => { setFindFocusRequest(0); activeEditor()?.commands.focus(); }} />
     </div>
     {!document.valid ? <div className="ax-editor-invalid" role="alert">{document.error}</div> : <div className="ax-editor-segments">
       {document.segments.map((value, index) => {
         const segment = readSegment(value), id = segmentKey(value, index);
         if (segment.kind === "richText") return <RichTextSegment key={id} noteId={props.noteId} segmentId={id} paragraphs={segment.data.paragraphs} syncVersion={syncVersion}
+          forceMount={mountRequest === id || activeSegment === id}
           isCurrentParagraphs={isCurrentParagraphs}
           onHistoryBoundary={() => { history.current.group = ""; }}
           readOnly={props.readOnly === true} markdown={props.enableMarkdownShortcuts !== false} mathNotes={props.enableMathNotes !== false} sortChecked={props.sortCheckedItemsToBottom === true}
@@ -604,7 +637,7 @@ function NoteEditorSession(props: NoteEditorProps) {
             <button type="button" title={t("复制", "Duplicate")} aria-label={t("复制内容块", "Duplicate Block")} onClick={() => duplicate(id)}><Copy size={12} /></button>
             <button type="button" title={t("删除", "Delete")} aria-label={t("删除内容块", "Delete Block")} onClick={() => remove(id)}><Trash2 size={12} /></button>
           </div>}
-          <BlockSegment noteId={props.noteId} segment={value} autoTranscription={audioRequests.requests.get(segment.id)} onAutoTranscribe={audioRequests.enqueue} onAutoConsumed={audioRequests.consume}
+          <LazyBlockSegment eager={mountRequest === id || activeSegment === id || !!audioRequests.requests.get(segment.id)} noteId={props.noteId} segment={value} autoTranscription={audioRequests.requests.get(segment.id)} onAutoTranscribe={audioRequests.enqueue} onAutoConsumed={audioRequests.consume}
             readOnly={props.readOnly === true} notes={props.availableNotes ?? EMPTY_NOTES} onChange={(changes, streaming) => patch(id, changes, streaming ? "block-text:" + id : "")} onReplace={replacement => {
             if (replacement === null) { remove(id); return; }
             flushAllSegments();

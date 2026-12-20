@@ -54,6 +54,36 @@ export function mergeAdjacentRichText(segments: unknown[]): unknown[] {
   return mergeAdjacentRichTextTracked(segments).segments;
 }
 
+/** Upper bound of paragraphs in one live rich text editor; larger imported segments are shown as consecutive chunks. */
+export const RICH_TEXT_EDITOR_CHUNK = 120;
+
+/**
+ * Splits very large richText segments into consecutive richText segments so opening a note only
+ * creates editors for the chunk near the viewport. The document format already stores long notes
+ * as multiple richText segments, so the split content stays fully editable and round-trips as-is.
+ */
+export function splitOversizedRichText(segments: unknown[]): unknown[] {
+  let changed = false;
+  const result: unknown[] = [];
+  for (const entry of segments) {
+    const segment = readSegment(entry);
+    const paragraphs = array(segment.data.paragraphs);
+    if (segment.kind !== "richText" || paragraphs.length <= RICH_TEXT_EDITOR_CHUNK) { result.push(entry); continue; }
+    changed = true;
+    for (let offset = 0; offset < paragraphs.length; offset += RICH_TEXT_EDITOR_CHUNK) {
+      result.push({
+        ...segment.wrapper,
+        richText: {
+          ...segment.data,
+          id: offset === 0 ? (segment.id || newId()) : newId(),
+          paragraphs: paragraphs.slice(offset, offset + RICH_TEXT_EDITOR_CHUNK),
+        },
+      });
+    }
+  }
+  return changed ? result : segments;
+}
+
 function isSingleEmptyParagraph(paragraphs: unknown[]): boolean {
   if (paragraphs.length !== 1) return false;
   const p = record(paragraphs[0]);
