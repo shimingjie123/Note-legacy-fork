@@ -16,6 +16,8 @@ export function ImageLightbox({ src, alt = '', onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [displaySize, setDisplaySize] = useState<{ width: number; height: number } | null>(null);
 
   const fitImage = useCallback(() => {
@@ -44,10 +46,18 @@ export function ImageLightbox({ src, alt = '', onClose }: Props) {
     if (!src) return;
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
+      const close = onCloseRef.current;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        return;
+      }
+      // The close button is the only focusable control: keep Tab focus inside the modal.
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        closeRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', onKey, true);
     const frame = window.requestAnimationFrame(() => closeRef.current?.focus());
@@ -56,7 +66,8 @@ export function ImageLightbox({ src, alt = '', onClose }: Props) {
       window.removeEventListener('keydown', onKey, true);
       if (previousFocus.current?.isConnected) previousFocus.current.focus();
     };
-  }, [src, onClose]);
+    // Depend on `src` only: an inline `onClose` from the parent must not tear down and restore focus on every render.
+  }, [src]);
 
   if (!src) return null;
   const label = alt.trim() || t('图片预览', 'Image Preview');
