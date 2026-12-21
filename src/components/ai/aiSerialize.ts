@@ -47,20 +47,25 @@ export function noteDocumentToMarkdown(segments: readonly unknown[]): string {
       }
       lines.push('');
     } else if (segment.kind === 'table') {
-      const rows = array(data.rows);
+      // Table segments store their matrix in `table.data.rows` (see `tableData` in TableBlock).
+      const inner = record(data.data);
+      const rows = array(inner.rows);
       const cells = rows.slice(0, 30).map(row => array(row).map(cell => {
         if (cell && typeof cell === 'object') return text(record(cell).text);
         return text(cell);
       }).join(' | '));
       if (cells.length) {
         lines.push('[表格]');
-        lines.push(...cells.map(row => '| ' + row + ' |'));
+        lines.push('| ' + cells[0] + ' |');
+        if (cells.length > 1) lines.push('| ' + array(rows[0]).map(() => '---').join(' | ') + ' |');
+        lines.push(...cells.slice(1).map(row => '| ' + row + ' |'));
         lines.push('');
       }
     } else if (segment.kind === 'divider') {
       lines.push('---', '');
     } else if (segment.kind === 'attachment') {
-      lines.push(`[附件：${text(data.name, text(data.fileName, '未命名'))}]`);
+      const name = text(data.name, text(data.fileName));
+      lines.push(name ? `[附件：${name}]` : '[附件]');
     } else if (segment.kind === 'audio') {
       lines.push(`[音频：${text(data.name, '录音')}]`);
     } else if (segment.kind === 'sketch') {
@@ -74,7 +79,7 @@ export function noteDocumentToMarkdown(segments: readonly unknown[]): string {
     } else if (segment.kind === 'mindMap') {
       lines.push('[内嵌思维导图]');
     } else if (segment.kind === 'latex') {
-      lines.push('$$' + text(data.latex, text(data.source, text(data.content))) + '$$');
+      lines.push('$$' + text(data.expression, text(data.latex, text(data.source, text(data.content)))) + '$$');
     }
   }
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -107,16 +112,44 @@ export function inlineMarkdownRuns(input: string): TextRun[] {
     runs.push(createRun(buffer, { isBold: bold, isItalic: italic, isStrikethrough: strike, isInlineCode: code }));
     buffer = '';
   };
+  const isAlnum = (char: string | undefined) => !!char && /[A-Za-z0-9]/.test(char);
+  // `_` / `__` inside words (snake_case, __init__) must stay literal instead of toggling emphasis.
+  const underscoreDelimiter = (index: number, length: number) => !(isAlnum(source[index - 1]) && isAlnum(source[index + length]));
+  const canOpen = (index: number, marker: string) => !!source[index + marker.length] && !/\s/.test(source[index + marker.length] ?? '');
+  const findClosing = (from: number, marker: string): number => {
+    let position = from;
+    while (position < source.length) {
+      const found = source.indexOf(marker, position);
+      if (found < 0) return -1;
+      const before = source[found - 1];
+      if (marker[0] === '_' && !underscoreDelimiter(found, marker.length)) { position = found + marker.length; continue; }
+      if (!before || /\s/.test(before)) { position = found + marker.length; continue; }
+      if (marker === '*' && before === '*') { position = found + 1; continue; }
+      return found;
+    }
+    return -1;
+  };
+  const toggle = (marker: string, on: boolean, index: number): boolean => {
+    if (!on) {
+      if (!canOpen(index, marker) || findClosing(index + marker.length, marker) < 0) return false;
+    }
+    flush();
+    return true;
+  };
   let index = 0;
   while (index < source.length) {
-    const char = source[index];
+    const char = source[index] ?? '';
     const pair = source.slice(index, index + 2);
     if (!code) {
-      if (pair === '**' || pair === '__') { flush(); bold = !bold; index += 2; continue; }
-      if (pair === '~~') { flush(); strike = !strike; index += 2; continue; }
-      if (char === '`') { flush(); code = true; index += 1; continue; }
-      if (char === '*' || (char === '_' && index > 0 && /[A-Za-z0-9]/.test(source[index - 1] ?? ''))) {
-        flush(); italic = !italic; index += 1; continue;
+      if (pair === '**' || pair === '__') {
+        if (pair === '__' && !bold && !underscoreDelimiter(index, 2)) { buffer += char; index += 1; continue; }
+        if (toggle(pair, bold, index)) { bold = !bold; index += 2; continue; }
+      }
+      if (pair === '~~' && toggle(pair, strike, index)) { strike = !strike; index += 2; continue; }
+      if (char === '`' && source.indexOf('`', index + 1) >= 0) { flush(); code = true; index += 1; continue; }
+      if (char === '*' || char === '_') {
+        const allowed = char === '*' || italic || underscoreDelimiter(index, 1);
+        if (allowed && toggle(char, italic, index)) { italic = !italic; index += 1; continue; }
       }
     } else if (char === '`') {
       flush(); code = false; index += 1; continue;
@@ -203,7 +236,7 @@ export function markdownToPageBlocks(markdown: string): PageBlock[] {
       continue;
     }
     // Markdown table: a header row followed by a separator row.
-    if (trimmed.includes('|') && index + 1 < lines.length && isTableSeparator(lines[index + 1] ?? '') && trimmed.includes('-') === false) {
+    if (trimmed.includes('|') && index + 1 < lines.length && isTableSeparator(lines[index + 1] ?? '')) {
       flushParagraph();
       const rows: string[][] = [splitTableRow(trimmed)];
       index += 2;

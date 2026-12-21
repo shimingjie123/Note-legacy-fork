@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { getSettingsImportFolder } from '../../api/settings-window';
+import { getSettingsImportFolder, takeSettingsTab } from '../../api/settings-window';
 import { flushWorkspaceChanges, useWorkspaceStore } from '../../store';
 import { importNoteFiles, importNoteFolderSummary } from '../common/files';
 import { message } from '../common/models';
@@ -23,6 +23,12 @@ export function SettingsWindow() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [initialTab, setInitialTab] = useState(0);
+  useEffect(() => {
+    let active = true;
+    takeSettingsTab().then((tab) => { if (active && typeof tab === 'number') setInitialTab(tab); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   const title = t('设置', 'Settings');
   const close = useCallback(() => {
     if (busy) return;
@@ -70,7 +76,7 @@ export function SettingsWindow() {
     return importNoteFiles(folderId ?? undefined, id => emitTo('main', 'note://open-in-main', { id, kind: 'notes', reveal: false }));
   };
   return <>
-    <SettingsPanel standalone authentication={authentication} value={preferences.value} error={error ?? preferences.error}
+    <SettingsPanel standalone initialTab={initialTab} authentication={authentication} value={preferences.value} error={error ?? preferences.error}
       onChange={preferences.update} onClose={close} onChanged={refresh} onNotice={setNotice} onBeforeMutation={flushWorkspaceChanges}
       onReload={async () => { setError(null); await preferences.reload(); }} onImportFiles={importFiles} onImportFolder={importNoteFolderSummary}
       onOpenPassword={() => emitTo('main', 'note://open-in-main', { openPassword: true })} onBusyChange={setBusy} />

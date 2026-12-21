@@ -1,11 +1,38 @@
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub(crate) const LABEL: &str = "settings";
+const TAB_COUNT: usize = 5;
 
 #[derive(Default)]
 pub(crate) struct ImportDestination(Mutex<Option<uuid::Uuid>>);
+
+/// Tab requested while the Settings window is being created; read once by the settings page.
+#[derive(Default)]
+pub(crate) struct PendingSettingsTab(Mutex<Option<usize>>);
+
+impl PendingSettingsTab {
+    fn store(&self, tab: Option<usize>) -> Result<(), String> {
+        *self.0.lock().map_err(|error| error.to_string())? = tab.filter(|tab| *tab < TAB_COUNT);
+        Ok(())
+    }
+
+    fn take(&self) -> Result<Option<usize>, String> {
+        Ok(self.0.lock().map_err(|error| error.to_string())?.take())
+    }
+}
+
+#[tauri::command]
+pub(crate) fn take_settings_tab(
+    window: WebviewWindow,
+    pending: State<'_, PendingSettingsTab>,
+) -> Result<Option<usize>, String> {
+    if window.label() != LABEL {
+        return Err("Only the settings window reads its initial tab.".to_owned());
+    }
+    pending.take()
+}
 
 #[tauri::command]
 pub(crate) fn set_settings_import_folder(
@@ -32,7 +59,7 @@ pub(crate) fn get_settings_import_folder(
 }
 
 #[tauri::command]
-pub(crate) async fn open_settings_window(app: AppHandle, title: String) -> Result<(), String> {
+pub(crate) async fn open_settings_window(app: AppHandle, title: String, tab: Option<usize>) -> Result<(), String> {
     if crate::lifecycle::is_global_barrier_pending(&app) {
         return Err("Wait for the workspace save before opening Settings.".to_owned());
     }
@@ -42,8 +69,13 @@ pub(crate) async fn open_settings_window(app: AppHandle, title: String) -> Resul
     let hidden = false;
     if let Some(window) = app.get_webview_window(LABEL) {
         let _ = window.set_title(&title);
-        return reveal(&window, hidden);
+        reveal(&window, hidden)?;
+        if let Some(tab) = tab.filter(|tab| *tab < TAB_COUNT) {
+            let _ = window.emit("note://settings-tab", tab);
+        }
+        return Ok(());
     }
+    app.state::<PendingSettingsTab>().store(tab)?;
     let builder = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("index.html".into()))
         .title(&title)
         .theme(crate::menu::current_theme(&app))
@@ -64,7 +96,11 @@ pub(crate) async fn open_settings_window(app: AppHandle, title: String) -> Resul
         Err(error) => match app.get_webview_window(LABEL) {
             Some(window) => {
                 let _ = window.set_title(&title);
-                reveal(&window, hidden)
+                reveal(&window, hidden)?;
+                if let Some(tab) = tab.filter(|tab| *tab < TAB_COUNT) {
+                    let _ = window.emit("note://settings-tab", tab);
+                }
+                Ok(())
             }
             None => Err(format!("Could not open Settings: {error}")),
         },

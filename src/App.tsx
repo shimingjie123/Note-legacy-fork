@@ -306,7 +306,7 @@ function WorkspaceApp() {
       <AiAssistantDock open={aiDockOpen} onClose={() => setAiDockOpen(false)} onOpenSettings={app.openSettings} />
     </div>
     {search.present && <GlobalSearch initialQuery={activeQuery} folderId={app.searchFolderId} onClose={() => state.setGlobalSearchOpen(false)} onOpen={app.onOpen} onNew={(kind) => app.run(() => app.create(kind))} onShortcuts={() => app.setShortcutsOpen(true)} onInspector={toggleInspector} closing={search.closing} onExit={search.finishExit} />}
-    {app.settingsOpen && <SettingsPanel onImportFiles={app.importFiles} onImportFolder={app.importFolder} authentication={app.authentication} value={preferences.value} error={preferences.error} onChange={preferences.update} onClose={app.closeSettings} onChanged={state.refresh} onNotice={app.notify} onBeforeMutation={app.beforeMutation} onReload={preferences.reload} />}
+    {app.settingsOpen && <SettingsPanel initialTab={app.settingsInitialTab} onImportFiles={app.importFiles} onImportFolder={app.importFolder} authentication={app.authentication} value={preferences.value} error={preferences.error} onChange={preferences.update} onClose={app.closeSettings} onChanged={state.refresh} onNotice={app.notify} onBeforeMutation={app.beforeMutation} onReload={preferences.reload} />}
     {app.templatesOpen && <TemplatesDialog revision={state.revision} getFolderId={app.getTemplateFolderId} sourceNoteId={editingEnabled ? session.note?.id : undefined} onClose={app.closeTemplates} onCreated={app.openNote} onChanged={state.refresh} onBeforeMutation={app.beforeMutation} />}
     {app.welcomeOpen && <WelcomeDialog onClose={app.welcome.close} busy={app.welcome.busy} error={app.welcome.error} />}
     {shortcuts.present && <ShortcutDialog onClose={() => app.setShortcutsOpen(false)} closing={shortcuts.closing} onExit={shortcuts.finishExit} />}
@@ -315,7 +315,7 @@ function WorkspaceApp() {
     {app.password && <PasswordDialog mode={app.password.mode} passwordHint={app.master.hint} onClose={() => app.setPassword(null)} onSubmit={app.submitPassword} />}
     {app.deleting && <NoteDeleteDialog note={app.deleting} onClose={() => app.setDeleting(null)} onDeleted={(id) => { state.forgetEntity(id); state.refresh(); }} />}
     <WorkspaceToast notice={app.notice} elevated={section === 'artboard' || section === 'map' || section === 'graph' || section === 'code'} onDismiss={app.dismissNotice} />
-    {preferences.error && !app.settingsOpen && <button type="button" className="ax-settings-error" onClick={app.openSettings} title={message(preferences.error)}>{t('设置加载失败 · 点击重试', 'Settings unavailable · Open to retry')}</button>}
+    {preferences.error && !app.settingsOpen && <button type="button" className="ax-settings-error" onClick={() => void app.openSettings()} title={message(preferences.error)}>{t('设置加载失败 · 点击重试', 'Settings unavailable · Open to retry')}</button>}
   </div>;
 }
 

@@ -5,8 +5,13 @@ export function isSettingsWindow(): boolean {
   return isTauri() && getCurrentWindow().label === 'settings';
 }
 
-export function openSettingsWindow(title: string): Promise<void> {
-  return invoke('open_settings_window', { title });
+export function openSettingsWindow(title: string, tab?: number): Promise<void> {
+  return invoke('open_settings_window', { title, tab: tab ?? null });
+}
+
+/** Reads the tab requested while this Settings window was being created (one-shot). */
+export function takeSettingsTab(): Promise<number | null> {
+  return invoke('take_settings_tab');
 }
 
 export function setSettingsImportFolder(folderId?: string): Promise<void> {

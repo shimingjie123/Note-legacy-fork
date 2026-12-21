@@ -11,6 +11,7 @@ import {
 import { registerWorkspaceFlush } from '../../store/transitions';
 import { useWorkspaceStore } from '../../store';
 import { useAiDocument } from '../ai/aiContext';
+import { stripMarkdownFence } from '../ai/aiSerialize';
 import type { AiApplyMode } from '../ai/aiContext';
 import { writeClipboardText } from '../common/clipboard';
 import { ResizableSplitPane } from '../common/ResizableSplitPane';
@@ -638,10 +639,11 @@ export function StudioPageEditor({
     }, 550);
   }, []);
 
-  const studioAiApply = (markdown: string, mode: AiApplyMode): boolean => {
+  const studioAiApply = (rawMarkdown: string, mode: AiApplyMode): boolean => {
+    const markdown = stripMarkdownFence(rawMarkdown);
+    if (!markdown.trim()) return false;
     const currentSource = latestDraftRef.current.source;
     if (mode === 'replace') {
-      if (!markdown.trim()) return false;
       updateSource(markdown);
       scheduleSave();
       return true;

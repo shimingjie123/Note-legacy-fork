@@ -106,8 +106,21 @@ export function AiSettingsSection() {
     }
   };
 
+  const originOf = (raw: string): string => {
+    try {
+      const url = new URL(raw.trim());
+      return url.protocol === 'http:' || url.protocol === 'https:' ? `${url.protocol}//${url.host}` : '';
+    } catch {
+      return '';
+    }
+  };
+  const reusesSavedKey = !!config?.hasKey && originOf(config.baseUrl) !== '' && originOf(config.baseUrl) === originOf(baseUrl);
   const keyPlaceholder = config?.hasKey
-    ? (clearKey ? t('保存后将清除已保存的 Key', 'The saved key will be cleared on save') : t(`已保存：${config.keyHint}（留空保持不变）`, `Saved: ${config.keyHint} (leave blank to keep)`))
+    ? (clearKey
+      ? t('保存后将清除已保存的 Key', 'The saved key will be cleared on save')
+      : reusesSavedKey
+        ? t(`已保存：${config.keyHint}（留空保持不变）`, `Saved: ${config.keyHint} (leave blank to keep)`)
+        : t('已更换服务地址，请重新填写 API Key', 'Base URL changed — enter the API key again'))
     : t('粘贴你的 API Key', 'Paste your API key');
   const suggestions = Array.from(new Set([...(model ? [model] : []), ...models, ...(config?.model ? [config.model] : [])]));
 

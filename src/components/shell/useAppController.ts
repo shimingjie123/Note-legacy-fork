@@ -67,6 +67,7 @@ export function useAppController() {
   const [preferredViewMode, setViewMode] = useState<'list' | 'gallery'>('list');
   const viewMode = state.focusMode ? 'list' : preferredViewMode;
   const [settingsOpen, setSettingsOpen] = useState(false), [templatesOpen, setTemplatesOpen] = useState(false), [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState(0);
   const [filter, replaceFilter] = useState<SidebarFilter>({});
   const [attachmentQuery, setAttachmentQuery] = useState('');
   const setFilter = useCallback((patch: SidebarFilter) => {
@@ -138,10 +139,10 @@ export function useAppController() {
     destination.current = value;
     if (folderChanged && isTauri()) void setSettingsImportFolder(value.folderId).catch((failure: unknown) => onError(message(failure)));
   }, [onError]);
-  const openSettings = () => {
-    if (!isTauri()) { setSettingsOpen(true); return; }
+  const openSettings = (tab?: number) => {
+    if (!isTauri()) { setSettingsInitialTab(tab ?? 0); setSettingsOpen(true); return; }
     const title = isEnglishDocument() ? 'Settings' : '设置';
-    return setSettingsImportFolder(destination.current.folderId).then(() => openSettingsWindow(title))
+    return setSettingsImportFolder(destination.current.folderId).then(() => openSettingsWindow(title, tab))
       .catch((failure: unknown) => onError(message(failure)));
   };
   const session = useNoteSession(sessionNoteId, state.revision, state.refresh, notesActive);
@@ -478,7 +479,7 @@ export function useAppController() {
   const handlers: Record<string, ShellCommand> = {
     'file.newNote': () => create('notes'), 'file.newPage': () => create('pages'), 'file.newQuickNote': openQuickNote, 'window.quickNote': openQuickNote,
     'file.newFolder': () => createFolder(false), 'file.newSmartFolder': () => createFolder(true),
-    'file.fromTemplate': () => setTemplatesOpen(true), 'app.settings': openSettings,
+    'file.fromTemplate': () => setTemplatesOpen(true), 'app.settings': () => openSettings(),
     'file.quickOpen': toggleSearch, 'edit.searchNotes': () => openSearch(true), 'edit.searchEverything': toggleSearch,
     'edit.link': () => {
       if (!state.isGlobalSearchOpen && isTextInput(document.activeElement) && window.getSelection()?.isCollapsed === false && command('link')) return;
@@ -596,7 +597,7 @@ export function useAppController() {
   });
   return { state, preferences, authentication, unlock, submitPassword, master, openMasterPassword, welcome, welcomeOpen, setWelcomeOpen, section, selectedId, sessionNoteId, notesActive, viewMode, setViewMode, session, notice, setNotice, onError, notify, dismissNotice, run, navigate, onOpen, openEntity, openNote, openNoteFromNodeFlow, openAttachmentNote, reserveSectionIntent, changeSection, selectRail, create, command, mutateNote, duplicate, noteActions, exportActive, openWindow, beforeMutation,
     importFiles, importFolder, sceneActionNote, setPadActionNote, setMapActionNote,
-    settingsOpen: !isTauri() && (settingsOpen || state.section === 'settings'), openSettings, closeSettings: () => { setSettingsOpen(false); closeModalSection(); },
+    settingsOpen: !isTauri() && (settingsOpen || state.section === 'settings'), settingsInitialTab, openSettings, closeSettings: () => { setSettingsOpen(false); closeModalSection(); },
     templatesOpen: templatesOpen || state.section === 'templates', openTemplates: () => setTemplatesOpen(true), closeTemplates: () => { setTemplatesOpen(false); closeModalSection(); },
     openSearch, toggleSearch, searchFolderId, goBack, toggleSidebar, toggleFocus, changeView, selectTag, shortcutsOpen, setShortcutsOpen, password, setPassword, deleting, setDeleting, filter, setFilter, visibleNoteIds, setVisibleNoteIds, restoreOpen, setRestoreOpen,
     restoreBackup: async () => { await withWorkspaceWriteBarrier(async () => { if (await backupWorkspace(true)) notify(isEnglishDocument() ? 'Workspace restored' : '工作区已恢复'); }); },

@@ -61,7 +61,8 @@ const DEFAULT_MODE_LABELS: Record<AiApplyMode, [string, string]> = {
 export interface AiAssistantDockProps {
   open: boolean;
   onClose: () => void;
-  onOpenSettings: () => void;
+  /** Opens Settings; the optional tab index jumps straight to the AI section. */
+  onOpenSettings: (tab?: number) => void;
 }
 
 export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDockProps) {
@@ -81,6 +82,9 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const activeRequestRef = useRef<{ requestId: string; threadKey: string; messageId: string } | null>(null);
+  // Set synchronously before awaiting document context so a double Enter cannot start two requests.
+  const pendingRef = useRef(false);
+  const providerKeyRef = useRef<string | null>(null);
   const threadsRef = useRef(threads); threadsRef.current = threads;
   const effectModel = chosenModel || config?.model || '';
   const modelRef = useRef(effectModel); modelRef.current = effectModel;
@@ -94,15 +98,27 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
   useEffect(() => {
     if (!open) return;
     void reloadAiConfig();
-    if (configRef.current) {
-      listAiModels({}).then(ids => setKnownModels(ids)).catch(() => undefined);
-    }
     // Focus the composer once the dock is visible.
     const frame = requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, [open]);
+  useEffect(() => {
+    if (!open || !config) return;
+    let cancelled = false;
+    listAiModels({}).then(ids => { if (!cancelled) setKnownModels(ids); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [open, config]);
   // Switching provider or default model resets the temporary override so it never points at a foreign model.
-  useEffect(() => { setChosenModel(''); writeStorage(MODEL_STORAGE_KEY, ''); }, [config?.baseUrl, config?.model]);
+  // Provider identity is only compared after the config has loaded, otherwise mount would wipe the saved choice.
+  useEffect(() => {
+    if (!loaded) return;
+    const nextKey = `${config?.baseUrl ?? ''}\u0000${config?.model ?? ''}`;
+    const previousKey = providerKeyRef.current;
+    providerKeyRef.current = nextKey;
+    if (previousKey === null || previousKey === nextKey) return;
+    setChosenModel('');
+    writeStorage(MODEL_STORAGE_KEY, '');
+  }, [loaded, config?.baseUrl, config?.model]);
   useEffect(() => { writeStorage(CONTEXT_STORAGE_KEY, includeContext ? '1' : '0'); }, [includeContext]);
 
   const messageFingerprint = messages.length ? `${messages.length}:${messages[messages.length - 1]?.content.length ?? 0}` : '0';
@@ -169,11 +185,12 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
     const adapter = request.adapter;
     if (!adapter) { toast(t('当前没有可用的文档上下文。', 'No document context is available.')); return; }
     if (!isAiReady(configRef.current)) {
-      onOpenSettings();
+      onOpenSettings(4);
       toast(t('请先在设置中配置 AI 助手。', 'Configure the AI assistant in Settings first.'));
       return;
     }
-    if (activeRequestRef.current) { toast(t('请等待当前回答完成或点击停止。', 'Wait for the current answer or stop it first.')); return; }
+    if (activeRequestRef.current || pendingRef.current) { toast(t('请等待当前回答完成或点击停止。', 'Wait for the current answer or stop it first.')); return; }
+    pendingRef.current = true;
     try {
       const context = await adapter.getContext();
       const built = buildQuickActionMessages(request.action, adapter, context);
@@ -187,6 +204,8 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
       });
     } catch (failure) {
       toast(t('读取文档内容失败：', 'Failed to read the document: ') + errorText(failure));
+    } finally {
+      pendingRef.current = false;
     }
   }, [onOpenSettings, runRequest, t]);
   const runQuickRef = useRef(runQuickAction); runQuickRef.current = runQuickAction;
@@ -194,25 +213,30 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
 
   const sendChat = useCallback(async (raw: string): Promise<void> => {
     const content = raw.trim();
-    if (!content || activeRequestRef.current) return;
+    if (!content || activeRequestRef.current || pendingRef.current) return;
     if (!isAiReady(configRef.current)) {
-      onOpenSettings();
+      onOpenSettings(4);
       toast(t('请先在设置中配置 AI 助手。', 'Configure the AI assistant in Settings first.'));
       return;
     }
     const adapter = adapterRef.current;
     const key = adapter?.key ?? 'general';
     setInput('');
-    let context = null;
-    if (adapter && includeContextRef.current) {
-      try { context = await adapter.getContext(); } catch { context = null; }
+    pendingRef.current = true;
+    try {
+      let context = null;
+      if (adapter && includeContextRef.current) {
+        try { context = await adapter.getContext(); } catch { context = null; }
+      }
+      const history = (threadsRef.current[key] ?? [])
+        .filter(message => message.content.trim() && message.status !== 'error' && message.status !== 'stopped')
+        .map(message => ({ role: message.role, content: message.content }));
+      history.push({ role: 'user', content });
+      const apiMessages = buildChatMessages(history, adapter, context, includeContextRef.current);
+      await runRequest({ threadKey: key, displayText: content, messages: apiMessages, model: modelRef.current });
+    } finally {
+      pendingRef.current = false;
     }
-    const history = (threadsRef.current[key] ?? [])
-      .filter(message => message.content.trim() && message.status !== 'error' && message.status !== 'stopped')
-      .map(message => ({ role: message.role, content: message.content }));
-    history.push({ role: 'user', content });
-    const apiMessages = buildChatMessages(history, adapter, context, includeContextRef.current);
-    await runRequest({ threadKey: key, displayText: content, messages: apiMessages, model: modelRef.current });
   }, [onOpenSettings, runRequest, t]);
 
   const stopStreaming = useCallback(() => {
@@ -308,7 +332,7 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
         <span>{t('AI 助手', 'AI Assistant')}</span>
       </div>
       <div className="ax-ai-dock-header-actions">
-        <button type="button" title={t('AI 设置', 'AI Settings')} aria-label={t('AI 设置', 'AI Settings')} onClick={onOpenSettings}><Settings2 size={15} /></button>
+        <button type="button" title={t('AI 设置', 'AI Settings')} aria-label={t('AI 设置', 'AI Settings')} onClick={() => onOpenSettings(4)}><Settings2 size={15} /></button>
         <button type="button" title={t('清空当前对话', 'Clear conversation')} aria-label={t('清空当前对话', 'Clear conversation')} disabled={!messages.length || streaming} onClick={clearThread}><Trash2 size={15} /></button>
         <button type="button" title={t('关闭', 'Close')} aria-label={t('关闭', 'Close')} onClick={onClose}><X size={16} /></button>
       </div>
@@ -340,7 +364,7 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
         <span className="ax-ai-empty-icon"><Sparkles size={22} aria-hidden="true" /></span>
         <strong>{t('先配置 AI 助手', 'Set up the AI assistant first')}</strong>
         <p>{t('在设置里填写 Base URL、API Key 与模型后，就可以在任何文档里让 AI 整理格式、补充内容或自由对话。', 'Add a base URL, API key and model in Settings to clean up formatting, expand content or chat in any document.')}</p>
-        <button type="button" className="ax-ai-cta" onClick={onOpenSettings}><Settings2 size={14} aria-hidden="true" />{t('打开 AI 设置', 'Open AI settings')}</button>
+        <button type="button" className="ax-ai-cta" onClick={() => onOpenSettings(4)}><Settings2 size={14} aria-hidden="true" />{t('打开 AI 设置', 'Open AI settings')}</button>
       </div>}
       {showEmpty && ready && <div className="ax-ai-empty">
         <span className="ax-ai-empty-icon"><Sparkles size={20} aria-hidden="true" /></span>

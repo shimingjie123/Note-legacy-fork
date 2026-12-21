@@ -465,13 +465,18 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
         treeRef.current.onChange([...parsed, makeBlock('paragraph', '')]);
       } else if (mode === 'insert') {
         treeRef.current.onChange(insertAfterBlock(blocks, focused.id, parsed));
-      } else if (!aiTextBlockTypes.has(focused.type)) {
-        treeRef.current.onChange(insertAfterBlock(blocks, focused.id, parsed));
       } else {
-        const first = { ...parsed[0], id: focused.id };
-        let next = updateBlock(blocks, focused.id, () => first);
-        if (parsed.length > 1) next = insertAfterBlock(next, focused.id, parsed.slice(1));
-        treeRef.current.onChange(next);
+        const parsedFirst = parsed[0];
+        const keepsChildren = parsedFirst.type === 'toggle' || parsedFirst.type === 'callout';
+        const protectsNested = (focused.type === 'toggle' || focused.type === 'callout') && focused.children.length > 0 && !keepsChildren;
+        if (!aiTextBlockTypes.has(focused.type) || protectsNested) {
+          treeRef.current.onChange(insertAfterBlock(blocks, focused.id, parsed));
+        } else {
+          const first = { ...parsedFirst, id: focused.id, ...(keepsChildren ? { children: focused.children } : {}) };
+          let next = updateBlock(blocks, focused.id, () => first);
+          if (parsed.length > 1) next = insertAfterBlock(next, focused.id, parsed.slice(1));
+          treeRef.current.onChange(next);
+        }
       }
     } catch (error) {
       onError(error);

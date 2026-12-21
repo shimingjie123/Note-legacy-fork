@@ -112,7 +112,7 @@ body[data-workspace-busy="true"] .pad-drawio-frame { pointer-events: none; }
 .ax-settings-error { position: fixed; bottom: 7px; right: 12px; z-index: 90; border: 0; border-radius: 5px; background: var(--ax-surface, var(--surface, #f2f2f5)); color: var(--ax-destructive, #d53930); padding: 4px 7px; font-size: 10.5px; cursor: pointer; }
 @media (max-width: 1050px) { .ax-toolbar { gap: 6px; } }
 @media (max-width: 760px) { .ax-toolbar-navigation,.ax-toolbar-actions { gap: 2px; } }
-@media print { .ax-toolbar,.ax-rail-host,.ax-sidebar-host,.ax-sidebar-resizer,.ax-inspector-resizer,.ax-inspector-host,.ax-inspector-scrim,.ax-toast,.ax-note-status,.ax-note-date,.ax-settings-error { display: none !important; } .ax-app,.ax-shell-client,.ax-detail,.ax-note-pane,.ax-note-editor-scroll { display: block !important; height: auto !important; overflow: visible !important; background: white !important; color: black !important; } }
+@media print { .ax-toolbar,.ax-rail-host,.ax-sidebar-host,.ax-sidebar-resizer,.ax-inspector-resizer,.ax-inspector-host,.ax-inspector-scrim,.ax-toast,.ax-note-status,.ax-note-date,.ax-settings-error,.ax-ai-dock { display: none !important; } .ax-app,.ax-shell-client,.ax-detail,.ax-note-pane,.ax-note-editor-scroll { display: block !important; height: auto !important; overflow: visible !important; background: white !important; color: black !important; } }
 
 @property --ax-sidebar-openness {
   syntax: '<number>';

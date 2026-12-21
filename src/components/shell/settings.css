@@ -99,7 +99,8 @@
   content: "";
   position: absolute;
   inset: 3px auto 3px 3px;
-  width: calc((100% - 15px) / 4);
+  /* Five tabs: 3px padding on both sides + four 3px gaps = 18px of chrome. Keep in sync with SettingsPanel tabs. */
+  width: calc((100% - 18px) / 5);
   border-radius: 5.5px;
   background: var(--note-card);
   box-shadow: inset 0 0 0 .75px var(--note-glass-border), 0 1px 3px rgb(0 0 0 / 8%);

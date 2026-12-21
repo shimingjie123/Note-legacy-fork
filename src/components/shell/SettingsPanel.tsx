@@ -26,6 +26,8 @@ import './settings.css';
 
 interface Props {
   standalone?: boolean;
+  /** Tab to show when the panel mounts (used when another surface deep-links to a section, e.g. AI). */
+  initialTab?: number;
   authentication: {
     status: NativeAuthStatus | null;
     error: string | null;
@@ -130,10 +132,13 @@ function ThemeCards({ label, value, onChange }: {
   </div>;
 }
 
-export function SettingsPanel({ standalone = false, authentication, value, error, onChange, onClose, onChanged, onNotice, onBeforeMutation, onReload, onImportFiles, onImportFolder, onOpenPassword, onBusyChange }: Props) {
+export function SettingsPanel({ standalone = false, initialTab = 0, authentication, value, error, onChange, onClose, onChanged, onNotice, onBeforeMutation, onReload, onImportFiles, onImportFolder, onOpenPassword, onBusyChange }: Props) {
   const t = useLanguage();
   const panelId = useId();
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(() => Math.min(4, Math.max(0, Math.trunc(initialTab))));
+  useEffect(() => {
+    if (Number.isInteger(initialTab) && initialTab >= 0 && initialTab <= 4) setTab(initialTab);
+  }, [initialTab]);
   const [passwordMode, setPasswordMode] = useState<'set' | 'change' | null>(null);
   const [restore, setRestore] = useState(false);
   const [actionError, setActionError] = useState('');

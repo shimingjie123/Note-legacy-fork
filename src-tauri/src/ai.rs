@@ -5,6 +5,7 @@
 use std::{
     collections::HashMap,
     fs,
+    future::Future,
     io::ErrorKind,
     path::PathBuf,
     sync::{
@@ -15,6 +16,7 @@ use std::{
 };
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
+use futures_util::future::{select, Either};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -24,10 +26,43 @@ const CONFIG_FILE_NAME: &str = "ai_config.json";
 const CONNECT_TIMEOUT_SECS: u64 = 15;
 const STREAM_READ_TIMEOUT_SECS: u64 = 180;
 const TEST_READ_TIMEOUT_SECS: u64 = 60;
+const MAX_MESSAGE_COUNT: usize = 200;
+const MAX_TOTAL_MESSAGE_CHARS: usize = 2_000_000;
 
-fn cancellations() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
-    static MAP: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
+#[derive(Default)]
+struct CancelToken {
+    flag: AtomicBool,
+    notify: tokio::sync::Notify,
+}
+
+impl CancelToken {
+    fn cancel(&self) {
+        self.flag.store(true, Ordering::SeqCst);
+        self.notify.notify_one();
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.flag.load(Ordering::SeqCst)
+    }
+}
+
+fn cancellations() -> &'static Mutex<HashMap<String, Arc<CancelToken>>> {
+    static MAP: OnceLock<Mutex<HashMap<String, Arc<CancelToken>>>> = OnceLock::new();
     MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Resolves to `None` as soon as the request is cancelled, otherwise to the future's output.
+async fn cancellable<T>(future: impl Future<Output = T>, token: &CancelToken) -> Option<T> {
+    if token.is_cancelled() {
+        return None;
+    }
+    let notified = token.notify.notified();
+    futures_util::pin_mut!(future);
+    futures_util::pin_mut!(notified);
+    match select(future, notified).await {
+        Either::Left((value, _)) => Some(value),
+        Either::Right(_) => None,
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -226,7 +261,25 @@ fn validate_base_url(raw: &str) -> Result<String, String> {
     if url.host_str().is_none() {
         return Err("服务地址缺少主机名。".to_owned());
     }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err("服务地址不能包含 ? 或 # 参数，只需填写到 /v1 或 /chat/completions 即可。".to_owned());
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("服务地址中不要直接包含用户名或密码，请在 API Key 中填写凭据。".to_owned());
+    }
     Ok(trimmed)
+}
+
+/// Two base URLs are the same provider origin when scheme, host and port match.
+fn same_origin(left: &str, right: &str) -> bool {
+    match (reqwest::Url::parse(left.trim()), reqwest::Url::parse(right.trim())) {
+        (Ok(a), Ok(b)) => {
+            a.scheme() == b.scheme()
+                && a.host_str().map(str::to_ascii_lowercase) == b.host_str().map(str::to_ascii_lowercase)
+                && a.port_or_known_default() == b.port_or_known_default()
+        }
+        _ => false,
+    }
 }
 
 /// Accepts a base URL (with or without `/v1`) or a full `/chat/completions` endpoint.
@@ -322,6 +375,7 @@ fn request_builder(client: &reqwest::Client, endpoint: &str, key: &str) -> reqwe
 #[derive(Debug, PartialEq)]
 enum SseData {
     Delta(String),
+    Error(String),
     Finished(Option<String>),
     Done,
     Ignore,
@@ -339,7 +393,7 @@ fn interpret_sse_data(data: &str) -> SseData {
         return SseData::Ignore;
     };
     if let Some(message) = value.pointer("/error/message").and_then(Value::as_str) {
-        return SseData::Delta(format!("__ERROR__{message}"));
+        return SseData::Error(message.to_owned());
     }
     let choice = value.pointer("/choices/0");
     let finish = choice.and_then(|choice| choice.get("finish_reason")).and_then(Value::as_str).map(str::to_owned);
@@ -409,6 +463,13 @@ pub(crate) async fn ai_config_set(app: AppHandle, input: AiConfigInput) -> Resul
         return Err("请填写或选择模型名称（例如 deepseek-chat）。".to_owned());
     }
     let mut config = read_stored(&app)?;
+    if input.api_key.is_none()
+        && !config.api_key_protected.as_deref().is_none_or(str::is_empty)
+        && !config.base_url.trim().is_empty()
+        && !same_origin(&base_url, &config.base_url)
+    {
+        return Err("已更换服务地址，请重新填写 API Key 后再保存（不会把原 Key 发送到新的服务地址）。".to_owned());
+    }
     config.base_url = base_url;
     config.model = model;
     if let Some(api_key) = input.api_key {
@@ -426,16 +487,20 @@ pub(crate) async fn ai_config_set(app: AppHandle, input: AiConfigInput) -> Resul
 /// Resolves a draft-or-saved provider for probes (model discovery / connection test).
 fn probe_target(app: &AppHandle, input: &AiProbeInput) -> Result<(String, String, String), String> {
     let config = read_stored(app)?;
-    let base_url = match input.base_url.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
+    let draft_base = input.base_url.as_deref().map(str::trim).filter(|value| !value.is_empty());
+    let base_url = match draft_base {
         Some(value) => validate_base_url(value)?,
         None => validate_base_url(&config.base_url)?,
     };
+    // Only reuse the saved key for the saved provider; a draft pointing at another host must bring its own key.
+    let reuse_saved = draft_base.is_none() || same_origin(&base_url, &config.base_url);
     let key = match input.api_key.as_deref().map(str::trim) {
         Some(value) if !value.is_empty() => value.to_owned(),
         Some(_) => String::new(),
-        None => saved_key(&config),
+        None if reuse_saved => saved_key(&config),
+        None => String::new(),
     };
-    if key.is_empty() && !is_local_host(&base_url) && input.api_key.is_none() {
+    if key.is_empty() && !is_local_host(&base_url) {
         return Err("请先填写 API Key。".to_owned());
     }
     let model = input.model.as_deref().map(str::trim).filter(|value| !value.is_empty()).map(str::to_owned).unwrap_or(config.model);
@@ -489,9 +554,13 @@ pub(crate) async fn ai_chat(
         .filter(|value| !value.is_empty())
         .map(str::to_owned)
         .unwrap_or_else(|| config.model.clone());
+    if let Err(message) = validate_messages(&messages) {
+        let _ = on_event.send(AiStreamEvent::Error { message });
+        return Ok(());
+    }
     let endpoint = chat_endpoint(&config.base_url);
     let client = build_client(STREAM_READ_TIMEOUT_SECS)?;
-    let cancel = Arc::new(AtomicBool::new(false));
+    let cancel = Arc::new(CancelToken::default());
     if let Ok(mut map) = cancellations().lock() {
         map.insert(request_id.clone(), cancel.clone());
     }
@@ -509,9 +578,17 @@ pub(crate) async fn ai_chat(
         "messages": messages.iter().map(|message| json!({ "role": message.role, "content": message.content })).collect::<Vec<_>>(),
         "stream": true,
     });
-    let response = match request_builder(&client, &endpoint, &key).json(&body).send().await {
-        Ok(response) => response,
-        Err(error) => {
+    let sending = request_builder(&client, &endpoint, &key)
+        .header(reqwest::header::ACCEPT, "text/event-stream")
+        .json(&body)
+        .send();
+    let response = match cancellable(sending, &cancel).await {
+        None => {
+            let _ = on_event.send(AiStreamEvent::Done { reason: Some("cancelled".to_owned()), model: Some(model) });
+            return Ok(());
+        }
+        Some(Ok(response)) => response,
+        Some(Err(error)) => {
             let _ = on_event.send(AiStreamEvent::Error { message: format!("无法连接 AI 服务：{}", friendly_transport_error(&error)) });
             return Ok(());
         }
@@ -533,11 +610,15 @@ pub(crate) async fn ai_chat(
         let mut stream = response.bytes_stream();
         let mut buffer: Vec<u8> = Vec::new();
         let mut finished = false;
-        while let Some(chunk) = stream.next().await {
-            if cancel.load(Ordering::Relaxed) {
-                finish_reason = Some("cancelled".to_owned());
-                break;
-            }
+        loop {
+            let chunk = match cancellable(stream.next(), &cancel).await {
+                None => {
+                    finish_reason = Some("cancelled".to_owned());
+                    break;
+                }
+                Some(chunk) => chunk,
+            };
+            let Some(chunk) = chunk else { break };
             let bytes = match chunk {
                 Ok(bytes) => bytes,
                 Err(error) => {
@@ -553,12 +634,12 @@ pub(crate) async fn ai_chat(
                 let Some(data) = line.strip_prefix("data:") else { continue };
                 match interpret_sse_data(data) {
                     SseData::Delta(text) => {
-                        if let Some(message) = text.strip_prefix("__ERROR__") {
-                            stream_error = Some(format!("AI 服务报错：{message}"));
-                            finished = true;
-                            break;
-                        }
                         let _ = on_event.send(AiStreamEvent::Delta { text });
+                    }
+                    SseData::Error(message) => {
+                        stream_error = Some(format!("AI 服务报错：{message}"));
+                        finished = true;
+                        break;
                     }
                     SseData::Finished(reason) => finish_reason = reason,
                     SseData::Done => finished = true,
@@ -573,9 +654,13 @@ pub(crate) async fn ai_chat(
             }
         }
     } else {
-        let text = match response.text().await {
-            Ok(text) => text,
-            Err(error) => {
+        let text = match cancellable(response.text(), &cancel).await {
+            None => {
+                let _ = on_event.send(AiStreamEvent::Done { reason: Some("cancelled".to_owned()), model: Some(model) });
+                return Ok(());
+            }
+            Some(Ok(text)) => text,
+            Some(Err(error)) => {
                 let _ = on_event.send(AiStreamEvent::Error { message: format!("读取 AI 响应失败：{}", friendly_transport_error(&error)) });
                 return Ok(());
             }
@@ -585,11 +670,11 @@ pub(crate) async fn ai_chat(
                 let Some(data) = line.trim_end_matches('\r').strip_prefix("data:") else { continue };
                 match interpret_sse_data(data) {
                     SseData::Delta(delta) => {
-                        if let Some(message) = delta.strip_prefix("__ERROR__") {
-                            stream_error = Some(format!("AI 服务报错：{message}"));
-                            break;
-                        }
                         let _ = on_event.send(AiStreamEvent::Delta { text: delta });
+                    }
+                    SseData::Error(message) => {
+                        stream_error = Some(format!("AI 服务报错：{message}"));
+                        break;
                     }
                     SseData::Finished(reason) => finish_reason = reason,
                     SseData::Done | SseData::Ignore => {}
@@ -598,14 +683,18 @@ pub(crate) async fn ai_chat(
         } else {
             match serde_json::from_str::<Value>(&text) {
                 Ok(value) => {
-                    let (content, finish, _) = message_from_payload(&value);
-                    let empty = content.is_empty();
-                    if !empty {
-                        let _ = on_event.send(AiStreamEvent::Delta { text: content });
-                    }
-                    finish_reason = finish;
-                    if empty {
-                        stream_error = Some(describe_failure(status, &text));
+                    if let Some(message) = value.pointer("/error/message").and_then(Value::as_str) {
+                        stream_error = Some(format!("AI 服务报错：{message}"));
+                    } else {
+                        let (content, finish, _) = message_from_payload(&value);
+                        let empty = content.is_empty();
+                        if !empty {
+                            let _ = on_event.send(AiStreamEvent::Delta { text: content });
+                        }
+                        finish_reason = finish;
+                        if empty {
+                            stream_error = Some(describe_failure(status, &text));
+                        }
                     }
                 }
                 Err(_) => {
@@ -632,11 +721,31 @@ fn friendly_transport_error(error: &reqwest::Error) -> String {
     error.to_string()
 }
 
+fn validate_messages(messages: &[AiMessage]) -> Result<(), String> {
+    if messages.is_empty() {
+        return Err("消息列表为空。".to_owned());
+    }
+    if messages.len() > MAX_MESSAGE_COUNT {
+        return Err("对话轮数过多，请清空对话后重试。".to_owned());
+    }
+    let mut total = 0usize;
+    for message in messages {
+        if !matches!(message.role.as_str(), "system" | "user" | "assistant") {
+            return Err(format!("不支持的对话角色：{}", message.role));
+        }
+        total = total.saturating_add(message.content.len());
+    }
+    if total > MAX_TOTAL_MESSAGE_CHARS {
+        return Err("对话内容过长，请清空对话或减少上下文后重试。".to_owned());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub(crate) async fn ai_abort(request_id: String) -> Result<(), String> {
     if let Ok(map) = cancellations().lock() {
-        if let Some(flag) = map.get(&request_id) {
-            flag.store(true, Ordering::Relaxed);
+        if let Some(token) = map.get(&request_id) {
+            token.cancel();
         }
     }
     Ok(())
@@ -723,7 +832,11 @@ mod tests {
         );
         assert_eq!(
             interpret_sse_data(r#"{"error":{"message":"invalid key"}}"#),
-            SseData::Delta("__ERROR__invalid key".to_owned())
+            SseData::Error("invalid key".to_owned())
+        );
+        assert_eq!(
+            interpret_sse_data(r#"{"choices":[{"delta":{"content":"__ERROR__ 是正常正文"}}]}"#),
+            SseData::Delta("__ERROR__ 是正常正文".to_owned())
         );
     }
 
@@ -737,6 +850,32 @@ mod tests {
     fn base_url_validation_rejects_non_http() {
         assert!(validate_base_url("ftp://example.com").is_err());
         assert!(validate_base_url("https://api.deepseek.com/").unwrap() == "https://api.deepseek.com");
+    }
+
+    #[test]
+    fn base_url_validation_rejects_query_fragment_and_credentials() {
+        assert!(validate_base_url("https://api.example.com/v1?x=1").is_err());
+        assert!(validate_base_url("https://api.example.com/v1#frag").is_err());
+        assert!(validate_base_url("https://user:pass@api.example.com/v1").is_err());
+        assert!(validate_base_url("https://user@api.example.com/v1").is_err());
+        assert!(validate_base_url("https://api.example.com/v1/chat/completions").is_ok());
+    }
+
+    #[test]
+    fn same_origin_compares_scheme_host_and_port_only() {
+        assert!(same_origin("https://api.deepseek.com", "https://api.deepseek.com/v1"));
+        assert!(same_origin("http://localhost:11434", "http://localhost:11434/v1"));
+        assert!(!same_origin("https://api.deepseek.com", "https://api.moonshot.cn/v1"));
+        assert!(!same_origin("http://localhost:11434", "https://localhost:11434"));
+        assert!(!same_origin("https://api.deepseek.com", "https://api.deepseek.com:8443"));
+        assert!(!same_origin("", "https://api.deepseek.com"));
+    }
+
+    #[test]
+    fn chat_messages_are_validated() {
+        assert!(validate_messages(&[]).is_err());
+        assert!(validate_messages(&[AiMessage { role: "tool".to_owned(), content: "x".to_owned() }]).is_err());
+        assert!(validate_messages(&[AiMessage { role: "user".to_owned(), content: "hi".to_owned() }]).is_ok());
     }
 
     #[cfg(target_os = "windows")]

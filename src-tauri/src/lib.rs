@@ -121,6 +121,7 @@ pub fn run() {
         .manage(selector)
         .manage(workspace::Picker::default())
         .manage(settings_window::ImportDestination::default())
+        .manage(settings_window::PendingSettingsTab::default())
         .manage(workspace::retention::RetentionState::default())
         .manage(auth_service::AuthScope::new(native_auth))
         .manage(pdf::PdfExportState::default())
@@ -254,6 +255,7 @@ pub fn run() {
                 settings_window::open_settings_window,
                 settings_window::set_settings_import_folder,
                 settings_window::get_settings_import_folder,
+                settings_window::take_settings_tab,
                 note_output::pending_quick_note_opens,
                 note_output::complete_quick_note_open,
                 note_output::current_quick_note_owner,

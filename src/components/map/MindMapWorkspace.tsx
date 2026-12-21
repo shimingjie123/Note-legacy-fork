@@ -728,7 +728,23 @@ export function MindMapWorkspace({
     supports: aiIsMindMap && !aiLocked ? ['replace', 'insert', 'append'] as const : [],
     applyLabels: { replace: t('替换整个脑图', 'Replace whole map'), insert: t('作为子主题插入', 'Add under selected topic'), append: t('追加到中心主题', 'Append to central topic') },
     getContext: async () => {
-      if (!aiIsMindMap) return { text: '' };
+      if (!aiIsMindMap) {
+        // Topology graphs are stored as nodes + edges; serialize them so the assistant can explain the graph.
+        const nodes = map.nodes ?? [];
+        const edges = map.edges ?? [];
+        const labelOf = (id: string) => {
+          const node = nodes.find(item => item.id === id);
+          return node ? (node.code ? `${node.code} ${node.title}` : node.title) : id;
+        };
+        const lines = [
+          `节点（${nodes.length}）：`,
+          ...nodes.map(node => `- ${node.code ? node.code + ' ' : ''}${node.title}`),
+          '',
+          `关系（${edges.length}）：`,
+          ...edges.map(edge => `- ${labelOf(edge.sourceNodeId)} -> ${labelOf(edge.targetNodeId)}${edge.label ? `：${edge.label}` : ''}`),
+        ];
+        return { text: lines.join('\n').trim() };
+      }
       const { text: outline } = await mapApi.mindSerializeCode(sheetRef.current, 'markdown');
       const selected = selectedTopicIdsRef.current[0];
       const topic = selected ? findTopic(sheetRef.current.root, selected) : null;

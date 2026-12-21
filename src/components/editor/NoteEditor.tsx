@@ -23,7 +23,7 @@ import { useAudioRequests } from "./useAudioRequests";
 import { useEditorRegistry } from "./useEditorRegistry";
 import { parseMarkdownDocument } from "./markdown";
 import { noteDocumentToMarkdown, stripMarkdownFence } from "../ai/aiSerialize";
-import { getActiveAiDocument, openAiDock, requestAiAction, useAiDocument } from "../ai/aiContext";
+import { openAiDock, requestAiAction, useAiDocument } from "../ai/aiContext";
 import type { AiApplyMode } from "../ai/aiContext";
 import type { DecodedDocument } from "./model";
 import type { TaskTarget } from "./extensions";
@@ -310,7 +310,7 @@ function NoteEditorSession(props: NoteEditorProps) {
       const action = record(value).action;
       if (action === "chat") { openAiDock(); return true; }
       if (action === "format" || action === "continue" || action === "expand" || action === "shorten") {
-        const adapter = props.aiTitle !== undefined ? getActiveAiDocument() : null;
+        const adapter = props.aiTitle !== undefined ? aiAdapter : null;
         if (!requestAiAction(action, adapter)) report(t("AI 助手尚未就绪，请在主窗口中打开 AI 助手。", "The AI assistant is not ready; open it in the main window."));
         return true;
       }
@@ -389,43 +389,18 @@ function NoteEditorSession(props: NoteEditorProps) {
     }
     return { text: noteDocumentToMarkdown(current.current.segments), selection };
   };
-  const aiReplaceSelection = (editor: Editor, segments: unknown[]): boolean => {
-    const segId = Array.from(registry.current).find(([, instance]) => instance === editor)?.[0];
-    if (!segId) return false;
-    flushAllSegments();
-    const selection = editor.state.selection;
-    const fromIndex = selection.$from.index(0);
-    let toIndex = selection.$to.index(0);
-    if (selection.$to.parentOffset === 0 && toIndex > fromIndex) toIndex -= 1;
-    const target = current.current.segments.find((segment, index) => segmentKey(segment, index) === segId);
-    if (!target) return false;
-    const paragraphs = array(readSegment(target).data.paragraphs);
-    if (!paragraphs.length) return insert(segments, editor, true, false);
-    const firstIndex = Math.max(0, Math.min(paragraphs.length - 1, fromIndex));
-    const lastIndex = Math.max(firstIndex, Math.min(paragraphs.length - 1, toIndex));
-    const before = paragraphs.slice(0, firstIndex);
-    const after = paragraphs.slice(lastIndex + 1);
-    const built: unknown[] = [];
-    const first = readSegment(segments[0]);
-    if (first.kind === "richText") {
-      built.push({ ...first.wrapper, richText: { ...first.data, paragraphs: [...before, ...array(first.data.paragraphs)] } });
-      built.push(...segments.slice(1));
-    } else {
-      if (before.length) built.push(makeSegment("richText", { paragraphs: before }));
-      built.push(...segments);
-    }
-    if (after.length) {
-      const last = readSegment(built[built.length - 1]);
-      if (last.kind === "richText") {
-        built[built.length - 1] = { ...last.wrapper, richText: { ...last.data, paragraphs: [...array(last.data.paragraphs), ...after] } };
-      } else {
-        built.push(makeSegment("richText", { paragraphs: after }));
+  const aiFirstTitleParagraph = (segments: unknown[]): unknown | null => {
+    for (const segment of segments) {
+      const decoded = readSegment(segment);
+      if (decoded.kind !== "richText") continue;
+      for (const raw of array(decoded.data.paragraphs)) {
+        const paragraph = record(raw);
+        if (text(paragraph.style) === "title" && paragraphText(paragraph).trim()) return raw;
       }
     }
-    const nextSegments = mergeAdjacentRichText(current.current.segments.flatMap((segment, index) => segmentKey(segment, index) === segId ? built : [segment]));
-    apply({ ...current.current, segments: nextSegments }, "ai", true, captureSelection());
-    return true;
+    return null;
   };
+  const aiHasTitleParagraph = (segments: unknown[]): boolean => aiFirstTitleParagraph(segments) !== null;
   const aiApply = (markdown: string, mode: AiApplyMode): boolean => {
     if (latest.current.readOnly || !current.current.valid || isAnySegmentComposing()) return false;
     const clean = stripMarkdownFence(markdown);
@@ -440,14 +415,21 @@ function NoteEditorSession(props: NoteEditorProps) {
     }
     const editor = activeEditor();
     if (!editor || editor.isDestroyed) return false;
+    // "insert" inserts at the caret / replaces the current selection exactly; so does "replace"
+    // when text is selected (the editor handles partial paragraphs without dropping surrounding text).
     if (mode === "insert") return insert(segments, editor, true, false);
     const selection = editor.state.selection;
-    if (selection.empty) {
-      flushAllSegments();
-      apply({ ...current.current, segments: mergeAdjacentRichText(segments) }, "ai", true, captureSelection());
-      return true;
+    if (!selection.empty) return insert(segments, editor, true, false);
+    flushAllSegments();
+    let next = mergeAdjacentRichText(segments);
+    // Whole-note replace: if the model omitted the `# Title` line, keep the original title paragraph so the note is not renamed to empty.
+    if (!aiHasTitleParagraph(next)) {
+      const title = current.current.segments.find(segment => aiFirstTitleParagraph([segment]) !== null);
+      const titleParagraph = title !== undefined ? aiFirstTitleParagraph([title]) : null;
+      if (titleParagraph) next = mergeAdjacentRichText([makeSegment("richText", { paragraphs: [titleParagraph] }), ...next]);
     }
-    return aiReplaceSelection(editor, segments);
+    apply({ ...current.current, segments: next }, "ai", true, captureSelection());
+    return true;
   };
   aiBridgeRef.current = { read: aiRead, apply: aiApply };
   const executeRef = useRef(execute); executeRef.current = execute;

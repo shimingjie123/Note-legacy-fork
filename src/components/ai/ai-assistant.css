@@ -223,7 +223,15 @@
 .ax-ai-settings-hint { font-size: 12px; color: var(--ax-text-secondary, #8a9099); }
 
 @media (max-width: 1100px) {
-  .ax-ai-dock { width: 340px; flex-basis: 340px; }
+  .ax-ai-dock { width: clamp(300px, 30vw, 340px); flex-basis: clamp(300px, 30vw, 340px); }
+}
+@media (max-width: 960px) {
+  /* Narrow windows: float the dock over the workspace instead of squeezing the editor to a sliver. */
+  .ax-ai-dock {
+    position: absolute; top: 0; right: 0; bottom: 0; z-index: 40;
+    width: min(360px, calc(100vw - 76px)); flex: none;
+    box-shadow: -8px 0 24px rgb(0 0 0 / 14%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ax-ai-dock { animation: none; }
