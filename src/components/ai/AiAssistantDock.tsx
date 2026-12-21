@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  AlertCircle, Check, Copy, FileText, LoaderCircle, Send, Settings2, Sparkles, Square, Trash2, X,
+  AlertCircle, ArrowDown, Check, Copy, FileText, LoaderCircle, RefreshCw, Send, Settings2, Sparkles, Square, Trash2, X,
 } from 'lucide-react';
 import { abortAiChat, listAiModels, streamAiChat } from '../../api/ai';
 import type { AiChatMessage } from '../../api/ai';
@@ -27,6 +27,8 @@ interface DockMessage {
   action?: AiQuickAction;
   model?: string;
   applied?: AiApplyMode;
+  /** Input snapshot used to regenerate this assistant reply. */
+  retry?: { messages: AiChatMessage[]; model: string };
 }
 
 const MODEL_STORAGE_KEY = 'note.ai.model';
@@ -60,12 +62,18 @@ const DEFAULT_MODE_LABELS: Record<AiApplyMode, [string, string]> = {
 
 export interface AiAssistantDockProps {
   open: boolean;
+  width: number;
+  maxWidth: number;
+  defaultWidth: number;
+  onWidthChange: (width: number) => void;
   onClose: () => void;
   /** Opens Settings; the optional tab index jumps straight to the AI section. */
   onOpenSettings: (tab?: number) => void;
 }
 
-export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDockProps) {
+export function AiAssistantDock({
+  open, width, maxWidth, defaultWidth, onWidthChange, onClose, onOpenSettings,
+}: AiAssistantDockProps) {
   const t = useLanguage();
   const { config, loaded } = useAiConfigState();
   const activeAdapter = useActiveAiDocument();
@@ -78,9 +86,11 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
   const [chosenModel, setChosenModel] = useState(() => readStorage(MODEL_STORAGE_KEY, ''));
   const [knownModels, setKnownModels] = useState<string[]>([]);
   const [includeContext, setIncludeContext] = useState(() => readStorage(CONTEXT_STORAGE_KEY, '1') !== '0');
+  const [applyError, setApplyError] = useState<{ messageId: string; text: string } | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const activeRequestRef = useRef<{ requestId: string; threadKey: string; messageId: string } | null>(null);
   // Set synchronously before awaiting document context so a double Enter cannot start two requests.
   const pendingRef = useRef(false);
@@ -91,6 +101,13 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
   const adapterRef = useRef(activeAdapter); adapterRef.current = activeAdapter;
   const includeContextRef = useRef(includeContext); includeContextRef.current = includeContext;
   const configRef = useRef(config); configRef.current = config;
+  const followRef = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+  const [dockDragging, setDockDragging] = useState(false);
+  const dockDrag = useRef<{ pointerId: number; startX: number; startWidth: number; live: number; moved: boolean } | null>(null);
+  const dockFrame = useRef<number | null>(null);
+  const widthRef = useRef({ width, maxWidth, defaultWidth, onWidthChange });
+  widthRef.current = { width, maxWidth, defaultWidth, onWidthChange };
 
   const messages = threads[threadKey] ?? [];
 
@@ -121,11 +138,67 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
   }, [loaded, config?.baseUrl, config?.model]);
   useEffect(() => { writeStorage(CONTEXT_STORAGE_KEY, includeContext ? '1' : '0'); }, [includeContext]);
 
+  // Auto-grow the composer like ChatGPT / Cursor instead of keeping a fixed two-line box.
+  useEffect(() => {
+    const element = inputRef.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = `${Math.min(140, Math.max(28, element.scrollHeight))}px`;
+  }, [input, open, width]);
+
+  useEffect(() => {
+    followRef.current = true;
+    setShowJump(false);
+  }, [open, threadKey]);
+
   const messageFingerprint = messages.length ? `${messages.length}:${messages[messages.length - 1]?.content.length ?? 0}` : '0';
   useEffect(() => {
+    if (!followRef.current) return;
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [messageFingerprint, open, threadKey]);
+
+  const scrollToBottom = useCallback((smooth = false) => {
+    const element = scrollRef.current;
+    if (!element) return;
+    followRef.current = true;
+    setShowJump(false);
+    if (smooth) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+    else element.scrollTop = element.scrollHeight;
+  }, []);
+
+  const handleMessagesScroll = useCallback(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight <= 48;
+    followRef.current = nearBottom;
+    setShowJump(!nearBottom);
+  }, []);
+
+  const applyLiveDockWidth = (value: number) => {
+    const element = panelRef.current;
+    if (!element) return;
+    element.style.width = `${value}px`;
+    element.style.flexBasis = `${value}px`;
+    element.toggleAttribute('data-collapsed', value <= 0);
+  };
+
+  const finishDockDrag = useCallback((pointerId: number) => {
+    const active = dockDrag.current;
+    if (!active || active.pointerId !== pointerId) return;
+    dockDrag.current = null;
+    if (dockFrame.current !== null) { cancelAnimationFrame(dockFrame.current); dockFrame.current = null; }
+    document.documentElement.classList.remove('ax-dock-resizing');
+    setDockDragging(false);
+    const next = active.moved ? active.live : widthRef.current.width;
+    applyLiveDockWidth(next);
+    if (active.moved) widthRef.current.onWidthChange(next);
+  }, []);
+
+  useEffect(() => () => {
+    if (dockFrame.current !== null) cancelAnimationFrame(dockFrame.current);
+    document.documentElement.classList.remove('ax-dock-resizing');
+  }, []);
 
   const updateThread = useCallback((key: string, updater: (list: DockMessage[]) => DockMessage[]) => {
     setThreads(prev => ({ ...prev, [key]: updater(prev[key] ?? []) }));
@@ -134,6 +207,44 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
   const patchMessage = useCallback((key: string, messageId: string, patch: (message: DockMessage) => DockMessage) => {
     setThreads(prev => ({ ...prev, [key]: (prev[key] ?? []).map(message => message.id === messageId ? patch(message) : message) }));
   }, []);
+
+  const streamReply = useCallback(async (options: {
+    threadKey: string;
+    assistantId: string;
+    requestId: string;
+    messages: AiChatMessage[];
+    model: string;
+  }): Promise<void> => {
+    activeRequestRef.current = { requestId: options.requestId, threadKey: options.threadKey, messageId: options.assistantId };
+    followRef.current = true;
+    setShowJump(false);
+    setStreaming(true);
+    let terminal = false;
+    try {
+      await streamAiChat({ requestId: options.requestId, model: options.model || undefined, messages: options.messages }, event => {
+        if (event.kind === 'delta') {
+          if (event.text) patchMessage(options.threadKey, options.assistantId, message => ({ ...message, content: message.content + event.text }));
+        } else if (event.kind === 'done') {
+          terminal = true;
+          patchMessage(options.threadKey, options.assistantId, message => message.status === 'streaming'
+            ? { ...message, status: event.reason === 'cancelled' ? 'stopped' : 'done' } : message);
+        } else if (event.kind === 'error') {
+          terminal = true;
+          patchMessage(options.threadKey, options.assistantId, message => ({ ...message, status: 'error', error: event.message }));
+        }
+      });
+      if (!terminal) {
+        patchMessage(options.threadKey, options.assistantId, message => message.status === 'streaming'
+          ? { ...message, status: message.content.trim() ? 'done' : 'error', error: message.content.trim() ? undefined : t('AI 服务没有返回内容。', 'The AI service returned no content.') }
+          : message);
+      }
+    } catch (failure) {
+      patchMessage(options.threadKey, options.assistantId, message => ({ ...message, status: 'error', error: errorText(failure) }));
+    } finally {
+      activeRequestRef.current = null;
+      setStreaming(false);
+    }
+  }, [patchMessage, t]);
 
   const runRequest = useCallback(async (options: {
     threadKey: string;
@@ -150,36 +261,10 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
     updateThread(options.threadKey, list => [
       ...list,
       { id: newMessageId(), role: 'user', content: options.displayText, createdAt: now, meta: options.meta },
-      { id: assistantId, role: 'assistant', content: '', createdAt: now, status: 'streaming', action: options.action, model: options.model },
+      { id: assistantId, role: 'assistant', content: '', createdAt: now, status: 'streaming', action: options.action, model: options.model, retry: { messages: options.messages, model: options.model } },
     ]);
-    activeRequestRef.current = { requestId, threadKey: options.threadKey, messageId: assistantId };
-    setStreaming(true);
-    let terminal = false;
-    try {
-      await streamAiChat({ requestId, model: options.model || undefined, messages: options.messages }, event => {
-        if (event.kind === 'delta') {
-          if (event.text) patchMessage(options.threadKey, assistantId, message => ({ ...message, content: message.content + event.text }));
-        } else if (event.kind === 'done') {
-          terminal = true;
-          patchMessage(options.threadKey, assistantId, message => message.status === 'streaming'
-            ? { ...message, status: event.reason === 'cancelled' ? 'stopped' : 'done' } : message);
-        } else if (event.kind === 'error') {
-          terminal = true;
-          patchMessage(options.threadKey, assistantId, message => ({ ...message, status: 'error', error: event.message }));
-        }
-      });
-      if (!terminal) {
-        patchMessage(options.threadKey, assistantId, message => message.status === 'streaming'
-          ? { ...message, status: message.content.trim() ? 'done' : 'error', error: message.content.trim() ? undefined : t('AI 服务没有返回内容。', 'The AI service returned no content.') }
-          : message);
-      }
-    } catch (failure) {
-      patchMessage(options.threadKey, assistantId, message => ({ ...message, status: 'error', error: errorText(failure) }));
-    } finally {
-      activeRequestRef.current = null;
-      setStreaming(false);
-    }
-  }, [patchMessage, t, updateThread]);
+    await streamReply({ threadKey: options.threadKey, assistantId, requestId, messages: options.messages, model: options.model });
+  }, [streamReply, updateThread]);
 
   const runQuickAction = useCallback(async (request: AiActionRequest): Promise<void> => {
     const adapter = request.adapter;
@@ -247,6 +332,8 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
 
   const clearThread = useCallback(() => {
     if (streaming) return;
+    setApplyError(null);
+    setShowJump(false);
     setThreads(prev => ({ ...prev, [threadKey]: [] }));
   }, [streaming, threadKey]);
 
@@ -254,7 +341,6 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
     void writeClipboardText(content).then(() => toast(t('已复制回答', 'Copied answer'))).catch(() => undefined);
   }, [t]);
 
-  const [applyError, setApplyError] = useState<{ messageId: string; text: string } | null>(null);
   const applyMessage = useCallback(async (message: DockMessage, adapter: AiDocumentAdapter, mode: AiApplyMode) => {
     if (!message.content.trim() || adapter.readOnly) return;
     try {
@@ -270,6 +356,24 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
       setApplyError({ messageId: message.id, text: errorText(failure) });
     }
   }, [patchMessage, t]);
+
+  const retryMessage = useCallback(async (message: DockMessage) => {
+    if (activeRequestRef.current || pendingRef.current || !message.retry) return;
+    if (!isAiReady(configRef.current)) {
+      onOpenSettings(4);
+      toast(t('请先在设置中配置 AI 助手。', 'Configure the AI assistant in Settings first.'));
+      return;
+    }
+    setApplyError(null);
+    patchMessage(threadKey, message.id, current => ({ ...current, content: '', status: 'streaming', error: undefined, applied: undefined }));
+    await streamReply({
+      threadKey,
+      assistantId: message.id,
+      requestId: newMessageId(),
+      messages: message.retry.messages,
+      model: message.retry.model,
+    });
+  }, [onOpenSettings, patchMessage, streamReply, t, threadKey]);
 
   const modeLabel = (adapter: AiDocumentAdapter, mode: AiApplyMode): string => {
     if (mode === 'replace' && adapter.kind === 'note') {
@@ -297,9 +401,13 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
     }
     const adapter = activeAdapter;
     const sameDoc = !!adapter && adapter.key === threadKey && threadKey !== 'general';
-    const canApply = sameDoc && !adapter.readOnly && adapter.supports.length > 0 && message.status !== 'streaming' && !!message.content.trim();
+    const hasContent = !!message.content.trim();
+    const canApply = sameDoc && !adapter.readOnly && adapter.supports.length > 0 && message.status !== 'streaming' && hasContent;
+    const canRetry = message.status === 'error' || message.status === 'stopped';
+    const isLastAssistant = message.id === messages[messages.length - 1]?.id;
     const preferred: AiApplyMode | null = message.action ? QUICK_ACTIONS[message.action].prefer : (adapter?.supports.includes('insert') ? 'insert' : adapter?.supports[0] ?? null);
     const messageError = applyError?.messageId === message.id ? applyError.text : null;
+    const showActions = message.status !== 'streaming' && (hasContent || canRetry);
     return <div key={message.id} className="ax-ai-msg ax-ai-msg-assistant" data-status={message.status ?? 'done'}>
       {message.meta && <div className="ax-ai-msg-meta">{message.meta}</div>}
       <div className="ax-ai-msg-body">
@@ -312,20 +420,84 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
         {message.status === 'error' && <div className="ax-ai-msg-error"><AlertCircle size={13} aria-hidden="true" /><span>{message.error || t('请求失败', 'Request failed')}</span></div>}
         {message.status === 'stopped' && <div className="ax-ai-msg-note">{t('已停止生成', 'Stopped')}</div>}
       </div>
-      {message.status !== 'streaming' && message.content.trim() && <div className="ax-ai-msg-actions">
-        {canApply && adapter.supports.map(mode => <button key={mode} type="button" className={'ax-ai-apply' + (mode === preferred ? ' is-primary' : '') + (message.applied === mode ? ' is-applied' : '')}
+      {showActions && <div className="ax-ai-msg-actions">
+        {canRetry && message.retry && <button type="button" className="ax-ai-retry is-primary"
+          title={t('使用相同内容重试', 'Retry with the same input')} onClick={() => { void retryMessage(message); }}>
+          <RefreshCw size={12} aria-hidden="true" />{t('重试', 'Retry')}
+        </button>}
+        {canApply && adapter.supports.map(mode => <button key={mode} type="button" className={'ax-ai-apply' + (mode === preferred && !canRetry ? ' is-primary' : '') + (message.applied === mode ? ' is-applied' : '')}
           onClick={() => { void applyMessage(message, adapter, mode); }}>
           {message.applied === mode && <Check size={12} aria-hidden="true" />}{modeLabel(adapter, mode)}
         </button>)}
         {!sameDoc && threadKey !== 'general' && activeAdapter && message.status === 'done' && <span className="ax-ai-msg-hint">{t('切回该文档后可应用', 'Switch back to this document to apply')}</span>}
         {applyError?.messageId === message.id && messageError && <span className="ax-ai-msg-error-inline">{messageError}</span>}
-        <button type="button" className="ax-ai-copy" title={t('复制回答', 'Copy answer')} aria-label={t('复制回答', 'Copy answer')} onClick={() => copyMessage(message.content)}><Copy size={13} /></button>
+        {isLastAssistant && message.status === 'done' && message.retry && <button type="button" className="ax-ai-copy ax-ai-regenerate" title={t('重新生成', 'Regenerate')} aria-label={t('重新生成', 'Regenerate')} onClick={() => { void retryMessage(message); }}><RefreshCw size={13} /></button>}
+        {hasContent && <button type="button" className="ax-ai-copy" title={t('复制回答', 'Copy answer')} aria-label={t('复制回答', 'Copy answer')} onClick={() => copyMessage(message.content)}><Copy size={13} /></button>}
       </div>}
     </div>;
   };
 
   const showEmpty = messages.length === 0;
-  return <aside className="ax-ai-dock" hidden={!open} aria-hidden={!open || undefined} aria-label={t('AI 助手', 'AI Assistant')}>
+  return <aside ref={panelRef} className="ax-ai-dock" hidden={!open} aria-hidden={!open || undefined} aria-label={t('AI 助手', 'AI Assistant')}
+    data-collapsed={open && width <= 0 ? '' : undefined}
+    style={open ? { width: `${width}px`, flexBasis: `${width}px` } : undefined}>
+    {open && <div
+      className={'ax-ai-dock-resizer' + (dockDragging ? ' is-resizing' : '')}
+      role="separator" aria-orientation="vertical"
+      aria-label={t('调整 AI 助手宽度', 'Resize AI Assistant')}
+      aria-valuemin={0} aria-valuemax={maxWidth} aria-valuenow={Math.round(width)} tabIndex={0}
+      data-dragging={dockDragging || undefined}
+      title={t('拖动调整 AI 助手宽度，双击恢复默认', 'Drag to resize the AI assistant, double-click to reset')}
+      onDoubleClick={() => onWidthChange(defaultWidth)}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || !event.isPrimary || dockDrag.current) return;
+        event.preventDefault();
+        if (event.detail >= 2) {
+          widthRef.current.onWidthChange(widthRef.current.defaultWidth);
+          return;
+        }
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const startWidth = Math.max(0, Math.round(panelRef.current?.getBoundingClientRect().width ?? widthRef.current.width));
+        dockDrag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth, live: startWidth, moved: false };
+        document.documentElement.classList.add('ax-dock-resizing');
+        setDockDragging(true);
+      }}
+      onPointerMove={(event) => {
+        const active = dockDrag.current;
+        if (!active || active.pointerId !== event.pointerId) return;
+        // Right-docked panel: dragging left widens it; the range is 0..available host width.
+        const movement = active.startX - event.clientX;
+        if (!active.moved && Math.abs(movement) < 2) return;
+        active.moved = true;
+        const limit = widthRef.current.maxWidth;
+        active.live = Math.max(0, Math.min(limit, Math.round(active.startWidth + movement)));
+        if (dockFrame.current === null) {
+          dockFrame.current = requestAnimationFrame(() => {
+            dockFrame.current = null;
+            const current = dockDrag.current;
+            if (current) applyLiveDockWidth(current.live);
+          });
+        }
+      }}
+      onPointerUp={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        finishDockDrag(event.pointerId);
+      }}
+      onPointerCancel={(event) => finishDockDrag(event.pointerId)}
+      onLostPointerCapture={(event) => finishDockDrag(event.pointerId)}
+      onKeyDown={(event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const current = widthRef.current;
+        let next: number | null = null;
+        if (event.key === 'ArrowLeft') next = current.width + 16;
+        else if (event.key === 'ArrowRight') next = current.width - 16;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = current.maxWidth;
+        else if (event.key === 'Enter') next = current.defaultWidth;
+        if (next === null) return;
+        event.preventDefault();
+        current.onWidthChange(Math.max(0, Math.min(current.maxWidth, next)));
+      }} />}
     <header className="ax-ai-dock-header">
       <div className="ax-ai-dock-title">
         <span className="ax-ai-dock-logo"><Sparkles size={15} aria-hidden="true" /></span>
@@ -359,24 +531,29 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
         </label>
       </div>
     </div>
-    <div ref={scrollRef} className="ax-ai-dock-messages" role="log" aria-live="polite">
-      {showEmpty && loaded && !ready && <div className="ax-ai-empty ax-ai-empty-setup">
-        <span className="ax-ai-empty-icon"><Sparkles size={22} aria-hidden="true" /></span>
-        <strong>{t('先配置 AI 助手', 'Set up the AI assistant first')}</strong>
-        <p>{t('在设置里填写 Base URL、API Key 与模型后，就可以在任何文档里让 AI 整理格式、补充内容或自由对话。', 'Add a base URL, API key and model in Settings to clean up formatting, expand content or chat in any document.')}</p>
-        <button type="button" className="ax-ai-cta" onClick={() => onOpenSettings(4)}><Settings2 size={14} aria-hidden="true" />{t('打开 AI 设置', 'Open AI settings')}</button>
-      </div>}
-      {showEmpty && ready && <div className="ax-ai-empty">
-        <span className="ax-ai-empty-icon"><Sparkles size={20} aria-hidden="true" /></span>
-        <strong>{activeAdapter ? t(`${activeAdapter.kindLabel} · ${activeAdapter.title || '未命名'}`, `${activeAdapter.kindLabel} · ${activeAdapter.title || 'Untitled'}`) : t('有什么可以帮你？', 'How can I help?')}</strong>
-        <p>{activeAdapter
-          ? t(`可以直接提问，或让我操作当前${activeAdapter.kindLabel}。${quickActions.length ? '也可以使用上方快捷操作。' : ''}`, `Ask anything, or let me work on the current ${activeAdapter.kindLabel}.`)
-          : t('在这里输入问题，或打开任意文档后让我整理、续写与补充内容。', 'Type a question, or open a document and let me clean up or expand it.')}</p>
-        <div className="ax-ai-chips">
-          {chips.map(chip => <button key={chip.labelEn} type="button" className="ax-ai-chip" disabled={!ready || streaming} onClick={() => { void sendChat(chip.prompt); }}>{t(chip.labelZh, chip.labelEn)}</button>)}
-        </div>
-      </div>}
-      {messages.map(renderMessage)}
+    <div className="ax-ai-messages-wrap">
+      <div ref={scrollRef} className="ax-ai-dock-messages" role="log" aria-live="polite" onScroll={handleMessagesScroll}>
+        {showEmpty && loaded && !ready && <div className="ax-ai-empty ax-ai-empty-setup">
+          <span className="ax-ai-empty-icon"><Sparkles size={22} aria-hidden="true" /></span>
+          <strong>{t('先配置 AI 助手', 'Set up the AI assistant first')}</strong>
+          <p>{t('在设置里填写 Base URL、API Key 与模型后，就可以在任何文档里让 AI 整理格式、补充内容或自由对话。', 'Add a base URL, API key and model in Settings to clean up formatting, expand content or chat in any document.')}</p>
+          <button type="button" className="ax-ai-cta" onClick={() => onOpenSettings(4)}><Settings2 size={14} aria-hidden="true" />{t('打开 AI 设置', 'Open AI settings')}</button>
+        </div>}
+        {showEmpty && ready && <div className="ax-ai-empty">
+          <span className="ax-ai-empty-icon"><Sparkles size={20} aria-hidden="true" /></span>
+          <strong>{activeAdapter ? t(`${activeAdapter.kindLabel} · ${activeAdapter.title || '未命名'}`, `${activeAdapter.kindLabel} · ${activeAdapter.title || 'Untitled'}`) : t('有什么可以帮你？', 'How can I help?')}</strong>
+          <p>{activeAdapter
+            ? t(`可以直接提问，或让我操作当前${activeAdapter.kindLabel}。${quickActions.length ? '也可以使用上方快捷操作。' : ''}`, `Ask anything, or let me work on the current ${activeAdapter.kindLabel}.`)
+            : t('在这里输入问题，或打开任意文档后让我整理、续写与补充内容。', 'Type a question, or open a document and let me clean up or expand it.')}</p>
+          <div className="ax-ai-chips">
+            {chips.map(chip => <button key={chip.labelEn} type="button" className="ax-ai-chip" disabled={!ready || streaming} onClick={() => { void sendChat(chip.prompt); }}>{t(chip.labelZh, chip.labelEn)}</button>)}
+          </div>
+        </div>}
+        {messages.map(renderMessage)}
+      </div>
+      {showJump && messages.length > 0 && <button type="button" className="ax-ai-jump" title={t('回到最新消息', 'Jump to latest')} aria-label={t('回到最新消息', 'Jump to latest')} onClick={() => scrollToBottom(true)}>
+        <ArrowDown size={14} aria-hidden="true" />
+      </button>}
     </div>
     <footer className="ax-ai-dock-footer">
       {quickActions.length > 0 && <div className="ax-ai-quick-row">
@@ -389,7 +566,7 @@ export function AiAssistantDock({ open, onClose, onOpenSettings }: AiAssistantDo
         {activeAdapter?.kind === 'note' && <span className="ax-ai-quick-hint">{t('选中文字后仅处理选区', 'Processes only the selection when text is selected')}</span>}
       </div>}
       <div className="ax-ai-composer" data-disabled={!ready || undefined}>
-        <textarea ref={inputRef} rows={2} value={input} disabled={!ready} spellCheck={false}
+        <textarea ref={inputRef} rows={1} value={input} disabled={!ready} spellCheck={false}
           placeholder={ready
             ? (activeAdapter ? t(`向 AI 提问，或让它修改当前${activeAdapter.kindLabel}…`, `Ask AI, or tell it to edit this ${activeAdapter.kindLabel}…`) : t('输入你的问题…', 'Type your question…'))
             : t('请先在设置中配置 AI 助手', 'Configure the AI assistant in Settings first')}

@@ -49,6 +49,22 @@ export default function App() {
 }
 
 const emptyLibrary: LibraryData = { entries: [], folders: [], notes: [], defaultFolderId: null };
+const AI_DOCK_WIDTH_KEY = 'note.ai.dockWidth';
+const AI_DOCK_DEFAULT_WIDTH = 392;
+
+function readAiDockWidth(): number | null {
+  try {
+    const raw = window.localStorage.getItem(AI_DOCK_WIDTH_KEY);
+    if (raw === null) return null;
+    const value = Number(raw);
+    if (Number.isFinite(value)) return Math.round(Math.max(0, value));
+  } catch { /* storage may be unavailable */ }
+  return null;
+}
+
+function persistAiDockWidth(value: number): void {
+  try { window.localStorage.setItem(AI_DOCK_WIDTH_KEY, String(Math.round(Math.max(0, value)))); } catch { /* storage may be unavailable */ }
+}
 
 function WorkspaceApp() {
   const app = useAppController();
@@ -90,6 +106,7 @@ function WorkspaceApp() {
   const drag = useRef<{ pointerId: number; startX: number; startWidth: number; live?: number } | null>(null);
   const [artboardMounted, setArtboardMounted] = useState(section === 'artboard');
   const [aiDockOpen, setAiDockOpen] = usePersistedFlag('note.ui.aiDockOpen', false);
+  const [aiDockWidthPref, setAiDockWidthPref] = useState<number | null>(() => readAiDockWidth());
   useEffect(() => {
     const openDock = () => setAiDockOpen(true);
     window.addEventListener('note:ai-open', openDock);
@@ -152,10 +169,26 @@ function WorkspaceApp() {
   const search = usePanelPresence(state.isGlobalSearchOpen);
   const shortcuts = usePanelPresence(app.shortcutsOpen);
   const toggleInspector = () => app.run(() => dispatchWorkspaceCommand('view.inspector'));
-  const remaining = width - (state.focusMode ? 0 : metrics.railWidth) - (sidebarVisible ? metrics.width : 0);
+  const remaining = Math.max(0, Math.floor(width - (state.focusMode ? 0 : metrics.railWidth) - (sidebarVisible ? metrics.width : 0)));
   const inspectorScale = metrics.widthFactor;
+  // Free resize range for the AI dock mirrors the sidebar/inspector: 0..available
+  // workspace width. Reserve the inspector's current inline width when both are docked.
+  const aiDockDefaultWidth = width <= 960
+    ? Math.min(360, Math.max(0, width - 76))
+    : width <= 1100
+      ? Math.min(340, Math.max(300, Math.round(width * 0.3)))
+      : AI_DOCK_DEFAULT_WIDTH;
+  const inspectorInitial = dockInspector ? Math.min(remaining, Math.max(0, state.inspectorWidth * inspectorScale)) : 0;
+  const aiDockMax = Math.max(0, Math.floor(width <= 960 ? width : remaining - (inspectorVisible ? inspectorInitial : 0)));
+  const aiDockWidth = aiDockOpen ? Math.max(0, Math.min(aiDockMax, Math.round(aiDockWidthPref ?? aiDockDefaultWidth))) : 0;
+  const commitAiDockWidth = (value: number) => {
+    const next = Math.max(0, Math.min(aiDockMax, Math.round(value)));
+    setAiDockWidthPref(next);
+    persistAiDockWidth(next);
+  };
+  const aiDockConsumesLayout = aiDockOpen && width > 960 ? aiDockWidth : 0;
   const inspectorMin = 0;
-  const inspectorMax = Math.max(0, Math.floor(remaining));
+  const inspectorMax = Math.max(0, Math.floor(remaining - aiDockConsumesLayout));
   const clampInspector = (value: number) => Math.round(Math.max(inspectorMin, Math.min(inspectorMax, value)));
   const inspectorWidth = dockInspector
     ? clampInspector(state.inspectorWidth * inspectorScale)
@@ -303,7 +336,7 @@ function WorkspaceApp() {
         }} />}
       {panel.present && <aside ref={inspectorHost} tabIndex={drawerOpen ? -1 : undefined} data-workspace-focus="sidebar" aria-label={t('检查器', 'Inspector')} className={`ax-inspector-host${dockInspector ? '' : ' ax-inspector-drawer'}`} style={{ '--inspector-width': inspectorWidth + 'px' } as CSSProperties}
         data-closing={panel.closing || undefined} inert={panel.closing} aria-hidden={panel.closing} onAnimationEnd={panel.finishExit}>{inspector}</aside>}
-      <AiAssistantDock open={aiDockOpen} onClose={() => setAiDockOpen(false)} onOpenSettings={app.openSettings} />
+      <AiAssistantDock open={aiDockOpen} width={aiDockWidth} maxWidth={aiDockMax} defaultWidth={aiDockDefaultWidth} onWidthChange={commitAiDockWidth} onClose={() => setAiDockOpen(false)} onOpenSettings={app.openSettings} />
     </div>
     {search.present && <GlobalSearch initialQuery={activeQuery} folderId={app.searchFolderId} onClose={() => state.setGlobalSearchOpen(false)} onOpen={app.onOpen} onNew={(kind) => app.run(() => app.create(kind))} onShortcuts={() => app.setShortcutsOpen(true)} onInspector={toggleInspector} closing={search.closing} onExit={search.finishExit} />}
     {app.settingsOpen && <SettingsPanel initialTab={app.settingsInitialTab} onImportFiles={app.importFiles} onImportFolder={app.importFolder} authentication={app.authentication} value={preferences.value} error={preferences.error} onChange={preferences.update} onClose={app.closeSettings} onChanged={state.refresh} onNotice={app.notify} onBeforeMutation={app.beforeMutation} onReload={preferences.reload} />}

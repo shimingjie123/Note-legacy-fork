@@ -20,6 +20,7 @@ interface ActiveRequest {
 export function createNativeCloseCoordinator(
   menuTasks: Set<Promise<void>>,
   reportError: (error: unknown) => void,
+  isCloseBlocked?: () => boolean,
 ) {
   const queued: NativeCloseRequest[] = [];
   let active: ActiveRequest | undefined;
@@ -66,11 +67,17 @@ export function createNativeCloseCoordinator(
           }
           await Promise.allSettled([...menuTasks]);
           if (!entry.cancelled && !disposed) {
-            await withWorkspaceWriteBarrier(async () => {
-              if (entry.cancelled || disposed) return;
-              await invoke('complete_close', { quit: request.quit, requestId: request.requestId });
-              approved = true;
-            });
+            if (request.action === 'close' && isCloseBlocked?.()) {
+              // A window-local guard (e.g. Settings while an import/backup is running)
+              // vetoes the close without treating it as a failure.
+              await invoke('cancel_close', { requestId: request.requestId }).catch(() => undefined);
+            } else {
+              await withWorkspaceWriteBarrier(async () => {
+                if (entry.cancelled || disposed) return;
+                await invoke('complete_close', { quit: request.quit, requestId: request.requestId });
+                approved = true;
+              });
+            }
           }
         } catch (error) {
           if (!entry.cancelled && !disposed) {

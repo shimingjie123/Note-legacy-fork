@@ -29,6 +29,13 @@ export interface DesktopIntegrationOptions {
 const clients = new Set<DesktopIntegrationOptions>();
 let sharedInitialization: Promise<() => void> | null = null;
 let referenceCount = 0;
+let closeGuard: (() => boolean) | null = null;
+
+/** Register a window-local veto for plain close requests (used by Settings while busy). */
+export function setNativeCloseGuard(guard: (() => boolean) | null): () => void {
+  closeGuard = guard;
+  return () => { if (closeGuard === guard) closeGuard = null; };
+}
 
 function reportError(value: unknown): void {
   const error = value instanceof Error ? value : new Error(String(value));
@@ -97,7 +104,7 @@ async function installIntegration(): Promise<() => void> {
   cleanups.push(installNativeActivity(reportError));
 
   const menuTasks = new Set<Promise<void>>();
-  const closeCoordinator = createNativeCloseCoordinator(menuTasks, reportError);
+  const closeCoordinator = createNativeCloseCoordinator(menuTasks, reportError, () => closeGuard?.() === true);
   cleanups.push(() => closeCoordinator.dispose());
   let refreshFrame: number | null = null;
   let noteRefreshTimer: number | null = null;
@@ -127,23 +134,29 @@ async function installIntegration(): Promise<() => void> {
   window.addEventListener('keydown', historyKey, true);
   cleanups.push(() => window.removeEventListener('keydown', historyKey, true));
 
+  // Rust targets these events to one window label. Registering a global ("Any")
+  // listener would also receive requests addressed to other windows (for
+  // example the main window receiving Settings' close request, which then
+  // reports "Workspace close cancelled."). Global app.emit events still reach
+  // these listeners regardless of the AnyLabel target.
+  const listenLocal = { target: windowLabel } as const;
   const registrations = await Promise.allSettled([
     listen<{ id: string }>('note://menu', ({ payload }) => {
       if (closeCoordinator.pending || isWorkspaceInert()) return;
       trackCommand(routeMenuCommand(payload.id));
-    }),
+    }, listenLocal),
     listen<NativeCloseRequest>('note://close-requested', ({ payload }) => {
       closeCoordinator.request(payload);
-    }),
+    }, listenLocal),
     listen<NativeCloseRequest>('note://close-cancelled', ({ payload }) => {
       closeCoordinator.cancel(payload);
-    }),
+    }, listenLocal),
     listen<{ error: string }>('note://native-service-error', ({ payload }) => {
       reportError(payload.error);
-    }),
+    }, listenLocal),
     listen<{ operation: string }>('note://store-replaced', ({ payload }) => {
       notifyStoreReplaced(payload.operation);
-    }),
+    }, listenLocal),
     listen<{ operation: string; id?: string; sourceWindow?: string; revokedNoteIds?: string[]; purgedNoteIds?: string[] }>('note://data-changed', ({ payload }) => {
       // Mask projections immediately, even if an unrelated event already scheduled this frame.
       notifyNoteVisibilityInvalidated(payload.operation, payload.id, payload.revokedNoteIds);
@@ -188,7 +201,7 @@ async function installIntegration(): Promise<() => void> {
         refreshFrame = null;
         useWorkspaceStore.getState().refresh();
       });
-    }),
+    }, listenLocal),
   ]);
   const listeners: UnlistenFn[] = [];
   for (const registration of registrations) {

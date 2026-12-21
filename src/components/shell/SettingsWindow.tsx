@@ -4,6 +4,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getSettingsImportFolder, takeSettingsTab } from '../../api/settings-window';
+import { setNativeCloseGuard } from '../../api/native';
 import { flushWorkspaceChanges, useWorkspaceStore } from '../../store';
 import { importNoteFiles, importNoteFolderSummary } from '../common/files';
 import { message } from '../common/models';
@@ -34,16 +35,14 @@ export function SettingsWindow() {
     if (busy) return;
     void getCurrentWindow().close().catch((failure: unknown) => setError(message(failure)));
   }, [busy]);
+  // Closing is owned by the native workspace lifecycle (Rust close barrier ->
+  // note://close-requested -> complete_close). Registering Tauri's JS
+  // onCloseRequested handler as well made Tauri call destroy() directly and
+  // race the barrier, surfacing "Workspace close cancelled." after closing.
+  // While an import/backup is running, veto the plain close instead.
   useEffect(() => {
     if (!isTauri()) return;
-    let active = true;
-    const unlisten = getCurrentWindow().onCloseRequested((event) => {
-      if (busy) event.preventDefault();
-    });
-    return () => {
-      active = false;
-      void unlisten.then((release) => { if (!active) release(); else release(); }, () => undefined);
-    };
+    return setNativeCloseGuard(() => busy);
   }, [busy]);
   const handlers = useMemo(() => {
     const map: Record<string, ShellCommand> = {
