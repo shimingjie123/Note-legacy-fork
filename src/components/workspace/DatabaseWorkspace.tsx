@@ -2,10 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, CalendarRange, Check, ChevronDown, Columns3, Copy, LayoutGrid, List, MoreHorizontal, Pencil, Plus, Table2, Trash2, X } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { registerWorkspaceFlush } from '../../store';
+import { useWorkspaceStore } from '../../store';
+import { useAiDocument } from '../ai/aiContext';
+import type { AiApplyMode } from '../ai/aiContext';
+import { extractMarkdownTableRows } from '../ai/aiSerialize';
 import { InlineDatabaseActions, RecordTitlePopover } from './InlineDatabaseActions';
 import type { InlineDatabaseOptions } from './InlineDatabaseActions';
 import type { LucideIcon } from 'lucide-react';
-import type { DatabaseViewProps, RowTemplate, SavedView, ViewType, WorkspaceDatabase, WorkspaceItem } from './domain';
+import type { DatabaseViewProps, PropertySchema, PropertyValue, RowTemplate, SavedView, ViewType, WorkspaceDatabase, WorkspaceItem } from './domain';
 import { activeView, makeView, newId, retainActiveView, selectView, swatches, viewTypes } from './domain';
 import { useDatabase } from './useDatabase';
 import { projectedGroups } from './query';
@@ -31,16 +35,124 @@ function tabLabel(tab: SavedView): string {
   const builtInName = tab.viewType[0].toUpperCase() + tab.viewType.slice(1);
   return tab.name === builtInName || !tab.name ? viewName(tab.viewType) : tab.name;
 }
+function aiPropertyText(schema: PropertySchema, value: PropertyValue | undefined): string {
+  if (!value) return '';
+  if (schema.type === 'select') {
+    const id = value.select?._0;
+    return id ? (schema.options.find(option => option.id === id)?.label ?? id) : '';
+  }
+  if (schema.type === 'multiSelect') {
+    return (value.multiSelect?._0 ?? []).map(id => schema.options.find(option => option.id === id)?.label ?? id).join('、');
+  }
+  if (schema.type === 'text') return value.text?._0 ?? '';
+  if (schema.type === 'number') return value.number?._0 !== undefined && value.number?._0 !== null ? String(value.number._0) : '';
+  if (schema.type === 'date') {
+    const seconds = value.date?._0;
+    if (!seconds) return '';
+    const date = new Date(seconds * 1000);
+    return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : '';
+  }
+  if (schema.type === 'checkbox') return value.checkbox?._0 === undefined ? '' : value.checkbox._0 ? '是' : '否';
+  if (schema.type === 'url') return value.url?._0 ?? '';
+  return '';
+}
+function aiCellToProperty(schema: PropertySchema, cell: string): PropertyValue | null {
+  switch (schema.type) {
+    case 'text': return { text: { _0: cell } };
+    case 'number': {
+      const parsed = Number(cell.replace(/[,，\s]/g, ''));
+      return Number.isFinite(parsed) ? { number: { _0: parsed } } : null;
+    }
+    case 'select': {
+      const option = schema.options.find(item => item.id === cell || item.label === cell || item.label.toLowerCase() === cell.toLowerCase());
+      return option ? { select: { _0: option.id } } : null;
+    }
+    case 'multiSelect': {
+      const ids = cell.split(/[,，、;；]/).map(part => part.trim()).filter(Boolean)
+        .map(part => schema.options.find(item => item.id === part || item.label === part || item.label.toLowerCase() === part.toLowerCase())?.id)
+        .filter((id): id is string => !!id);
+      return ids.length ? { multiSelect: { _0: ids } } : null;
+    }
+    case 'date': {
+      const parsed = Date.parse(cell);
+      return Number.isFinite(parsed) ? { date: { _0: Math.floor(parsed / 1000) } } : null;
+    }
+    case 'checkbox': return { checkbox: { _0: /^(是|true|1|yes|✓|已完成|done)$/i.test(cell) } };
+    case 'url': return /^https?:\/\//i.test(cell) ? { url: { _0: cell } } : null;
+    default: return null;
+  }
+}
+function aiDatabaseMarkdown(database: WorkspaceDatabase, items: readonly WorkspaceItem[]): string {
+  const schemas = database.properties;
+  const escapeCell = (value: string) => value.replace(/\|/g, '／').replace(/\r?\n/g, ' ').trim();
+  const header = ['标题', ...schemas.map(schema => schema.name)];
+  const lines = [
+    `数据表《${database.title || '未命名'}》，共 ${items.length} 条记录。`,
+    '',
+    '| ' + header.map(escapeCell).join(' | ') + ' |',
+    '| ' + header.map(() => '---').join(' | ') + ' |',
+  ];
+  for (const item of items.slice(0, 200)) {
+    const cells = [item.title || '未命名', ...schemas.map(schema => aiPropertyText(schema, item.propertyValues?.[schema.id]))];
+    lines.push('| ' + cells.map(escapeCell).join(' | ') + ' |');
+  }
+  return lines.join('\n');
+}
 
 export function DatabaseWorkspace({ id, compact = false, readOnly = false, onOpenNote, onDeleteDatabase, onTitle, inline, refreshRevision, navigation }: {
   id: string; compact?: boolean; readOnly?: boolean; onOpenNote?: (id: string) => void; onDeleteDatabase?: (id: string, discardFailed?: boolean) => void;
   onTitle?: (title: string) => void; inline?: InlineDatabaseOptions; refreshRevision?: number;
   navigation?: ReactNode;
 }) {
-  useLanguage();
+  const t = useLanguage();
   const [previewConfig, setPreviewConfig] = useState<WorkspaceDatabase['advancedConfig'] | null>(null);
   const data = useDatabase(id, refreshRevision, readOnly ? previewConfig : null);
   const { database, loading, error, setError, onError } = data;
+  const workspaceSection = useWorkspaceStore(state => state.section);
+  const aiDataRef = useRef(data);
+  aiDataRef.current = data;
+  const aiReadOnlyRef = useRef(readOnly);
+  aiReadOnlyRef.current = readOnly;
+  const dbAiApply = async (markdown: string, _mode: AiApplyMode): Promise<boolean> => {
+    const live = aiDataRef.current;
+    if (aiReadOnlyRef.current || !live.database) return false;
+    const rows = extractMarkdownTableRows(markdown);
+    if (rows.length < 2) return false;
+    const header = rows[0] ?? [];
+    const schemas = live.database.properties;
+    let created = 0;
+    for (const row of rows.slice(1)) {
+      const values: Partial<WorkspaceItem> = { propertyValues: {} };
+      header.forEach((rawName, column) => {
+        const name = rawName.trim();
+        const cell = (row[column] ?? '').trim();
+        if (!name || !cell) return;
+        if (['标题', 'title', '名称', 'name'].includes(name.toLowerCase())) { values.title = cell; return; }
+        const schema = schemas.find(item => item.name === name || item.name.toLowerCase() === name.toLowerCase());
+        if (!schema) return;
+        const converted = aiCellToProperty(schema, cell);
+        if (converted) (values.propertyValues as Record<string, PropertyValue>)[schema.id] = converted;
+      });
+      if (!values.title && !Object.keys(values.propertyValues ?? {}).length) continue;
+      await live.onCreate(values);
+      created += 1;
+    }
+    return created > 0;
+  };
+  useAiDocument(!compact && !inline && workspaceSection === 'pages' && database ? {
+    key: `database:${id}`,
+    kind: 'database',
+    kindLabel: t('数据表', 'Database'),
+    title: database.title || t('未命名的数据表', 'Untitled database'),
+    readOnly,
+    supports: readOnly ? [] : ['append'] as const,
+    applyLabels: { append: t('追加为记录', 'Append as records') },
+    getContext: () => {
+      const live = aiDataRef.current;
+      return { text: live.database ? aiDatabaseMarkdown(live.database, live.allItems) : '' };
+    },
+    apply: dbAiApply,
+  } : null);
   const [editing, setEditing] = useState<WorkspaceItem | null>(null);
   const [renaming, setRenaming] = useState<SavedView | null>(null);
   const [tabName, setTabName] = useState('');

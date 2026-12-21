@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
-import { Check, FileText, HardDrive, Lock, Settings as SettingsIcon } from 'lucide-react';
+import { Check, FileText, HardDrive, Lock, Settings as SettingsIcon, Sparkles } from 'lucide-react';
 import { Dialog, ConfirmDialog } from '../common/Dialog';
 import { PasswordDialog } from '../notes/PasswordDialog';
 import { useMasterPassword } from '../notes/useMasterPassword';
@@ -21,6 +21,7 @@ import { contrastingAccentColor, THEME_OPTIONS, themeAccent } from '../../styles
 import type { ThemePreference } from '../../styles/theme';
 import { SettingsPicker, SettingsSlider } from './SettingsControls';
 import { UpdateSection } from './UpdateSection';
+import { AiSettingsSection } from '../ai/AiSettingsSection';
 import './settings.css';
 
 interface Props {
@@ -168,7 +169,7 @@ export function SettingsPanel({ standalone = false, authentication, value, error
       if (updating) return false;
       const dialogs = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'));
       if (standalone ? dialogs.length > 0 : !dialogs.at(-1)?.classList.contains('ax-settings-dialog')) return false;
-      if (!Number.isInteger(index) || index < 0 || index > 3) return false;
+      if (!Number.isInteger(index) || index < 0 || index > 4) return false;
       setTab(index);
       requestAnimationFrame(() => document.getElementById(panelId + '-tab-' + index)?.focus({ preventScroll: true }));
       return true;
@@ -211,6 +212,7 @@ export function SettingsPanel({ standalone = false, authentication, value, error
     { label: t('编辑器', 'Editor'), title: t('编辑器', 'Editor'), Icon: FileText },
     { label: t('笔记锁定', 'Lock'), title: t('笔记锁定', 'Note Lock'), Icon: Lock },
     { label: t('数据', 'Data'), title: t('数据与备份', 'Data & Backup'), Icon: HardDrive },
+    { label: t('AI 助手', 'AI'), title: t('AI 助手', 'AI Assistant'), Icon: Sparkles },
   ];
   const modeLabel = storageInfo?.mode === 'custom' ? t('自定义位置', 'Custom location')
     : storageInfo?.mode === 'imported' ? t('导入的独立工作区', 'Imported workspace')
@@ -453,6 +455,11 @@ export function SettingsPanel({ standalone = false, authentication, value, error
             </Row>
           </Section>
           <Section title={t('工作区导入', 'Workspace Import')}>{databaseCopy.entry}</Section>
+        </>}
+        {tab === 4 && <>
+          <Section title={t('AI 助手', 'AI Assistant')}>
+            <AiSettingsSection />
+          </Section>
         </>}
       </div>
   </>;

@@ -31,6 +31,8 @@ import { registerPadSession } from './padSessions';
 import { usePadCommands } from './usePadCommands';
 import { isPadConflict } from './padErrors';
 import { isPadUnavailable, isPrivateNote, numberValue, record, stringValue } from './types';
+import { useAiDocument } from '../ai/aiContext';
+import { stripMarkdownFence } from '../ai/aiSerialize';
 import type { DrawioMethod, PadBindingTarget, PadDiagram, PadFloatingNoteTarget, PadNoteSummary, PadWorkspaceProps } from './types';
 import './pad.css';
 
@@ -114,6 +116,27 @@ function PadWorkspaceSession({ selectedId, onSelect, onOpenNote, onSplitVisibili
   );
   const visibleNotes = useMemo(() => (catalog ?? []).filter(note => !isPrivateNote(note)), [catalog]);
   const isCodeDiagram = state.diagram?.padKind === 'code';
+  const aiPadDiagram = state.diagram && !isCodeDiagram && !isPadUnavailable(state.diagram) ? state.diagram : null;
+  useAiDocument(active && aiPadDiagram ? {
+    key: `pad:${aiPadDiagram.id}`,
+    kind: 'pad',
+    kindLabel: aiPadDiagram.padKind === 'artboard' ? t('画板', 'Canvas') : t('流程图', 'Flowchart'),
+    title: aiPadDiagram.title || t('无标题', 'Untitled'),
+    supports: ['replace'] as const,
+    applyLabels: { replace: t('应用到画布', 'Apply to canvas') },
+    getContext: async () => {
+      const live = controller.getSnapshot().diagram;
+      if (!live) return { text: '' };
+      const source = await padApi.toDSL(live.xmlContent, live.title);
+      return { text: source };
+    },
+    apply: async (markdown: string) => {
+      const source = stripMarkdownFence(markdown);
+      if (!source.trim()) return false;
+      await controller.applySource(source);
+      return true;
+    },
+  } : null);
   const splitVisible = !isCodeDiagram && noteVisible && Boolean(state.diagram) && !isPadUnavailable(state.diagram);
   controller.options.splitVisible = splitVisible;
   useEffect(() => { onSplitVisibilityChange?.(splitVisible); }, [onSplitVisibilityChange, splitVisible]);

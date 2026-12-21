@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { ChevronDown, ChevronLeft, CircleEllipsis, CircleX, Plus, Search, SquarePen, Workflow, Grid2X2, Undo2, Lock, LockOpen } from 'lucide-react';
+import { ChevronDown, ChevronLeft, CircleEllipsis, CircleX, Plus, Search, SquarePen, Workflow, Grid2X2, Undo2, Lock, LockOpen, Sparkles } from 'lucide-react';
 import { usePersistedFlag } from '../common/usePersistedFlag';
 import { SidebarLeftSymbol } from '../sidebar/ui';
 import { IconButton } from '../common/IconButton';
@@ -19,6 +19,7 @@ interface Props {
   showInspectorToggle?: boolean; showNewNote: boolean; zoomScale?: number; searchOpen?: boolean;
   searchQuery: string; searchCount: number; onClearSearch: () => void;
   nodeFlowLabel?: string;
+  aiVisible?: boolean; onToggleAi?: () => void;
   onSidebar: () => void; onInspector: () => void; onBack: () => void; onNew: () => void; onSearch: () => void;
   onEditorCommand: (command: EditorCommandName, value?: unknown) => void; moreItems: MenuItem[];
 }
@@ -28,7 +29,7 @@ export function Toolbar({
   sidebarVisible, inspectorVisible, canEdit, showEditorTools, canGoBack, canConvertToPage,
   readOnlyMode = false, canToggleReadOnly = false, onToggleReadOnly,
   onConvertToPage, onCompileToPad, showInspectorToggle = showEditorTools, showNewNote, zoomScale = 1, searchOpen = false, searchQuery, searchCount, onClearSearch, nodeFlowLabel,
-  onSidebar, onInspector, onBack, onNew, onSearch, onEditorCommand, moreItems,
+  onSidebar, onInspector, onBack, onNew, onSearch, onEditorCommand, moreItems, aiVisible = false, onToggleAi,
 }: Props) {
   const t = useLanguage(), modifier = modifierLabel(), mac = isMac();
   const toolbar = useRef<HTMLElement>(null), navigation = useRef<HTMLDivElement>(null), actions = useRef<HTMLDivElement>(null);
@@ -70,7 +71,7 @@ export function Toolbar({
     const observer = new ResizeObserver(measure);
     observer.observe(root); observer.observe(left); observer.observe(right);
     return () => observer.disconnect();
-  }, [canGoBack, showEditorTools, showInspectorToggle, showNewNote, scale, collapsed]);
+  }, [canGoBack, showEditorTools, showInspectorToggle, showNewNote, scale, collapsed, aiVisible]);
   const insert: MenuItem[] = [
     ...buildInsertItems(t, (command, value) => onEditorCommand(command, value)),
     { id: 'd-page', separator: true }, { id: 'page-tools', section: t('页面', 'Page') },
@@ -131,6 +132,8 @@ export function Toolbar({
           help={t('插入多维表格、思维导图、画板、公式、附件等内容', 'Insert bitable views, mind maps, canvases, equations, attachments and more')}
           minWidth={300} maxWidth={360} maxHeight={680} resignFirstResponderOnOpen={false} />
       </>}
+      {onToggleAi && <IconButton className="ax-toolbar-ai ax-toolbar-labeled ax-toolbar-toned ax-tone-cyan" label={aiVisible ? t('隐藏 AI 助手', 'Hide AI Assistant') : t('打开 AI 助手', 'Open AI Assistant')}
+        active={aiVisible} onClick={onToggleAi}><Sparkles size={16.5} strokeWidth={1.6} /><span className="ax-toolbar-label" aria-hidden="true">{t('AI 助手', 'AI')}</span></IconButton>}
       {showInspectorToggle && <IconButton className="ax-toolbar-inspector ax-toolbar-labeled ax-toolbar-toned ax-tone-cyan" label={t('切换右侧检查器', 'Toggle Inspector') + ' (' + shortcutLabel('I', { alt: true }) + ')'}
         active={inspectorVisible} onClick={onInspector}><SidebarLeftSymbol size={17} strokeWidth={inspectorVisible ? 1.85 : 1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('检查器', 'Inspector')}</span></IconButton>}
       <Dropdown className="ax-toolbar-more ax-toolbar-labeled ax-toolbar-toned ax-tone-indigo" label={t('更多操作', 'More Actions')} trigger={<><CircleEllipsis size={17.5} strokeWidth={1.5} /><span className="ax-toolbar-label" aria-hidden="true">{t('更多', 'More')}</span></>}

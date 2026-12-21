@@ -32,6 +32,8 @@ import { useMoreActions } from './components/shell/useMoreActions';
 import { NoteDeleteDialog } from './components/notes/NoteDeleteDialog';
 import { getNoteWindowId, getQuickNoteWindowId } from './api/note-output';
 import { NoteWindowScene } from './components/shell/NoteWindowScene';
+import { AiAssistantDock } from './components/ai/AiAssistantDock';
+import { usePersistedFlag } from './components/common/usePersistedFlag';
 import './components/common/common.css';
 import './components/shell/shell.css';
 import './components/notes/notes.css';
@@ -87,6 +89,12 @@ function WorkspaceApp() {
   const [discardDraft, setDiscardDraft] = useState(false);
   const drag = useRef<{ pointerId: number; startX: number; startWidth: number; live?: number } | null>(null);
   const [artboardMounted, setArtboardMounted] = useState(section === 'artboard');
+  const [aiDockOpen, setAiDockOpen] = usePersistedFlag('note.ui.aiDockOpen', false);
+  useEffect(() => {
+    const openDock = () => setAiDockOpen(true);
+    window.addEventListener('note:ai-open', openDock);
+    return () => window.removeEventListener('note:ai-open', openDock);
+  }, [setAiDockOpen]);
   const [mapMounted, setMapMounted] = useState(section === 'map');
   const [graphMounted, setGraphMounted] = useState(section === 'graph');
   const [codeMounted, setCodeMounted] = useState(section === 'code');
@@ -214,7 +222,7 @@ function WorkspaceApp() {
       event.preventDefault();
     }}>
     <WindowTitleBar section={section} viewMode={app.viewMode} language={preferences.value.language} focusMode={state.focusMode} sidebarVisible={sidebarVisible} inspectorVisible={section === 'artboard' ? padSplitVisible : inspectorVisible} />
-    <Toolbar sidebarVisible={sidebarVisible} inspectorVisible={section === 'artboard' ? padSplitVisible : inspectorVisible} canEdit={editingEnabled} showEditorTools={showEditor && (section !== 'tags' || !!session.note)} showInspectorToggle={section === 'artboard' || inspectorApplicable} showNewNote={section !== 'pages' || !sidebarVisible} readOnlyMode={readOnlyMode} canToggleReadOnly={canEdit} onToggleReadOnly={() => setReadOnlyMode(value => !value)} zoomScale={preferences.value.zoomScale} searchOpen={state.isGlobalSearchOpen} searchQuery={activeQuery} searchCount={scopedNoteSearchIds?.size ?? 0} onClearSearch={() => setSearchQuery('')} canGoBack={state.canNavigateBack} nodeFlowLabel={nodeFlowOrigin ? nodeFlowDisplayLabel(nodeFlowOrigin) || t('节点流图', 'Node Flow') : undefined} onSidebar={app.toggleSidebar} onInspector={toggleInspector} onBack={app.goBack} onNew={() => app.run(() => app.create('notes'))} onSearch={app.toggleSearch} onEditorCommand={app.command} onConvertToPage={() => app.run(app.noteActions.convertToPage)} onCompileToPad={() => app.run(app.noteActions.compileToPad)} canConvertToPage={editingEnabled && !session.note?.isLocked && !session.revalidatingMask} moreItems={more} />
+    <Toolbar sidebarVisible={sidebarVisible} inspectorVisible={section === 'artboard' ? padSplitVisible : inspectorVisible} canEdit={editingEnabled} showEditorTools={showEditor && (section !== 'tags' || !!session.note)} showInspectorToggle={section === 'artboard' || inspectorApplicable} showNewNote={section !== 'pages' || !sidebarVisible} readOnlyMode={readOnlyMode} canToggleReadOnly={canEdit} onToggleReadOnly={() => setReadOnlyMode(value => !value)} zoomScale={preferences.value.zoomScale} searchOpen={state.isGlobalSearchOpen} searchQuery={activeQuery} searchCount={scopedNoteSearchIds?.size ?? 0} onClearSearch={() => setSearchQuery('')} canGoBack={state.canNavigateBack} nodeFlowLabel={nodeFlowOrigin ? nodeFlowDisplayLabel(nodeFlowOrigin) || t('节点流图', 'Node Flow') : undefined} onSidebar={app.toggleSidebar} onInspector={toggleInspector} onBack={app.goBack} onNew={() => app.run(() => app.create('notes'))} onSearch={app.toggleSearch} onEditorCommand={app.command} onConvertToPage={() => app.run(app.noteActions.convertToPage)} onCompileToPad={() => app.run(app.noteActions.compileToPad)} canConvertToPage={editingEnabled && !session.note?.isLocked && !session.revalidatingMask} moreItems={more} aiVisible={aiDockOpen} onToggleAi={() => setAiDockOpen(!aiDockOpen)} />
     <div className="ax-workspace ax-shell-client">
       {!state.focusMode && <div className="ax-rail-host" inert={drawerOpen} style={{ width: metrics.railWidth }} data-workspace-focus="sidebar"><ActivityRail section={section} sidebarExpanded={sidebarVisible} onSectionChange={app.selectRail} onSettings={app.openSettings} updateVersion={updateVersion} revision={state.revision} /></div>}
       <aside ref={sidebarHost} className="ax-sidebar-host" hidden={!sidebarVisible} inert={!sidebarVisible || drawerOpen} aria-hidden={!sidebarVisible} style={{ '--ax-sidebar-width': `${metrics.width}px` } as CSSProperties} data-workspace-focus="sidebar"><Sidebar library={library} onLibraryChange={setLibrary} section={section} attachmentKind={app.filter.attachmentKind ?? null} selectedId={selectedId} revision={state.revision} onSelect={app.onOpen} onReserveSectionIntent={app.reserveSectionIntent} onSectionChange={app.changeSection} onChanged={state.refresh} onError={app.onError} onNotice={app.notify} onFilterChange={app.setFilter} onBeforeMutation={app.beforeMutation} onCreationDestinationChange={app.setCreationDestination} onVisibleNotesChange={app.setVisibleNoteIds} defaultSort={preferences.value.defaultSort} sortDirection={preferences.value.sortDirection} newNoteStartsWith={preferences.value.newNoteStartsWith} noteQuery={searchQuery} noteSearchIds={noteSearchIds} onNoteQueryChange={setSearchQuery} onNoteDestinationChange={setNotesDestination} /></aside>
@@ -295,6 +303,7 @@ function WorkspaceApp() {
         }} />}
       {panel.present && <aside ref={inspectorHost} tabIndex={drawerOpen ? -1 : undefined} data-workspace-focus="sidebar" aria-label={t('检查器', 'Inspector')} className={`ax-inspector-host${dockInspector ? '' : ' ax-inspector-drawer'}`} style={{ '--inspector-width': inspectorWidth + 'px' } as CSSProperties}
         data-closing={panel.closing || undefined} inert={panel.closing} aria-hidden={panel.closing} onAnimationEnd={panel.finishExit}>{inspector}</aside>}
+      <AiAssistantDock open={aiDockOpen} onClose={() => setAiDockOpen(false)} onOpenSettings={app.openSettings} />
     </div>
     {search.present && <GlobalSearch initialQuery={activeQuery} folderId={app.searchFolderId} onClose={() => state.setGlobalSearchOpen(false)} onOpen={app.onOpen} onNew={(kind) => app.run(() => app.create(kind))} onShortcuts={() => app.setShortcutsOpen(true)} onInspector={toggleInspector} closing={search.closing} onExit={search.finishExit} />}
     {app.settingsOpen && <SettingsPanel onImportFiles={app.importFiles} onImportFolder={app.importFolder} authentication={app.authentication} value={preferences.value} error={preferences.error} onChange={preferences.update} onClose={app.closeSettings} onChanged={state.refresh} onNotice={app.notify} onBeforeMutation={app.beforeMutation} onReload={preferences.reload} />}

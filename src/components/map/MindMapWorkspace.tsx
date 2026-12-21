@@ -30,6 +30,9 @@ import {
 } from './mindmapTypes';
 import { readMindTopicImage } from './mindmapMedia';
 import type { MindSheet, MindSheetLayout, MindSkeletonKey, MindTopic, MindTopicImagePlacement, MindTopicStyle } from './mindmapTypes';
+import { useAiDocument } from '../ai/aiContext';
+import type { AiApplyMode } from '../ai/aiContext';
+import { stripMarkdownFence } from '../ai/aiSerialize';
 import { acknowledgeMapFocus, subscribeMapFocus } from './navigation';
 import { bindingId, NODE_COLORS } from './types';
 import type { DetachedNote, MapDocument, MapNode, NoteBinding, NoteSummary, Point, Translate } from './types';
@@ -347,6 +350,7 @@ export function MindMapWorkspace({
     }, options);
   }, [state, fallbackSheet]);
 
+  const sheetRef = useRef(sheet); sheetRef.current = sheet;
   const selectedTopic = useMemo(
     () => (selectedTopicId ? findTopic(sheet.root, selectedTopicId) : null),
     [sheet.root, selectedTopicId],
@@ -690,6 +694,48 @@ export function MindMapWorkspace({
     }
     return found;
   }, []);
+
+  // AI document adapter: registered only while this section is visible, and only editable for mind maps.
+  const aiSection = useWorkspaceStore(state => state.section);
+  const aiActive = aiSection === 'map' || aiSection === 'graph';
+  const aiIsMindMap = aiSection === 'map';
+  const mindAiApply = async (markdown: string, mode: AiApplyMode): Promise<boolean> => {
+    if (!aiIsMindMap || maskedRef.current || busyRef.current) return false;
+    const clean = stripMarkdownFence(markdown);
+    if (!clean.trim()) return false;
+    const currentSheet = sheetRef.current;
+    if (hasRedactedTopics(currentSheet)) return false;
+    const { sheet: parsed } = await mapApi.mindParseCode(clean, 'markdown', currentSheet);
+    if (!parsed.root) return false;
+    if (mode === 'replace') {
+      await mutateSheet(() => parsed);
+      return true;
+    }
+    const parentId = mode === 'insert' ? (selectedTopicIdsRef.current[0] ?? currentSheet.root.id) : currentSheet.root.id;
+    if (!findTopic(currentSheet.root, parentId)) return false;
+    const additions = parsed.root.children;
+    if (!additions.length) return false;
+    await mutateSheet(prev => updateTopicInSheet(prev, parentId, topic => ({ ...topic, children: [...topic.children, ...additions] })));
+    return true;
+  };
+  const aiLocked = masked || hasRedactedTopics(sheet);
+  useAiDocument(aiActive ? {
+    key: `${aiIsMindMap ? 'map' : 'topology'}:${map.id}`,
+    kind: aiIsMindMap ? 'mindmap' : 'topology',
+    kindLabel: aiIsMindMap ? t('思维导图', 'Mind Map') : t('图谱', 'Graph'),
+    title: sheet.title || map.title || t('未命名', 'Untitled'),
+    readOnly: aiLocked,
+    supports: aiIsMindMap && !aiLocked ? ['replace', 'insert', 'append'] as const : [],
+    applyLabels: { replace: t('替换整个脑图', 'Replace whole map'), insert: t('作为子主题插入', 'Add under selected topic'), append: t('追加到中心主题', 'Append to central topic') },
+    getContext: async () => {
+      if (!aiIsMindMap) return { text: '' };
+      const { text: outline } = await mapApi.mindSerializeCode(sheetRef.current, 'markdown');
+      const selected = selectedTopicIdsRef.current[0];
+      const topic = selected ? findTopic(sheetRef.current.root, selected) : null;
+      return { text: outline, selection: topic?.title ?? '' };
+    },
+    apply: mindAiApply,
+  } : null);
 
   const exportSvg = async () => {
     if (masked || visibility !== mapVisibility()) return;

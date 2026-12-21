@@ -25,6 +25,9 @@ import { useDurableDraft } from './useDurableDraft';
 import { acknowledged, discardEntityWrite, hasPendingOrFailedWrite, renderSnapshot, retryEntityWrites } from './persistence';
 import { consumePageLocation, useNavigationHandoff } from './navigation';
 import { assertWorkspaceGeneration, workspaceGeneration } from './lifecycle';
+import { useAiDocument } from '../ai/aiContext';
+import type { AiApplyMode, AiDocumentAdapter } from '../ai/aiContext';
+import { markdownToPageBlocks, pageBlocksToMarkdown, stripMarkdownFence } from '../ai/aiSerialize';
 
 // Shell preferences publish --ax-ui-scale for all desktop zoom commands.
 function subscribeToUiScale(notify: () => void) {
@@ -446,6 +449,58 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
       onError(error);
     }
   }, [onError, t]);
+  // Text-like blocks can be rewritten in place by the AI assistant; media and embeds are never replaced.
+  const aiTextBlockTypes = new Set<BlockType>(['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'todo', 'bulletList', 'numberedList', 'toggle', 'callout', 'quote', 'codeBlock', 'equation']);
+  const aiApplyBlocks = (markdown: string, mode: AiApplyMode): boolean => {
+    if (readOnlyRef.current) return false;
+    const parsed = markdownToPageBlocks(stripMarkdownFence(markdown));
+    if (!parsed.length) return false;
+    const blocks = draftRef.current.blocks;
+    const focusedId = treeRef.current.focusedId;
+    const focused = focusedId ? walkBlocks(blocks).find(block => block.id === focusedId) ?? null : null;
+    try {
+      if (mode === 'append' || (!focused && mode === 'insert')) {
+        treeRef.current.onChange([...blocks, ...parsed]);
+      } else if (!focused) {
+        treeRef.current.onChange([...parsed, makeBlock('paragraph', '')]);
+      } else if (mode === 'insert') {
+        treeRef.current.onChange(insertAfterBlock(blocks, focused.id, parsed));
+      } else if (!aiTextBlockTypes.has(focused.type)) {
+        treeRef.current.onChange(insertAfterBlock(blocks, focused.id, parsed));
+      } else {
+        const first = { ...parsed[0], id: focused.id };
+        let next = updateBlock(blocks, focused.id, () => first);
+        if (parsed.length > 1) next = insertAfterBlock(next, focused.id, parsed.slice(1));
+        treeRef.current.onChange(next);
+      }
+    } catch (error) {
+      onError(error);
+      return false;
+    }
+    void flush().catch(error => onError(error));
+    return true;
+  };
+  const aiAdapter: AiDocumentAdapter = {
+    key: `page:${draft.id}`,
+    kind: 'blockPage',
+    kindLabel: t('块页面', 'Page'),
+    title: draft.title || t('无标题', 'Untitled'),
+    readOnly,
+    supports: readOnly ? [] : ['replace', 'insert', 'append'],
+    applyLabels: {
+      replace: t('替换当前块', 'Replace current block'),
+      insert: t('插入到当前块下方', 'Insert below current block'),
+      append: t('追加到页尾', 'Append to page'),
+    },
+    getContext: () => {
+      const focusedId = treeRef.current.focusedId;
+      const focused = focusedId ? walkBlocks(draftRef.current.blocks).find(block => block.id === focusedId) ?? null : null;
+      const selection = focused ? (focused.text || focused.richRuns.map(run => run.text).join('')) : '';
+      return { text: pageBlocksToMarkdown(draftRef.current.blocks), selection };
+    },
+    apply: aiApplyBlocks,
+  };
+  useAiDocument(aiAdapter);
   const context: BlockContext = { sources, beforeFlush: beforeFlushRef.current, pageId: draft.id, pages, databases, allBlocks: draft.blocks, revealBlockId, onOpenPage, onOpenNote, onOpenMap, onOpenFlow, createEmbed, pickImage, onError, onCatalogChange };
   // The block toolbar targets the focused block, or the first text block when only page chrome is focused.
   const convertibleTypes = new Set<BlockType>(['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'todo', 'bulletList', 'numberedList', 'toggle', 'callout', 'quote']);

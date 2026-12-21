@@ -21,6 +21,10 @@ import { ImageLightbox } from "../common/ImageLightbox";
 import { editorText } from "./localization";
 import { useAudioRequests } from "./useAudioRequests";
 import { useEditorRegistry } from "./useEditorRegistry";
+import { parseMarkdownDocument } from "./markdown";
+import { noteDocumentToMarkdown, stripMarkdownFence } from "../ai/aiSerialize";
+import { getActiveAiDocument, openAiDock, requestAiAction, useAiDocument } from "../ai/aiContext";
+import type { AiApplyMode } from "../ai/aiContext";
 import type { DecodedDocument } from "./model";
 import type { TaskTarget } from "./extensions";
 import type { EditorCommandDetail, EditorCommandName, EditorScrollDetail, ExternalBlockKind, NoteEditorProps } from "./types";
@@ -31,6 +35,10 @@ interface AudioDraft { segment: unknown; target: ReturnType<typeof rememberInser
 interface SavedSelection { segmentId: string; from: number; to: number }
 interface HistoryEntry { doc: DecodedDocument; selection?: SavedSelection }
 interface History { undo: HistoryEntry[]; redo: HistoryEntry[]; group: string; time: number }
+interface NoteAiBridge {
+  read: () => { text: string; selection: string };
+  apply: (markdown: string, mode: AiApplyMode) => boolean;
+}
 const nativeCommands: Readonly<Record<string, EditorCommandName>> = {
   ...NATIVE_EDITOR_MENU_COMMANDS,
   "view.back": "outdent",
@@ -68,6 +76,19 @@ function NoteEditorSession(props: NoteEditorProps) {
   const [syncVersion, setSyncVersion] = useState(0);
   const current = useRef(document);
   const activeId = useRef<string | null>(null);
+  const aiBridgeRef = useRef<NoteAiBridge | null>(null);
+  const aiAdapter = props.aiTitle !== undefined && (props.aiActive ?? true) ? {
+    key: `note:${props.noteId}`,
+    kind: "note",
+    kindLabel: t("笔记", "Note"),
+    title: props.aiTitle,
+    readOnly: !!props.readOnly,
+    supports: (props.readOnly ? [] : ["replace", "insert", "append"]) as readonly AiApplyMode[],
+    applyLabels: { replace: t("替换选区/原文", "Replace selection"), insert: t("在光标处插入", "Insert at cursor"), append: t("追加到文末", "Append to note") },
+    getContext: () => aiBridgeRef.current ? aiBridgeRef.current.read() : { text: "" },
+    apply: (markdown: string, mode: AiApplyMode) => aiBridgeRef.current ? aiBridgeRef.current.apply(markdown, mode) : false,
+  } : null;
+  useAiDocument(aiAdapter);
   const focusAfterMount = useRef<{ segmentId: string; paragraphIndex: number; edge?: "start" | "end" } | null>(null);
   const lastScrollTarget = useRef({ requested: "", resolved: false });
   const lastReceivedDoc = useRef<unknown>(props.document);
@@ -285,6 +306,17 @@ function NoteEditorSession(props: NoteEditorProps) {
     if (name === "find") { setFindFocusRequest(value => value + 1); setPanel(null); return true; }
     if (latest.current.readOnly) return name === "focus" ? !!editor?.commands.focus() : false;
     if (name !== "focus") flushAllSegments();
+    if (name === "ai") {
+      const action = record(value).action;
+      if (action === "chat") { openAiDock(); return true; }
+      if (action === "format" || action === "continue" || action === "expand" || action === "shorten") {
+        const adapter = props.aiTitle !== undefined ? getActiveAiDocument() : null;
+        if (!requestAiAction(action, adapter)) report(t("AI 助手尚未就绪，请在主窗口中打开 AI 助手。", "The AI assistant is not ready; open it in the main window."));
+        return true;
+      }
+      openAiDock();
+      return true;
+    }
     if (name === "undo" || name === "redo") {
       if (host.current?.querySelector('[data-audio-busy="true"]')) { report(t("请先停止并保存录音。", "Stop and save the recording first.")); return true; }
       const journal = history.current, source = name === "undo" ? journal.undo : journal.redo, target = name === "undo" ? journal.redo : journal.undo;
@@ -348,6 +380,76 @@ function NoteEditorSession(props: NoteEditorProps) {
     }
     return runEditorCommand(editor, name, value);
   };
+  const aiRead = (): { text: string; selection: string } => {
+    const editor = activeEditor();
+    let selection = "";
+    if (editor && !editor.isDestroyed) {
+      const { from, to, empty } = editor.state.selection;
+      if (!empty) selection = editor.state.doc.textBetween(from, to, "\n");
+    }
+    return { text: noteDocumentToMarkdown(current.current.segments), selection };
+  };
+  const aiReplaceSelection = (editor: Editor, segments: unknown[]): boolean => {
+    const segId = Array.from(registry.current).find(([, instance]) => instance === editor)?.[0];
+    if (!segId) return false;
+    flushAllSegments();
+    const selection = editor.state.selection;
+    const fromIndex = selection.$from.index(0);
+    let toIndex = selection.$to.index(0);
+    if (selection.$to.parentOffset === 0 && toIndex > fromIndex) toIndex -= 1;
+    const target = current.current.segments.find((segment, index) => segmentKey(segment, index) === segId);
+    if (!target) return false;
+    const paragraphs = array(readSegment(target).data.paragraphs);
+    if (!paragraphs.length) return insert(segments, editor, true, false);
+    const firstIndex = Math.max(0, Math.min(paragraphs.length - 1, fromIndex));
+    const lastIndex = Math.max(firstIndex, Math.min(paragraphs.length - 1, toIndex));
+    const before = paragraphs.slice(0, firstIndex);
+    const after = paragraphs.slice(lastIndex + 1);
+    const built: unknown[] = [];
+    const first = readSegment(segments[0]);
+    if (first.kind === "richText") {
+      built.push({ ...first.wrapper, richText: { ...first.data, paragraphs: [...before, ...array(first.data.paragraphs)] } });
+      built.push(...segments.slice(1));
+    } else {
+      if (before.length) built.push(makeSegment("richText", { paragraphs: before }));
+      built.push(...segments);
+    }
+    if (after.length) {
+      const last = readSegment(built[built.length - 1]);
+      if (last.kind === "richText") {
+        built[built.length - 1] = { ...last.wrapper, richText: { ...last.data, paragraphs: [...array(last.data.paragraphs), ...after] } };
+      } else {
+        built.push(makeSegment("richText", { paragraphs: after }));
+      }
+    }
+    const nextSegments = mergeAdjacentRichText(current.current.segments.flatMap((segment, index) => segmentKey(segment, index) === segId ? built : [segment]));
+    apply({ ...current.current, segments: nextSegments }, "ai", true, captureSelection());
+    return true;
+  };
+  const aiApply = (markdown: string, mode: AiApplyMode): boolean => {
+    if (latest.current.readOnly || !current.current.valid || isAnySegmentComposing()) return false;
+    const clean = stripMarkdownFence(markdown);
+    if (!clean) return false;
+    const segments = parseMarkdownDocument(clean, latest.current.availableNotes ?? EMPTY_NOTES);
+    if (!segments.length) return false;
+    if (mode === "append") {
+      flushAllSegments();
+      const merged = mergeAdjacentRichText([...current.current.segments, ...segments]);
+      apply({ ...current.current, segments: merged }, "ai", true, captureSelection());
+      return true;
+    }
+    const editor = activeEditor();
+    if (!editor || editor.isDestroyed) return false;
+    if (mode === "insert") return insert(segments, editor, true, false);
+    const selection = editor.state.selection;
+    if (selection.empty) {
+      flushAllSegments();
+      apply({ ...current.current, segments: mergeAdjacentRichText(segments) }, "ai", true, captureSelection());
+      return true;
+    }
+    return aiReplaceSelection(editor, segments);
+  };
+  aiBridgeRef.current = { read: aiRead, apply: aiApply };
   const executeRef = useRef(execute); executeRef.current = execute;
   const receive = useCallback(() => {
     const incoming = latest.current.document;

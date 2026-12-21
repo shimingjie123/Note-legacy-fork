@@ -43,6 +43,10 @@ export interface NoteEditorProps {
   enableMarkdownShortcuts?: boolean;
   enableMathNotes?: boolean;
   sortCheckedItemsToBottom?: boolean;
+  /** Title shown in the global AI assistant dock; when omitted the note is not exposed to AI. */
+  aiTitle?: string;
+  /** Whether this editor instance is the visible one (hidden note panes must not claim the AI dock). */
+  aiActive?: boolean;
   className?: string;
 }
 
@@ -54,7 +58,7 @@ export type EditorCommandName =
   | "database" | "drawioDiagram" | "mindMap" | "find" | "undo" | "redo" | "focus"
   | "highlight" | "textColor" | "textColorPreview" | "clearFormatting" | "alignLeft" | "alignCenter" | "alignRight"
   | "fontIncrease" | "fontDecrease" | "fontReset" | "checkAll" | "uncheckAll" | "deleteChecked"
-  | "collapseAll" | "expandAll" | "moveLineUp" | "moveLineDown" | "task" | "format";
+  | "collapseAll" | "expandAll" | "moveLineUp" | "moveLineDown" | "task" | "format" | "ai";
 export interface EditorCommandDetail {
   noteId: string;
   command: EditorCommandName;

@@ -68,6 +68,7 @@ dependencies = [
  "base64 0.22.1",
  "block2",
  "core-foundation",
+ "futures-util",
  "mime_guess",
  "objc2",
  "objc2-app-kit",

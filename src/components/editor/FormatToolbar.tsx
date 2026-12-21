@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import {
   AlignCenter, AlignLeft, AlignRight, ChevronDown, ChevronUp, CodeXml, Eraser, Highlighter, IndentDecrease, IndentIncrease,
-  List, ListChecks, ListOrdered, Minus, MoreHorizontal, Palette, Plus, Quote, Redo2, Undo2,
+  List, ListChecks, ListOrdered, Minus, MoreHorizontal, Palette, Plus, Quote, Redo2, Sparkles, Undo2,
 } from "lucide-react";
 import { Dropdown, type MenuItem } from "../common/Dropdown";
 import { buildInsertItems } from "./insertMenu";
@@ -285,6 +285,14 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary, canUndo: c
   ];
   const highlightHex = marks.highlight ? HIGHLIGHTS[marks.highlight as keyof typeof HIGHLIGHTS] : null;
 
+  const aiItems: MenuItem[] = [
+    { id: "ai-format", label: t("整理格式", "Clean Up Formatting"), icon: <Sparkles size={15} className="ax-format-ai-icon" aria-hidden="true" />, onSelect: () => onCommand("ai", { action: "format" }) },
+    { id: "ai-continue", label: t("续写", "Continue Writing"), icon: <Sparkles size={15} className="ax-format-ai-icon" aria-hidden="true" />, onSelect: () => onCommand("ai", { action: "continue" }) },
+    { id: "ai-expand", label: t("扩写", "Expand"), icon: <Sparkles size={15} className="ax-format-ai-icon" aria-hidden="true" />, onSelect: () => onCommand("ai", { action: "expand" }) },
+    { id: "ai-shorten", label: t("精简", "Shorten"), icon: <Sparkles size={15} className="ax-format-ai-icon" aria-hidden="true" />, onSelect: () => onCommand("ai", { action: "shorten" }) },
+    { id: "ai-separator", separator: true },
+    { id: "ai-chat", label: t("打开 AI 对话", "Open AI Chat"), icon: <Sparkles size={15} className="ax-format-ai-icon" aria-hidden="true" />, onSelect: () => onCommand("ai", { action: "chat" }) },
+  ];
   const isLive = liveHeight !== null;
   const showStrip = collapsed && !isLive;
   const collapseTitle = t("收起工具栏（也可向上拖动底边收起，双击底边切换）", "Collapse toolbar (or drag the bottom edge up; double-click the edge to toggle)");
@@ -360,6 +368,12 @@ export function FormatToolbar({ editor, onCommand, onHistoryBoundary, canUndo: c
               trigger={<><span className="ax-format-glyph" aria-hidden="true"><Plus size={18} /></span><span className="ax-format-label" aria-hidden="true">{t("插入", "Insert")}</span></>}
               items={buildInsertItems(t, (name, value) => onCommand(name, value))}
               minWidth={284} maxWidth={344} maxHeight={620} resignFirstResponderOnOpen />
+          </div>
+          <div className="ax-format-group">
+            <Dropdown className="ax-format-item ax-format-dropdown ax-format-ai" label={t("AI 助手", "AI Assistant")}
+              help={t("让 AI 整理选中内容或整篇笔记的格式、续写、扩写与精简", "Let AI clean up formatting, continue, expand or shorten the selection or note")}
+              trigger={<><span className="ax-format-glyph" aria-hidden="true"><Sparkles size={17} /></span><span className="ax-format-label" aria-hidden="true">AI</span></>}
+              items={aiItems} minWidth={196} maxWidth={260} maxHeight={320} resignFirstResponderOnOpen />
           </div>
           <div className="ax-format-group">
             <button ref={textColorBtnRef} type="button" className="ax-format-item ax-format-color-trigger"

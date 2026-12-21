@@ -1,3 +1,4 @@
+mod ai;
 #[cfg(debug_assertions)]
 mod audit;
 mod attachment_output;
@@ -277,6 +278,12 @@ pub fn run() {
                 updater::updater_install,
                 updater::updater_cancel,
                 updater::updater_open_release_page,
+                ai::ai_config_get,
+                ai::ai_config_set,
+                ai::ai_models,
+                ai::ai_chat,
+                ai::ai_abort,
+                ai::ai_test,
                 $($extra,)*
             ]
         };

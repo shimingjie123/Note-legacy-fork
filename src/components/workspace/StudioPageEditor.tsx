@@ -9,6 +9,9 @@ import {
   PenTool, Plus, Presentation, RefreshCw, Sigma, Smartphone, Tablet, Trash2, WrapText,
 } from 'lucide-react';
 import { registerWorkspaceFlush } from '../../store/transitions';
+import { useWorkspaceStore } from '../../store';
+import { useAiDocument } from '../ai/aiContext';
+import type { AiApplyMode } from '../ai/aiContext';
 import { writeClipboardText } from '../common/clipboard';
 import { ResizableSplitPane } from '../common/ResizableSplitPane';
 import {
@@ -513,6 +516,8 @@ export function StudioPageEditor({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const draftOwnerRef = useRef<symbol>(Symbol('studio-draft'));
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const workspaceSection = useWorkspaceStore(state => state.section);
 
   // Kind-specific preview controls
   const [htmlViewport, setHtmlViewport] = useState<HtmlViewport>('full');
@@ -632,6 +637,49 @@ export function StudioPageEditor({
       void persistNowRef.current(false);
     }, 550);
   }, []);
+
+  const studioAiApply = (markdown: string, mode: AiApplyMode): boolean => {
+    const currentSource = latestDraftRef.current.source;
+    if (mode === 'replace') {
+      if (!markdown.trim()) return false;
+      updateSource(markdown);
+      scheduleSave();
+      return true;
+    }
+    const el = textareaRef.current;
+    if (mode === 'insert' && el && el.isConnected) {
+      const start = Math.min(currentSource.length, Math.max(0, el.selectionStart ?? currentSource.length));
+      const end = Math.min(currentSource.length, Math.max(start, el.selectionEnd ?? start));
+      const next = currentSource.slice(0, start) + markdown + currentSource.slice(end);
+      updateSource(next);
+      scheduleSave();
+      requestAnimationFrame(() => {
+        try {
+          const caret = start + markdown.length;
+          el.focus(); el.setSelectionRange(caret, caret);
+        } catch { /* the editor may have switched to another page */ }
+      });
+      return true;
+    }
+    const trimmed = currentSource.replace(/\s+$/, '');
+    updateSource(trimmed ? trimmed + '\n\n' + markdown.trim() + '\n' : markdown.trim() + '\n');
+    scheduleSave();
+    return true;
+  };
+  useAiDocument(workspaceSection === 'code' ? {
+    key: `studio:${page.id}`,
+    kind: 'studio',
+    kindLabel: t(spec.titleZh, spec.titleEn),
+    title: title || t('无标题', 'Untitled'),
+    supports: ['replace', 'insert', 'append'] as const,
+    applyLabels: { replace: t('替换全文', 'Replace all'), insert: t('在光标处插入', 'Insert at cursor'), append: t('追加到末尾', 'Append to end') },
+    getContext: () => {
+      const el = textareaRef.current;
+      const selection = el && el.isConnected && el.selectionEnd > el.selectionStart ? el.value.slice(el.selectionStart, el.selectionEnd) : '';
+      return { text: latestDraftRef.current.source, selection };
+    },
+    apply: studioAiApply,
+  } : null);
 
   const retryFailedSave = async () => {
     try {
@@ -940,6 +988,7 @@ export function StudioPageEditor({
             </div>
             <div className="ax-studio-editor-wrap">
               <textarea
+                ref={textareaRef}
                 className={'ax-studio-textarea' + (wordWrap ? ' is-wrapped' : '')}
                 spellCheck={false}
                 value={source}
