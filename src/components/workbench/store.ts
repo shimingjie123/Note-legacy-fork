@@ -131,7 +131,7 @@ function resetWorkbenchCaches() {
 }
 
 export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
-  view: 'today',
+  view: 'overview',
   date: null,
   overview: null,
   loading: false,
@@ -283,7 +283,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('note:store-replaced', () => {
     resetWorkbenchCaches();
     clearTimerHandle();
-    useWorkbenchStore.setState({ overview: null, selectedProjectId: null, date: null, view: 'today', error: null, flash: null });
+    useWorkbenchStore.setState({ overview: null, selectedProjectId: null, date: null, view: 'overview', error: null, flash: null });
     void useWorkbenchStore.getState().refresh();
   });
 }

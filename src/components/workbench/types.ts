@@ -1,4 +1,4 @@
-export type WorkbenchView = 'today' | 'projects' | 'review' | 'habits' | 'knowledge';
+export type WorkbenchView = 'overview' | 'today' | 'projects' | 'review' | 'habits' | 'knowledge';
 
 export interface WorkbenchTodo {
   id: string;

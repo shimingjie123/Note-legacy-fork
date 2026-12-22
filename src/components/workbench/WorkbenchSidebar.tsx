@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
-  CalendarClock, Database, Flame, FolderKanban, LayoutDashboard, Lightbulb, NotebookPen, Repeat, Sun, Timer,
+  CalendarClock, Database, Flame, FolderKanban, LayoutDashboard, LayoutGrid, Lightbulb, NotebookPen, Repeat, Sun, Timer,
 } from 'lucide-react';
 import { formatDay, toDay, weekdayLabel } from './dates';
 import { useWorkbenchStore } from './store';
@@ -23,6 +23,7 @@ export function WorkbenchSidebar({ onOpenEntity }: { onOpenEntity?: (id: string,
   const habits = overview?.habits ?? [];
   const habitsDone = habits.filter(habit => habit.doneSelected).length;
   const items: { key: WorkbenchView; label: string; hint: string; icon: ReactNode; color: string; badge?: string }[] = [
+    { key: 'overview', label: '总览', hint: '工作台仪表盘', icon: <LayoutGrid size={17} />, color: '#4F6BF6' },
     { key: 'today', label: '今天', hint: formatDay(today || toDay(new Date())) + (today ? ' · ' + weekdayLabel(today) : ''), icon: <Sun size={17} />, color: '#4F6BF6', badge: openToday > 0 ? String(openToday) : undefined },
     { key: 'projects', label: '项目', hint: `${activeProjects} 个进行中`, icon: <FolderKanban size={17} />, color: '#7C5CFC', badge: activeProjects > 0 ? String(activeProjects) : undefined },
     { key: 'review', label: '复盘', hint: overview?.points.today.reviewDone ? '今日已完成' : '写下今天的得失', icon: <NotebookPen size={17} />, color: '#E8930C' },

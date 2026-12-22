@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import {
-  ChevronLeft, ChevronRight, Flame, FolderKanban, LayoutDashboard, Lightbulb, NotebookPen, RefreshCw, Repeat, Sun, Trophy, X,
+  ChevronLeft, ChevronRight, Flame, FolderKanban, LayoutDashboard, LayoutGrid, Lightbulb, NotebookPen, RefreshCw, Repeat, Sun, Trophy, X,
 } from 'lucide-react';
 import { ProgressRing, tint } from './bits';
 import { addDays, formatDay, greeting, weekdayLabel } from './dates';
 import { HabitsView } from './HabitsView';
 import { KnowledgeView } from './KnowledgeView';
+import { OverviewView } from './OverviewView';
 import { ProjectsView } from './ProjectsView';
 import { ReviewView } from './ReviewView';
 import { useWorkbenchStore } from './store';
@@ -15,6 +16,7 @@ import type { WorkbenchView } from './types';
 import './workbench.css';
 
 const VIEW_TABS: { key: WorkbenchView; label: string; icon: ReactNode }[] = [
+  { key: 'overview', label: '总览', icon: <LayoutGrid size={15} /> },
   { key: 'today', label: '今天', icon: <Sun size={15} /> },
   { key: 'projects', label: '项目', icon: <FolderKanban size={15} /> },
   { key: 'review', label: '复盘', icon: <NotebookPen size={15} /> },
@@ -93,11 +95,28 @@ export function WorkbenchWorkspace({ active, onOpenPage, onOpenEntity }: Workben
     overview.focus.todayMinutes > 0 ? `专注 ${overview.focus.todayMinutes} 分钟` : null,
     `复盘${reviewDone ? '已完成' : '未完成'}`,
   ].filter(Boolean) as string[];
-  const showDateNav = view === 'today' || view === 'review';
+  const showDateNav = view === 'overview' || view === 'today' || view === 'review';
+  const isOverview = view === 'overview';
+
+  const tabsRow = <div className={'wb-tabs-row' + (isOverview ? ' is-ov' : '')}>
+    <nav className="wb-tabs" aria-label="工作台视图">
+      {VIEW_TABS.map(tab => <button type="button" key={tab.key} className={'wb-tab' + (view === tab.key ? ' is-active' : '')}
+        aria-current={view === tab.key ? 'page' : undefined} onClick={() => setView(tab.key)}>
+        {tab.icon}<span>{tab.label}</span>
+        {tab.key === 'today' && totalToday - doneToday > 0 && <em className="wb-tab-badge">{totalToday - doneToday}</em>}
+      </button>)}
+    </nav>
+    {showDateNav && <div className="wb-date-nav">
+      <button type="button" className="wb-icon-btn" aria-label="前一天" title="前一天" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={17} /></button>
+      <span className="wb-date-current">{formatDay(date)} · {weekdayLabel(date)}{isToday ? ' · 今天' : ''}</span>
+      <button type="button" className="wb-icon-btn" aria-label="后一天" title="后一天" disabled={date >= today} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={17} /></button>
+      {!isToday && <button type="button" className="wb-btn is-small" onClick={() => setDate(null)}>回到今天</button>}
+    </div>}
+  </div>;
 
   return <div className="wb-root">
-    <div className="wb-shell">
-      <header className="wb-hero">
+    <div className={'wb-shell' + (isOverview ? ' is-ov' : '')}>
+      {!isOverview && <header className="wb-hero">
         <div className="wb-hero-main">
           <div className="wb-eyebrow"><span className="wb-eyebrow-line" />{formatDay(today)} · {weekdayLabel(today)}</div>
           <h1 className="wb-title">{greeting(hour)}，{tail}</h1>
@@ -117,24 +136,11 @@ export function WorkbenchWorkspace({ active, onOpenPage, onOpenEntity }: Workben
             <span className="wb-hero-chip" title="累计积分等级" style={tint('#7C5CFC')}><Trophy size={13} /> Lv.{overview.points.level}</span>
           </div>
         </div>
-      </header>
+      </header>}
 
-      <div className="wb-tabs-row">
-        <nav className="wb-tabs" aria-label="工作台视图">
-          {VIEW_TABS.map(tab => <button type="button" key={tab.key} className={'wb-tab' + (view === tab.key ? ' is-active' : '')}
-            aria-current={view === tab.key ? 'page' : undefined} onClick={() => setView(tab.key)}>
-            {tab.icon}<span>{tab.label}</span>
-            {tab.key === 'today' && totalToday - doneToday > 0 && <em className="wb-tab-badge">{totalToday - doneToday}</em>}
-          </button>)}
-        </nav>
-        {showDateNav && <div className="wb-date-nav">
-          <button type="button" className="wb-icon-btn" aria-label="前一天" title="前一天" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={17} /></button>
-          <span className="wb-date-current">{formatDay(date)} · {weekdayLabel(date)}{isToday ? ' · 今天' : ''}</span>
-          <button type="button" className="wb-icon-btn" aria-label="后一天" title="后一天" disabled={date >= today} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={17} /></button>
-          {!isToday && <button type="button" className="wb-btn is-small" onClick={() => setDate(null)}>回到今天</button>}
-        </div>}
-      </div>
+      {!isOverview && tabsRow}
 
+      {view === 'overview' && <OverviewView onOpenPage={onOpenPage} tabs={tabsRow} />}
       {view === 'today' && <TodayView />}
       {view === 'projects' && <ProjectsView onOpenEntity={onOpenEntity} />}
       {view === 'review' && <ReviewView onOpenPage={onOpenPage} />}
