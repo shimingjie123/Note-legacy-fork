@@ -251,10 +251,12 @@ fn default_gui_application(current:Option<&Path>)->Option<PathBuf>{
 #[cfg(not(target_os="macos"))]
 fn default_gui_application(current:Option<&Path>)->Option<PathBuf>{
     let adjacent=current.and_then(Path::parent).map(|directory|directory.join("Note.exe"));
-    adjacent.into_iter().chain(["LOCALAPPDATA","ProgramFiles"].into_iter()
-        .filter_map(std::env::var_os).map(|base|PathBuf::from(base).join("Note/Note.exe")))
-        .chain(std::iter::once(std::env::var_os("LOCALAPPDATA").map(|base|PathBuf::from(base).join("Note/Note.exe"))).flatten())
-        .find(|path|path.is_file())
+    let local=std::env::var_os("LOCALAPPDATA").into_iter().flat_map(|base|{
+        let base=PathBuf::from(base);
+        [base.join("Programs/Note/Note.exe"),base.join("Note/Note.exe")]
+    });
+    let program=std::env::var_os("ProgramFiles").into_iter().map(|base|PathBuf::from(base).join("Note/Note.exe"));
+    adjacent.into_iter().chain(local).chain(program).find(|path|path.is_file())
 }
 
 #[cfg(target_os="macos")]

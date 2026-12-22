@@ -63,12 +63,12 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
   const sourceDocument = readable ? liveDocument ?? note.document : undefined;
   const { currentText, headings, metrics } = useMemo(() => inspectDocument(sourceDocument), [sourceDocument]);
   const { language, t } = useInspectorLanguage();
-  const [converting, setConverting] = useState(false), [compiling, setCompiling] = useState(false);
+  const [converting, setConverting] = useState(false), [compiling, setCompiling] = useState(false), [openingMap, setOpeningMap] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [studioRetryVisible, setStudioRetryVisible] = useState(false);
   const mounted = useRef(true), currentId = useRef(noteId); currentId.current = noteId;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useEffect(() => { setActionError(null); setConverting(false); setCompiling(false); setStudioRetryVisible(false); }, [noteId]);
+  useEffect(() => { setActionError(null); setConverting(false); setCompiling(false); setOpeningMap(false); setStudioRetryVisible(false); }, [noteId]);
   const key = `${noteId}:${revision}`;
   const folders = useInspectorResource(String(revision), Boolean(noteId), NO_FOLDERS, loadFolders, 'folders');
   const relations = useMemo(() => relatedNotes(note.outgoingLinks, note.backlinks, folders.value),
@@ -102,7 +102,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
         if (!targetId) throw new Error(t('数据库条目缺少所属数据库。', 'The database item has no parent database.'));
       }
       await withWorkspaceWriteBarrier(() => {
-        const target = NOTE_KINDS.has(kind) ? 'notes' : PAGE_KINDS.has(kind) ? 'pages' : PAD_KINDS.has(kind) ? 'artboard' : 'map';
+        const target = NOTE_KINDS.has(kind) ? 'notes' : PAGE_KINDS.has(kind) ? 'pages' : PAD_KINDS.has(kind) ? 'artboard' : kind === 'map' ? 'map' : 'graph';
         useWorkspaceStore.getState().navigateTo(target, targetId);
       });
       if (itemKind || databaseKind) requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('note:open-database', {
@@ -121,10 +121,32 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
     if (onOpenNote) { onClose?.(); onOpenNote(id); }
     else void navigate(id, 'note').catch(report);
   };
-  const openMap = () => {
-    void navigate(useWorkspaceStore.getState().selectedBySection.map, 'map', {
-      eventName: 'note:focus-map-note', detail: { noteId },
-    }).catch(report);
+  const openMap = async () => {
+    if (openingMap) return;
+    const sourceId = noteId;
+    setOpeningMap(true); setActionError(null);
+    try {
+      const mapId = await withWorkspaceWriteBarrier(async () => {
+        const existing = object(await request('topology.findByNote', { noteId: sourceId }));
+        const existingId = string(existing.id);
+        if (existingId) return existingId;
+        const created = object(await request('topology.create', {
+          title: displayTitle, folderId: null, mapKind: 'topology', nodes: [], edges: [],
+        }));
+        const createdId = string(created.id);
+        if (!createdId) throw new Error(t('知识图谱响应缺少有效标识。', 'The knowledge graph response has no valid ID.'));
+        const node = {
+          id: crypto.randomUUID().toUpperCase(), code: 'n1', title: displayTitle,
+          x: 0, y: 0, colorHex: null, noteBinding: { kind: 'linkedNote', noteId: sourceId },
+        };
+        await request('topology.update', { id: createdId, nodes: [node], expectedUpdatedAt: created.updatedAt });
+        useWorkspaceStore.getState().refresh();
+        return createdId;
+      });
+      if (!mounted.current || currentId.current !== sourceId) return;
+      await navigate(mapId, 'topology', { eventName: 'note:focus-map-note', detail: { noteId: sourceId } });
+    } catch (failure: unknown) { report(failure); }
+    finally { if (mounted.current && currentId.current === sourceId) setOpeningMap(false); }
   };
   const openPad = (binding: PadBinding) => {
     void navigate(binding.diagramId, 'canvas', {
@@ -154,7 +176,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
         const latest = object(await request('note.get', { id: sourceId }));
         if (latest.isLocked === true || latest.isDeleted === true) throw new Error(t('请先移除笔记锁后再转换为块页面。', 'Remove the note lock before converting to a block page.'));
         const page = object(await request('pages.fromNote', { noteId: sourceId })), nextId = string(page.id);
-        if (!nextId) throw new Error(t('块页面响应缺少有效 ID。', 'The block page response has no valid ID.'));
+        if (!nextId) throw new Error(t('块页面响应缺少有效标识。', 'The block page response has no valid ID.'));
         onChanged?.();
         return nextId;
       });
@@ -169,7 +191,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
     try {
       const diagramId = await withWorkspaceWriteBarrier(async () => {
         const latest = object(await request('note.get', { id: sourceId }));
-        if (redacted(latest)) throw new Error(t('请先解锁笔记再生成节点流图。', 'Unlock the note before compiling it into a Node Flow.'));
+        if (redacted(latest)) throw new Error(t('请先解锁笔记再生成画板节点流图。', 'Unlock the note before compiling it into a Node Flow.'));
         if (typeof latest.updatedAt !== 'number' || !Number.isFinite(latest.updatedAt)) {
           throw new Error(t('笔记响应缺少有效版本标记。', 'The note response has no valid revision token.'));
         }
@@ -177,14 +199,14 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
           id: sourceId, expectedUpdatedAt: latest.updatedAt, direction: 'leftToRight', splitHeadingsIntoSubNotes: true,
         }));
         const nextId = string(diagram.id);
-        if (!nextId) throw new Error(t('节点流图响应缺少有效 ID。', 'The Node Flow response has no valid ID.'));
+        if (!nextId) throw new Error(t('画板节点流图响应缺少有效标识。', 'The Node Flow response has no valid ID.'));
         onChanged?.();
         return nextId;
       });
       if (mounted.current && currentId.current === sourceId) await navigate(diagramId, 'canvas', {
         eventName: 'note:locate-pad', detail: { diagramId, noteId: sourceId },
       });
-      onNotice?.(t('已将笔记结构生成节点流图', 'Compiled note structure into Node Flow'));
+      onNotice?.(t('已将笔记结构生成画板节点流图', 'Compiled note structure into Node Flow'));
     } catch (failure: unknown) { report(failure); }
     finally { if (mounted.current && currentId.current === sourceId) setCompiling(false); }
   };
@@ -234,7 +256,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
           <div className="ax-inspector-stat-grid">
             <div><strong>{metrics.wordCount}</strong><span>{t('字数', 'Words')}</span></div>
             <div><strong>{metrics.characterCount}</strong><span>{t('字符', 'Chars')}</span></div>
-            <div><strong>{metrics.readingMinutes}m</strong><span>{t('阅读', 'Read')}</span></div>
+            <div><strong>{metrics.readingMinutes} 分钟</strong><span>{t('阅读', 'Read')}</span></div>
           </div>
           {metrics.checklistTotal > 0 && <div className="ax-inspector-checklist">
             <div><span>{t('待办进度', 'Checklist')}</span><strong>{metrics.checklistCompleted}/{metrics.checklistTotal}</strong></div>
@@ -248,7 +270,7 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
         <TagsSection key={noteId} noteId={noteId} initialTags={tags} onChanged={onChanged} onError={onError} t={t} />
       </InspectorSection>
       <InspectorSection title={t('双向链接', 'Links')} icon={Link} tone="violet">
-        {!linked ? <p className="ax-inspector-empty">{t('输入 [[笔记名]] 创建双链', 'Type [[Note]] to create links')}</p>
+        {!linked ? <p className="ax-inspector-empty">{t('在正文输入双中括号 [[笔记名]] 创建双链', 'Type [[Note]] in the editor to create links')}</p>
           : <div className="ax-inspector-links">
             {relations.outgoing.length > 0 && <><h3>{t('出链', 'Outgoing')} ({relations.outgoing.length})</h3>{relations.outgoing.map((item) => noteRow(item, false))}</>}
             {relations.backlinks.length > 0 && <><h3>{t('反链', 'Backlinks')} ({relations.backlinks.length})</h3>{relations.backlinks.map((item) => noteRow(item, true))}</>}
@@ -288,15 +310,15 @@ export function NoteInspector({ noteId, note: noteValue, document: liveDocument,
         </InspectorLoadState>
         <button className={`ax-inspector-full-button ax-inspector-compile-button${bindings.loading || bindings.error || bindings.value.length ? ' has-bindings' : ''}`}
           type="button" disabled={compiling || converting} onClick={() => void compileToPad()}>
-          <PadFlow />{compiling ? t('生成中…', 'Compiling…') : t('生成 Pad 节点流图', 'Compile to Pad Diagram')}
+          <PadFlow />{compiling ? t('生成中…', 'Compiling…') : t('生成画板节点流图', 'Compile to Artboard Node Flow')}
         </button>
       </InspectorSection>
       <InspectorSection title={t('局部图谱', 'Local Graph')} icon="cluster" tone="indigo">
         {linked ? <LocalGraph noteId={noteId} title={displayTitle} color={color}
           relations={relations} onOpenNote={openNote} label={t('局部图谱', 'Local Graph')} />
           : <p className="ax-inspector-graph-empty">{t('暂无直接关联节点', 'No directly linked notes')}</p>}
-        <button className="ax-inspector-full-button" type="button" onClick={openMap}>
-          <GraphCluster filled />{t('在 Map 中打开', 'Open in Map')}
+        <button className="ax-inspector-full-button" type="button" disabled={openingMap} onClick={() => void openMap()}>
+          <GraphCluster filled />{openingMap ? t('打开中…', 'Opening…') : t('在知识图谱中打开', 'Open in Knowledge Graph')}
         </button>
       </InspectorSection>
       <InspectorSection title={t('版本历史', 'History')} icon={History} tone="amber">

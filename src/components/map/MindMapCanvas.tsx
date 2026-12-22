@@ -875,7 +875,7 @@ export const MindMapCanvas = forwardRef<MindMapCanvasHandle, MindMapCanvasProps>
           }
         }
 
-        // Note binding badge pill (signature Note Note 1-node-binds-1-note indicator!)
+        // Note binding badge pill (signature Note 1-node-binds-1-note indicator!)
         const bound = noteTitlesByTopicId.get(node.id);
         if (bound) {
           const br = pillBadgeRect({ ...node, x, y });

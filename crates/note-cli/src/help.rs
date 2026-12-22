@@ -3,19 +3,19 @@ pub fn text(command:Option<&str>)->&'static str{
         "note"=>NOTE,"pages"=>PAGES,"folder"=>FOLDER,"tag"=>TAG,"smart-folder"=>SMART,"attachment"=>ATTACHMENT,
         "trash"=>TRASH,"template"=>TEMPLATE,"settings"=>SETTINGS,"canvas"=>CANVAS,"workspace"=>WORKSPACE,
         "link"=>LINK,"backup"=>BACKUP,"gui"=>GUI,"rpc"|"rpc-stdio"=>RPC,
-        "status"=>"USAGE: note status\nShows the active database, Schema v7, WAL, and entity counts.\n",
-        "doctor"=>"USAGE: note doctor [--prune-links]\nChecks integrity, WAL, attachments, and links.\n",
-        "search"=>"USAGE: note search <query> [--scope all|notes|attachments|workspace|mindmap|drawio|topology] [--folder UUID] [--limit N]\n",
-        "database"=>"USAGE: note database import <path>\nCopies an existing database into the selected store.\n",
-        "topology"=>"USAGE: note topology list|get|create|update|duplicate|delete [ID] [--title TEXT] [--folder UUID|root] [--map-kind topology|mindmap] [--parent UUID|root] [--mindmap-file JSON] [--file JSON]\n       note topology reorder UUID [UUID ...]\n       note topology dsl parse|serialize <path|-> [--out PATH]\n       note topology mind catalog|layout|svg|livecode-parse|livecode-serialize|xmind-import|xmind-export [path|-] [--format markdown|mermaid] [--dark] [--out PATH]\n",
+        "status"=>"USAGE: note-cli status\nShows the active database, Schema v7, WAL, and entity counts.\n",
+        "doctor"=>"USAGE: note-cli doctor [--prune-links]\nChecks integrity, WAL, attachments, and links.\n",
+        "search"=>"USAGE: note-cli search <query> [--scope all|notes|attachments|workspace|mindmap|drawio|topology] [--folder UUID] [--limit N]\n",
+        "database"=>"USAGE: note-cli database import <path>\nCopies an existing database into the selected store.\n",
+        "topology"=>"USAGE: note-cli topology list|get|create|update|duplicate|delete [ID] [--title TEXT] [--folder UUID|root] [--map-kind topology|mindmap] [--parent UUID|root] [--mindmap-file JSON] [--file JSON]\n       note topology reorder UUID [UUID ...]\n       note topology dsl parse|serialize <path|-> [--out PATH]\n       note topology mind catalog|layout|svg|livecode-parse|livecode-serialize|xmind-import|xmind-export [path|-] [--format markdown|mermaid] [--dark] [--out PATH]\n",
         _=>ROOT,
     }
 }
 
-const ROOT:&str=r#"note — Note CLI (Schema v7 WAL)
+const ROOT:&str=r#"note-cli — Note CLI (Schema v7 WAL)
 
 USAGE:
-  note [global-options] <command> [subcommand] [options]
+  note-cli [global-options] <command> [subcommand] [options]
 
 GLOBAL OPTIONS:
   --db <path>             Database override (NOTE_DB_PATH)
@@ -45,7 +45,7 @@ COMMANDS:
 Exit status: 0 success, 1 runtime error, 2 usage error, 3 not found.
 "#;
 
-const NOTE:&str=r#"USAGE: note note <action> [options]
+const NOTE:&str=r#"USAGE: note-cli note <action> [options]
   list [--folder UUID] [--deleted] [--pinned] [--quick-note] [--tag NAME]
   get UUID [--format text|md|json] [--password PASSWORD] [--meta-only]
   create [--title TEXT] [--body MARKDOWN] [--file PATH|-] [--folder UUID] [--pin] [--quick-note] [--tag NAME ...]
@@ -67,7 +67,7 @@ const NOTE:&str=r#"USAGE: note note <action> [options]
   export-all --out DIRECTORY
   import PATH [--folder UUID]
 "#;
-const PAGES:&str=r#"USAGE: note pages <action> [options]
+const PAGES:&str=r#"USAGE: note-cli pages <action> [options]
   tree [--folder UUID] [--trash]
   create notes|notion [--title TEXT] [--body MARKDOWN] [--studio html|markdown|svg|latex|slides|data] [--code TEXT|--code-file PATH|-] [--folder UUID|--parent KIND:UUID]
   update KIND:UUID [--title TEXT] [--body MARKDOWN] [--file PATH|-] [--append MARKDOWN] [--studio html|markdown|svg|latex|slides|data] [--code TEXT|--code-file PATH|-] [--property KEY=VALUE ...] [--remove-property KEY ...]
@@ -77,7 +77,7 @@ const PAGES:&str=r#"USAGE: note pages <action> [options]
   restore KIND:UUID
 Page references: notes:<UUID> or notion:<UUID>.
 "#;
-const FOLDER:&str=r#"USAGE: note folder <action> [options]
+const FOLDER:&str=r#"USAGE: note-cli folder <action> [options]
   list
   create NAME [--parent UUID] [--icon SYMBOL] [--color HEX]
   rename UUID NAME
@@ -85,17 +85,17 @@ const FOLDER:&str=r#"USAGE: note folder <action> [options]
   delete UUID
   sort UUID [manual|dateEdited|dateCreated|title|inherit]
 "#;
-const TAG:&str=r#"USAGE: note tag list [--query TEXT]
-       note tag notes NAME [NAME ...]
-       note tag rename OLD NEW
-       note tag delete NAME
+const TAG:&str=r#"USAGE: note-cli tag list [--query TEXT]
+       note-cli tag notes NAME [NAME ...]
+       note-cli tag rename OLD NEW
+       note-cli tag delete NAME
 "#;
-const SMART:&str=r#"USAGE: note smart-folder list|notes|create|update|delete [UUID] [options]
+const SMART:&str=r#"USAGE: note-cli smart-folder list|notes|create|update|delete [UUID] [options]
   create --name TEXT [--mode all|any] [--icon SYMBOL] --rule KIND=VALUE ...
   update UUID [--name TEXT] [--mode all|any] [--icon SYMBOL] [--rule KIND=VALUE ...]
 Rules: tag,text,created-days,edited-days,checklist,attachment,folder,pinned,locked,quick-note,links.
 "#;
-const ATTACHMENT:&str=r#"USAGE: note attachment <action> [options]
+const ATTACHMENT:&str=r#"USAGE: note-cli attachment <action> [options]
   list [--kind image|pdf|audio|sketch|file] [--note UUID] [--query TEXT]
   preview UUID [--out PATH]
   source UUID [--anchor]
@@ -103,22 +103,22 @@ const ATTACHMENT:&str=r#"USAGE: note attachment <action> [options]
   reindex UUID | --missing [--note UUID]
   delete UUID
 "#;
-const TRASH:&str="USAGE: note trash list [--kind notes|notion]\n       note trash restore|delete KIND:UUID\n       note trash empty\n";
-const TEMPLATE:&str=r#"USAGE: note template <action> [options]
+const TRASH:&str="USAGE: note-cli trash list [--kind notes|notion]\n       note trash restore|delete KIND:UUID\n       note trash empty\n";
+const TEMPLATE:&str=r#"USAGE: note-cli template <action> [options]
   list [--kind built-in|custom] [--query TEXT]
   preview UUID
   use UUID [--folder UUID]
   save NOTE_UUID --name TEXT [--icon SYMBOL] [--description TEXT]
   delete UUID
 "#;
-const SETTINGS:&str=r#"USAGE: note settings get
-       note settings set KEY VALUE
+const SETTINGS:&str=r#"USAGE: note-cli settings get
+       note-cli settings set KEY VALUE
 Keys: appearance,accentColorHex,defaultSort,sortDirection,groupByDate,newNoteStartsWith,
 defaultFontSize,zoomScale,sortCheckedItemsToBottom,enableMarkdownShortcuts,
 enableMathNotes,showWordCountBar,useBiometricsForLockedNotes,autoLockMinutes,taskCompletionGraceDelay.
 appearance: system|light|dark|eyecare-green|eyecare-warm|eyecare-mist|eyecare-night|feishu.
 "#;
-const CANVAS:&str=r#"USAGE: note canvas <action> [options]
+const CANVAS:&str=r#"USAGE: note-cli canvas <action> [options]
   list [--kind all|mindmap|diagram]
   get UUID [--format dsl|code|json|xml|svg]
   create [--kind diagram|mindmap] [--pad-kind drawio|code] [--diagram-type TYPE] [--code TEXT|--code-file PATH|-] [--parent UUID] [--title TEXT] [--dsl PATH|-] [--template NAME] [--var KEY=VALUE ...]
@@ -147,7 +147,7 @@ const CANVAS:&str=r#"USAGE: note canvas <action> [options]
   dsl templates
   dsl template NAME [--var KEY=VALUE ...] [--create] [--title TEXT]
 "#;
-const WORKSPACE:&str=r#"USAGE: note workspace <action> [options]
+const WORKSPACE:&str=r#"USAGE: note-cli workspace <action> [options]
   pages [--tree] [--deleted]
   page-get UUID [--format text|md|json]
   page-create --title TEXT [--body MARKDOWN] [--file PATH|-] [--studio html|markdown|svg|latex|slides|data] [--code TEXT|--code-file PATH|-] [--parent UUID] [--favorite]
@@ -182,7 +182,7 @@ const WORKSPACE:&str=r#"USAGE: note workspace <action> [options]
   export DB_UUID [--format csv|markdown] [--out PATH]
   formula EXPRESSION [--database UUID] [--item UUID]
 "#;
-const LINK:&str=r#"USAGE: note link <action> [options]
+const LINK:&str=r#"USAGE: note-cli link <action> [options]
   list [--kind KIND --id UUID [--sub ANCHOR]|--entity note://...]
   add --from KIND:UUID --to KIND:UUID [--relation TYPE]
   remove [--id] LINK_UUID|SOURCE_UUID->TARGET_UUID
@@ -191,14 +191,14 @@ const LINK:&str=r#"USAGE: note link <action> [options]
     [--folder UUID] [--search TEXT] [--shared-tags] [--no-cross-links]
     [--kind KIND --id UUID --sub ANCHOR|--entity note://...]
 "#;
-const BACKUP:&str="USAGE: note backup create|restore|inspect PATH\n";
-const GUI:&str=r#"USAGE: note gui open [note:UUID|drawio:UUID|new|quick-note|note://...]
-       note gui focus
-       note gui reload [--entity NAME]
+const BACKUP:&str="USAGE: note-cli backup create|restore|inspect PATH\n";
+const GUI:&str=r#"USAGE: note-cli gui open [note:UUID|drawio:UUID|new|quick-note|note://...]
+       note-cli gui focus
+       note-cli gui reload [--entity NAME]
 Uses the installed app. Set NOTE_GUI to open a standalone build.
 "#;
-const RPC:&str=r#"USAGE: note [--db PATH] rpc --operation OP [--payload JSON|--file PATH|-]
-       note [--db PATH] rpc-stdio
+const RPC:&str=r#"USAGE: note-cli [--db PATH] rpc --operation OP [--payload JSON|--file PATH|-]
+       note-cli [--db PATH] rpc-stdio
 
 rpc-stdio reads one JSON object per line: {"id":optional,"operation":"OP","payload":{...}}
 Responses are one-line {ok,data,error} objects, with the optional id echoed.

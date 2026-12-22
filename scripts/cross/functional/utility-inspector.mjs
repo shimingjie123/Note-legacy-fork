@@ -83,7 +83,7 @@ export const U10 = {
     const panel = await inspector(t, page);
     const sections = await panel.locator('.ax-inspector-section-heading').allTextContents();
     t.evidence('actual_inspector_section_titles', sections);
-    for (const group of ['大纲', '统计', '标签', '双向链接', 'Pad 节点流图', '局部图谱', '版本历史']) {
+    for (const group of ['大纲', '统计', '标签', '双向链接', '画板节点流图', '局部图谱', '版本历史']) {
       t.assert(sections.some(s => s.trim() === group), 'Missing actual inspector group ' + group);
     }
     t.assert(!sections.includes('关联工作区'), 'Empty Connected Studios section should be hidden');
@@ -109,7 +109,7 @@ export const U10 = {
       await noteEditor(page, source.id).waitFor();
     });
     await inspector(t, page);
-    await t.action('Compile the structured note through the actual Inspector', () => button(panel, '生成 Pad 节点流图').click());
+    await t.action('Compile the structured note through the actual Inspector', () => button(panel, '生成画板节点流图').click());
     const output = await uiRPC(t, 'note.compileToCanvas', e => e.payload.id === source.id);
     t.assert(output.dataId, 'Inspector compilation returned no diagram');
     created(t, 'canvas', output.dataId);

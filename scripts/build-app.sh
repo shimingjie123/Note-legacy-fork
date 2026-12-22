@@ -33,7 +33,7 @@ for name in "Note.app"; do
   fi
 done
 [[ -n "$bundle" ]] || { printf '%s\n' 'Expected Note.app bundle is missing.' >&2; exit 1; }
-install -m 755 "$project_root/target/release/note" "$bundle/Contents/MacOS/note"
+install -m 755 "$project_root/target/release/note-cli" "$bundle/Contents/MacOS/note-cli"
 codesign --force --deep --sign - "$bundle"
 codesign --verify --deep --strict "$bundle"
 
@@ -53,7 +53,7 @@ if [[ "$INSTALL_APP" -eq 1 ]]; then
     exit 1
   fi
   mkdir -p "$HOME/.local/bin"
-  ln -sfn "$dest/Contents/MacOS/note" "$HOME/.local/bin/note"
+  ln -sfn "$dest/Contents/MacOS/note-cli" "$HOME/.local/bin/note-cli"
   touch "$dest"
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest"
   codesign --verify --deep --strict "$dest"

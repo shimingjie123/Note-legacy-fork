@@ -61,7 +61,7 @@
       "nsis"
     ],
     "category": "Productivity",
-    "shortDescription": "Notes, Pad, Map and Pages",
+    "shortDescription": "Note — 本地优先的笔记、页面、画板与知识整理工作台", "publisher": "Note",
     "icon": [
       "../Resources/AppIcon.icns",
       "icons/icon.ico",

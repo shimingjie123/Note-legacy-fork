@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useIsEnglish, useLanguage } from '../common/useLanguage';
 import { errorMessage } from './models';
 
 export interface InspectorResource<T> {
@@ -42,7 +41,6 @@ export function useInspectorResource<T>(key: string, enabled: boolean, initial: 
 }
 
 export function useInspectorLanguage(): { language: string; t: (zh: string, en: string) => string } {
-  const english = useIsEnglish();
-  const t = useLanguage();
-  return { language: english ? 'en' : 'zh-CN', t };
+  // 检查器侧边栏统一使用中文文案，不随文档语言切换为英文。
+  return { language: 'zh-CN', t: (zh) => zh };
 }

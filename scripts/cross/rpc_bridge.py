@@ -224,7 +224,7 @@ def main():
     database.parent.mkdir(parents=True, exist_ok=True)
     attachments = database.parent / "attachments"
     attachments.mkdir(exist_ok=True)
-    cli_name = "note-cli.exe" if os.name == "nt" else "note"
+    cli_name = "note-cli.exe" if os.name == "nt" else "note-cli"
     cli = (args.cli or root / "target/debug" / cli_name).resolve()
     if not cli.is_file():
         parser.error(f"Build the real Rust CLI first: {cli}")

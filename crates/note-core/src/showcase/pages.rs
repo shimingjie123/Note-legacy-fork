@@ -53,7 +53,7 @@ fn welcome(en: bool) -> Value {
                 (0.5,vec![
                     block("heading2",text(en,"跨空间无缝联动","Seamless Cross-Space Links")),
                     block("bulletList",text(en,"支持与原生笔记双向无损互转","Convert losslessly between Block Pages and Notes")),
-                    block("bulletList",text(en,"支持与 Pad 节点流图及 Map 笔记拓扑双向关联","Connect structured pages with Pad Node Flow and Map Note Topology")),
+                    block("bulletList",text(en,"支持与画板节点流图及知识图谱笔记拓扑双向关联","Connect structured pages with Pad Node Flow and Graph Note Topology")),
                     todo(text(en,"点击右上角「模板库」体验 6 套精品工作流蓝图","Open Templates in the top right to explore 6 curated workflow blueprints"),false),
                 ]),
             ]),

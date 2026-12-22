@@ -1,11 +1,8 @@
 import { request } from '../../api';
-import { isEnglishDocument } from '../common/useLanguage';
 import { array, cssColor, folderColor, number, object, string } from './models';
 import type { EmbedLink, FolderInfo, NoteRelations, NoteVersion, PadBinding, RelatedNote, StudioLink } from './models';
 
-function isZh(): boolean {
-  return !isEnglishDocument();
-}
+const isZh = (): boolean => true;
 
 function list(value: unknown, zhLabel: string, enLabel: string): unknown[] {
   if (!Array.isArray(value)) {
@@ -56,7 +53,7 @@ const endpointOperations: Record<string, string> = {
 };
 const kindNames: Record<string, [string, string]> = {
   note: ['笔记', 'Note'], blockPage: ['块页面', 'Page'], workspaceDatabase: ['数据库', 'Database'], workspaceItem: ['数据库条目', 'Database Item'],
-  mindMap: ['思维导图', 'Mind Map'], mindMapNode: ['导图主题', 'Mind Map Node'], drawioDiagram: ['Pad 节点流图', 'Pad Diagram'], topology: ['Map 图谱', 'Topology Map'],
+  mindMap: ['思维导图', 'Mind Map'], mindMapNode: ['导图主题', 'Mind Map Node'], drawioDiagram: ['画板节点流图', 'Artboard Node Flow'], topology: ['知识图谱', 'Knowledge Graph'],
 };
 
 export async function loadStudios(noteId: string): Promise<StudioLink[]> {
@@ -102,7 +99,7 @@ export async function loadEmbeds(noteId: string): Promise<EmbedLink[]> {
 }
 
 export async function loadPadBindings(noteId: string): Promise<PadBinding[]> {
-  const raw = list(await request<unknown>('canvas.binding.list', { noteId }), 'Pad 关联', 'Pad bindings');
+  const raw = list(await request<unknown>('canvas.binding.list', { noteId }), '画板关联', 'Pad bindings');
   return raw.flatMap((value): PadBinding[] => {
     const binding = object(value);
     const diagramId = string(binding.diagramId);
@@ -110,7 +107,7 @@ export async function loadPadBindings(noteId: string): Promise<PadBinding[]> {
     const pageId = string(binding.pageId);
     const cellId = string(binding.cellId);
     return [{ id: `${diagramId}:${pageId}:${cellId}`, diagramId, pageId, cellId,
-      cellLabel: string(binding.cellLabel), diagramTitle: string(binding.diagramTitle, isZh() ? '无标题节点流图' : 'Untitled Node Flow'),
+      cellLabel: string(binding.cellLabel), diagramTitle: string(binding.diagramTitle, isZh() ? '无标题画板节点流图' : 'Untitled Node Flow'),
       accentHex: cssColor(binding.diagramAccentHex) }];
   });
 }

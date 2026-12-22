@@ -44,149 +44,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "note-mind"
-version = "2.1.6"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "quick-xml 0.37.5",
- "regex",
- "serde",
- "serde_json",
- "tempfile",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "note"
-version = "2.1.6"
-dependencies = [
- "note-canvas",
- "note-core",
- "note-native-text",
- "base64 0.22.1",
- "block2",
- "core-foundation",
- "futures-util",
- "mime_guess",
- "objc2",
- "objc2-app-kit",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-text",
- "objc2-foundation",
- "objc2-local-authentication",
- "objc2-speech",
- "objc2-web-kit",
- "reqwest",
- "same-file",
- "security-framework",
- "security-framework-sys",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "symphonia",
- "tauri",
- "tauri-build",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
- "tauri-plugin-fs",
- "tauri-plugin-single-instance",
- "tempfile",
- "tokio",
- "urlencoding",
- "uuid",
- "webview2-com",
- "windows",
- "windows-future",
- "zeroize",
-]
-
-[[package]]
-name = "note-canvas"
-version = "2.1.6"
-dependencies = [
- "note-mind",
- "base64 0.22.1",
- "chrono",
- "flate2",
- "quick-xml 0.37.5",
- "regex",
- "serde",
- "serde_json",
- "unicode-normalization",
- "unicode-segmentation",
- "urlencoding",
- "uuid",
-]
-
-[[package]]
-name = "note-cli"
-version = "2.1.6"
-dependencies = [
- "note-canvas",
- "note-core",
- "note-native-text",
- "base64 0.22.1",
- "chrono",
- "serde_json",
- "unicode-segmentation",
- "uuid",
-]
-
-[[package]]
-name = "note-core"
-version = "2.1.6"
-dependencies = [
- "aes-gcm",
- "note-canvas",
- "base64 0.22.1",
- "chrono",
- "directories",
- "encoding_rs",
- "flate2",
- "html5ever",
- "markup5ever_rcdom",
- "mime_guess",
- "pbkdf2",
- "quick-xml 0.37.5",
- "rand",
- "regex",
- "rusqlite",
- "same-file",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "symphonia",
- "tempfile",
- "thiserror 2.0.21",
- "unicode-normalization",
- "unicode-segmentation",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "note-native-text"
-version = "2.1.6"
-dependencies = [
- "block2",
- "libloading",
- "objc2",
- "objc2-app-kit",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation",
- "objc2-image-io",
- "objc2-pdf-kit",
- "objc2-vision",
- "png",
- "windows",
- "windows-future",
-]
-
-[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2742,6 +2599,149 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "note"
+version = "2.1.6"
+dependencies = [
+ "base64 0.22.1",
+ "block2",
+ "core-foundation",
+ "futures-util",
+ "mime_guess",
+ "note-canvas",
+ "note-core",
+ "note-native-text",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-text",
+ "objc2-foundation",
+ "objc2-local-authentication",
+ "objc2-speech",
+ "objc2-web-kit",
+ "reqwest",
+ "same-file",
+ "security-framework",
+ "security-framework-sys",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "symphonia",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-dialog",
+ "tauri-plugin-fs",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "tokio",
+ "urlencoding",
+ "uuid",
+ "webview2-com",
+ "windows",
+ "windows-future",
+ "zeroize",
+]
+
+[[package]]
+name = "note-canvas"
+version = "2.1.6"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "flate2",
+ "note-mind",
+ "quick-xml 0.37.5",
+ "regex",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "unicode-segmentation",
+ "urlencoding",
+ "uuid",
+]
+
+[[package]]
+name = "note-cli"
+version = "2.1.6"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "note-canvas",
+ "note-core",
+ "note-native-text",
+ "serde_json",
+ "unicode-segmentation",
+ "uuid",
+]
+
+[[package]]
+name = "note-core"
+version = "2.1.6"
+dependencies = [
+ "aes-gcm",
+ "base64 0.22.1",
+ "chrono",
+ "directories",
+ "encoding_rs",
+ "flate2",
+ "html5ever",
+ "markup5ever_rcdom",
+ "mime_guess",
+ "note-canvas",
+ "pbkdf2",
+ "quick-xml 0.37.5",
+ "rand",
+ "regex",
+ "rusqlite",
+ "same-file",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "symphonia",
+ "tempfile",
+ "thiserror 2.0.21",
+ "unicode-normalization",
+ "unicode-segmentation",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "note-mind"
+version = "2.1.6"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "quick-xml 0.37.5",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "note-native-text"
+version = "2.1.6"
+dependencies = [
+ "block2",
+ "libloading",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-image-io",
+ "objc2-pdf-kit",
+ "objc2-vision",
+ "png",
+ "windows",
+ "windows-future",
 ]
 
 [[package]]

@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "note"
+name = "note-cli"
 path = "src/main.rs"
 
 [dependencies]

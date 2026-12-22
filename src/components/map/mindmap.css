@@ -457,7 +457,7 @@ button.mind-ol-toggle:hover { background: var(--map-hover, rgb(0 0 0 / 6%)); col
 .mind-ol-input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border-radius: 6px; border: 1.5px solid var(--map-accent, #e5a900); background: var(--map-paper, #ffffff); color: var(--map-text, #1f1d19); font-size: 13px; outline: none; }
 .mind-ol-row.is-redacted .mind-ol-title { opacity: .55; cursor: default; }
 
-/* Compact Note Note popovers for Structure / Theme / Annotate / Color */
+/* Compact Note popovers for Structure / Theme / Annotate / Color */
 .mind-popover-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
