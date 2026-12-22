@@ -59,7 +59,7 @@
 .ax-sidebar-tree { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow-x: hidden; overflow-y: auto; padding: 8px 9px 0; outline: none; }
 .ax-sidebar-tree:focus-visible { outline: none; }
 .ax-tree-row { display: flex; align-items: center; width: 100%; box-sizing: border-box; overflow: hidden; min-height: var(--tree-row-height, 31px); margin-bottom: var(--tree-row-gap, 2px); border-radius: 6px; position: relative; min-width: 0; }
-.ax-tree-row:hover, .ax-tree-row.is-menu-open, .ax-tree-row:has(:focus-visible) { background: var(--sb-hover); }
+.ax-tree-row:hover, .ax-tree-row.is-menu-open, .ax-tree-row:focus-within { background: var(--sb-hover); }
 .ax-tree-row.is-selected { background: color-mix(in srgb, var(--sb-accent) 12%, transparent); color: var(--sb-accent-ink); }
 .ax-tree-label:focus-visible, .ax-tree-chevron:focus-visible, .ax-tree-actions button:focus-visible { outline: none; }
 .ax-sidebar-tree:focus-visible .ax-tree-row.is-focused:not(.is-selected) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sb-secondary) 45%, transparent); }
@@ -69,7 +69,7 @@
 .ax-tree-chevron-icon { width: calc(9px * min(1.25, var(--ui-scale, 1))); height: calc(9px * min(1.25, var(--ui-scale, 1))); flex-shrink: 0; transition: transform 120ms ease-out; }
 .ax-tree-chevron-icon.is-expanded { transform: rotate(90deg); }
 .ax-tree-label { min-width: 0; flex: 1; display: flex; align-items: center; align-self: stretch; gap: 8px; padding: 0 5px 0 3px !important; font-size: var(--font-sidebar, 13.5px) !important; line-height: 1.25; }
-.ax-tree-row:hover .ax-tree-label, .ax-tree-row.is-selected .ax-tree-label, .ax-tree-row.is-menu-open .ax-tree-label, .ax-tree-row:has(:focus-visible) .ax-tree-label { padding-right: 4px !important; }
+.ax-tree-row:hover .ax-tree-label, .ax-tree-row.is-selected .ax-tree-label, .ax-tree-row.is-menu-open .ax-tree-label, .ax-tree-row:focus-within .ax-tree-label { padding-right: 4px !important; }
 .ax-tree-label > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ax-sidebar-row-icon-box {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -104,7 +104,7 @@
 .ax-sidebar-page-icon { display: inline-flex; width: 100%; justify-content: center; flex-shrink: 0; font-size: calc(14px * min(1.3, var(--ui-scale, 1))); line-height: 1; }
 .ax-tree-actions { display: none; flex-shrink: 0; align-items: center; gap: 2px; padding-right: 5px; }
 .ax-tree-row.drop-inside .ax-tree-actions { display: none; }
-.ax-tree-row:hover .ax-tree-actions, .ax-tree-row.is-selected .ax-tree-actions, .ax-tree-row.is-menu-open .ax-tree-actions, .ax-tree-row:has(:focus-visible) .ax-tree-actions { display: inline-flex; }
+.ax-tree-row:hover .ax-tree-actions, .ax-tree-row.is-selected .ax-tree-actions, .ax-tree-row.is-menu-open .ax-tree-actions, .ax-tree-row:focus-within .ax-tree-actions { display: inline-flex; }
 .ax-tree-actions button { --ax-row-btn: calc(21px * clamp(.88, var(--ui-scale, 1), 1.2)); display: flex; align-items: center; justify-content: center; width: var(--ax-row-btn); height: var(--ax-row-btn); border-radius: 5px; color: var(--sb-secondary); background: color-mix(in srgb, var(--sb-text) 6%, transparent); }
 .ax-tree-actions button > svg { width: calc(12px * min(1.2, var(--ui-scale, 1))); height: calc(12px * min(1.2, var(--ui-scale, 1))); }
 .ax-tree-actions button:hover { background: color-mix(in srgb, var(--sb-text) 10%, transparent); color: var(--sb-text); }

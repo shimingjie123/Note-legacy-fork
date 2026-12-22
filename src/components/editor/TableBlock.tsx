@@ -123,7 +123,7 @@ export function TableBlock({ data, readOnly, onChange, notes, onOpenNote }: {
             const key = rowIndex + ":" + column;
             const label = t("第" + (rowIndex + 1) + "行，第" + (column + 1) + "列", "Row " + (rowIndex + 1) + ", Column " + (column + 1));
             const editing = !readOnly && editingCell === key;
-            return <td key={column}>
+            return <td key={column} className={!readOnly && rowIndex === 0 && columns > 1 ? "ax-editor-cell-has-remove" : undefined}>
               {editing
                 ? <textarea value={text(row[column])} readOnly={false} rows={1} autoFocus aria-label={label}
                     data-cell={key}

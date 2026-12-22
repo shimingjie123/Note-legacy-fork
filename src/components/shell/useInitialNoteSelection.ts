@@ -33,8 +33,18 @@ export function useInitialNoteSelection(onReplaced: () => void, onError: (error:
       queueMicrotask(() => { if (live && token === replacement) selectFirst(); });
     };
     window.addEventListener('note:store-replaced', replaced);
-    selectFirst();
+    // Let the shell paint its first frame before opening the most recent note; a large note then
+    // streams in behind an already interactive window instead of delaying the first paint.
+    let cancelInitial = (): void => undefined;
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(selectFirst, { timeout: 280 });
+      cancelInitial = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(selectFirst, 0);
+      cancelInitial = () => window.clearTimeout(id);
+    }
     return () => {
+      cancelInitial();
       live = false; generation += 1; unsubscribe();
       window.removeEventListener('note:store-replaced', replaced);
     };

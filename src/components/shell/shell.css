@@ -85,7 +85,7 @@
 .ax-detail { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--ax-editor-bg, var(--editor-bg, #fff)); }
 .ax-detail > * { min-width: 0; }
 .ax-studio-pane { display: flex; flex-direction: column; position: absolute; inset: 0; min-width: 0; min-height: 0; contain: layout style; }
-.ax-studio-pane[hidden] { display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; }
+.ax-studio-pane[hidden] { display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; content-visibility: hidden; }
 body[data-workspace-busy="true"] .pad-drawio-frame { pointer-events: none; }
 .ax-inspector-host { width: var(--ax-inspector-live-width, var(--inspector-width)); flex: 0 0 auto; min-width: 0; max-width: none; height: 100%; overflow: hidden; background: var(--ax-sidebar-bg, var(--sidebar-bg, #f9f8f5)); border-left: .5px solid var(--ax-divider, var(--divider, rgba(0,0,0,.09))); }
 @keyframes ax-inspector-dock-in { from { opacity: 0; margin-right: calc(-1 * var(--inspector-width)); } }

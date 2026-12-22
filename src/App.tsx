@@ -19,7 +19,7 @@ import { useLanguage } from './components/common/useLanguage';
 import { items, message, record, text } from './components/common/models';
 import { checkForAppUpdate, request } from './api';
 import type { AppUpdateInfo } from './api';
-import { isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { GlobalSearch } from './components/shell/GlobalSearch';
 import { SettingsPanel } from './components/shell/SettingsPanel';
 import { ShortcutDialog } from './components/shell/ShortcutDialog';
@@ -71,6 +71,12 @@ function persistAiDockWidth(value: number): void {
 
 function WorkspaceApp() {
   const app = useAppController();
+  // The native main window starts hidden; reveal it as soon as the shell is committed so the
+  // first visible frame already has a painted title bar, rail, toolbar and sidebar.
+  useLayoutEffect(() => {
+    if (!isTauri()) return;
+    void invoke('reveal_main_window').catch(() => undefined);
+  }, []);
   const t = useLanguage();
   const { state, preferences, section, selectedId, session } = app;
   const [library, setLibrary] = useState(emptyLibrary);

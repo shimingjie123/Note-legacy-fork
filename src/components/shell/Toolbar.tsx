@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ChevronDown, ChevronLeft, CircleEllipsis, CircleX, Plus, Search, SquarePen, Workflow, Grid2X2, Undo2, Lock, LockOpen, Sparkles } from 'lucide-react';
 import { usePersistedFlag } from '../common/usePersistedFlag';
@@ -38,16 +38,24 @@ export function Toolbar({
   const [searchLayout, setSearchLayout] = useState({ size: 'full' as SearchSize, minWidth: 218, maxWidth: 268 });
   // Keep the centered search pill from overlapping the labeled actions on narrow windows.
   const [searchShift, setSearchShift] = useState(0);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const root = toolbar.current, left = navigation.current, right = actions.current;
     if (!root || !left || !right) return;
-    const measure = () => {
+    let frame = 0;
+    // Widths come from ResizeObserver entries (measured after layout), so the toolbar never
+    // forces a synchronous reflow of the document during commit.
+    const widths = { root: 0, left: 0, right: 0 };
+    const apply = () => {
+      frame = 0;
+      const rootWidth = widths.root || root.clientWidth;
+      if (!rootWidth) return;
       const style = getComputedStyle(root);
-      const rootWidth = root.clientWidth;
       const padding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
       const gap = Number.parseFloat(style.columnGap) || 0;
-      const leftInset = Number.parseFloat(style.paddingLeft) + left.offsetWidth;
-      const rightInset = Number.parseFloat(style.paddingRight) + right.offsetWidth;
+      const leftWidth = widths.left || left.offsetWidth;
+      const rightWidth = widths.right || right.offsetWidth;
+      const leftInset = Number.parseFloat(style.paddingLeft) + leftWidth;
+      const rightInset = Number.parseFloat(style.paddingRight) + rightWidth;
       const occupied = window.innerWidth <= 600 ? padding : 2 * Math.max(leftInset, rightInset) + gap * 2;
       const available = Math.max(0, rootWidth - occupied);
       const size: SearchSize = available >= Math.round(218 * scale) ? 'full'
@@ -67,11 +75,28 @@ export function Toolbar({
       shift = Math.round(shift);
       setSearchShift(previous => previous === shift ? previous : shift);
     };
-    measure();
-    const observer = new ResizeObserver(measure);
+    const schedule = () => {
+      if (frame) return;
+      if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(apply);
+      else frame = window.setTimeout(apply, 0) as unknown as number;
+    };
+    if (typeof ResizeObserver === 'undefined') {
+      widths.root = root.clientWidth; widths.left = left.offsetWidth; widths.right = right.offsetWidth;
+      schedule();
+      return () => { if (frame) { cancelAnimationFrame(frame); window.clearTimeout(frame); } };
+    }
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const inline = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+        if (entry.target === root) widths.root = inline;
+        else if (entry.target === left) widths.left = inline;
+        else if (entry.target === right) widths.right = inline;
+      }
+      schedule();
+    });
     observer.observe(root); observer.observe(left); observer.observe(right);
-    return () => observer.disconnect();
-  }, [canGoBack, showEditorTools, showInspectorToggle, showNewNote, scale, collapsed, aiVisible]);
+    return () => { observer.disconnect(); if (frame) { cancelAnimationFrame(frame); window.clearTimeout(frame); } };
+  }, [collapsed, scale]);
   const insert: MenuItem[] = [
     ...buildInsertItems(t, (command, value) => onEditorCommand(command, value)),
     { id: 'd-page', separator: true }, { id: 'page-tools', section: t('页面', 'Page') },

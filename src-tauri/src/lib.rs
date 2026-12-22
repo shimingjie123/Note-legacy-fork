@@ -26,6 +26,7 @@ mod settings_window;
 mod speech;
 mod ui_bootstrap;
 mod updater;
+mod window_reveal;
 mod workspace;
 
 use tauri::Manager;
@@ -133,6 +134,7 @@ pub fn run() {
         .manage(session_monitor::SessionMonitor::default())
         .manage(speech::SpeechState::default())
         .manage(updater::UpdaterState::default())
+        .manage(window_reveal::MainWindowReveal::default())
         .register_asynchronous_uri_scheme_protocol("note-drawio", |context, request, responder| {
             let handle = context.app_handle().clone();
             let resources = handle.try_state::<protocol::DrawioResources>()
@@ -184,8 +186,9 @@ pub fn run() {
                 #[cfg(not(debug_assertions))]
                 let is_audit = false;
                 if !is_audit {
-                    let _ = window.show();
-                    let _ = window.set_focus();
+                    // Keep the window hidden until the frontend shell is committed, so the
+                    // first visible frame is interactive instead of a blank frozen surface.
+                    window_reveal::schedule_fallback(app.handle());
                 }
             }
             // Release builds own the per-user Explorer verbs ("用 Note 打开").
@@ -267,6 +270,7 @@ pub fn run() {
                 auth_service::disable_native_auth,
                 auth_service::unlock_note_native,
                 lifecycle::frontend_ready,
+                window_reveal::reveal_main_window,
                 gui_links::pending_gui_links,
                 gui_links::show_main_workspace,
                 lifecycle::complete_close,

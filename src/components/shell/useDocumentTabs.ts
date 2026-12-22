@@ -333,7 +333,16 @@ export function useDocumentTabs({ section, selectedId, notesActive, library, rev
   }, [loadMetadata]);
 
   useEffect(() => {
-    void loadMetadata();
+    // Metadata validation is secondary to the first paint: run it on idle so note opening is not
+    // competing with five list requests and their state updates during startup.
+    let cancelInitial: () => void = () => undefined;
+    if (typeof window.requestIdleCallback === 'function') {
+      const idle = window.requestIdleCallback(() => { void loadMetadata(); }, { timeout: 350 });
+      cancelInitial = () => window.cancelIdleCallback(idle);
+    } else {
+      const timer = window.setTimeout(() => { void loadMetadata(); }, 0);
+      cancelInitial = () => window.clearTimeout(timer);
+    }
     const entityUpdated = (event: Event) => {
       const detail = record((event as CustomEvent<unknown>).detail);
       const kind = text(detail.kind);
@@ -352,6 +361,7 @@ export function useDocumentTabs({ section, selectedId, notesActive, library, rev
     };
     const codeChanged = () => scheduleRefresh(180);
     const replaced = () => {
+      cancelInitial();
       generation.current += 1;
       setMetadata(EMPTY_METADATA);
       useDocumentTabsStore.getState().resetTabs();
@@ -370,6 +380,7 @@ export function useDocumentTabs({ section, selectedId, notesActive, library, rev
       });
     });
     return () => {
+      cancelInitial();
       generation.current += 1;
       if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current);
       unsubscribeMaps();

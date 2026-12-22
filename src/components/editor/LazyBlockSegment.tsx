@@ -7,9 +7,8 @@ import { InlineMarkdown } from "./InlineMarkdown";
 import { useLanguage } from "../common/useLanguage";
 import { array, number, readSegment, text } from "./model";
 import { tableData } from "./TableBlock";
+import { observeNearViewport } from "./viewportMount";
 import type { JsonRecord, NoteReference } from "./types";
-
-const BLOCK_MOUNT_MARGIN = "900px 0px";
 
 /** Approximate rendered height used only while a block is far outside the viewport. */
 function estimatedHeight(segment: unknown): number {
@@ -73,12 +72,7 @@ export function LazyBlockSegment(props: BlockSegmentProps & { eager?: boolean })
     if (live) return;
     const element = host.current;
     if (!element) return;
-    if (typeof IntersectionObserver === "undefined") { setMounted(true); return; }
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) setMounted(true);
-    }, { rootMargin: BLOCK_MOUNT_MARGIN });
-    observer.observe(element);
-    return () => observer.disconnect();
+    return observeNearViewport(element, () => setMounted(true));
   }, [live]);
   if (live) return <BlockSegment {...props} />;
   if (kind === "table") {

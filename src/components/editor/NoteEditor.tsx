@@ -68,12 +68,45 @@ function initialDocument(value: unknown): DecodedDocument {
   const normalized = segments === document.segments ? document : { ...document, segments };
   return normalized.valid && !normalized.segments.length ? { ...normalized, segments: [makeRichText()] } : normalized;
 }
+// Opening a very large note (hundreds of segments) must not commit, style and lay out the whole
+// document in one task: the first batch covers the visible top of the note and the remaining
+// segments stream in on subsequent animation frames, keeping every individual task short enough
+// for the window to stay draggable and interactive while the note fills in.
+const INITIAL_RENDER_BUDGET = 56;
+const RENDER_BATCH_BUDGET = 240;
+function segmentRenderWeight(value: unknown): number {
+  const segment = readSegment(value);
+  if (segment.kind === "richText") return 1 + Math.min(24, array(segment.data.paragraphs).length * 2);
+  if (segment.kind === "table") {
+    let cells = 0;
+    for (const row of array(segment.data.rows)) cells += array(row).length;
+    // Tables are the most expensive preview to build and lay out, so they weigh in by cell count.
+    return 4 + Math.min(56, Math.ceil(cells * 1.5));
+  }
+  if (segment.kind === "attachment" || segment.kind === "image") return 3;
+  return 1;
+}
+/** Returns the exclusive end index of the segments that fit `budget` starting at `start` (always advances by at least one). */
+function segmentBatchEnd(segments: readonly unknown[], start: number, budget: number): number {
+  let weight = 0;
+  let index = start;
+  while (index < segments.length) {
+    const next = segmentRenderWeight(segments[index]);
+    if (weight > 0 && weight + next > budget) break;
+    weight += next;
+    index += 1;
+  }
+  return index;
+}
 function NoteEditorSession(props: NoteEditorProps) {
   const t = useLanguage();
   const latest = useRef(props); latest.current = props;
   const host = useRef<HTMLDivElement>(null), fileInput = useRef<HTMLInputElement>(null), imageInput = useRef<HTMLInputElement>(null);
   const [document, setDocument] = useState(() => initialDocument(props.document));
   const [syncVersion, setSyncVersion] = useState(0);
+  const [renderLimit, setRenderLimit] = useState(() => props.scrollTargetId
+    ? Number.MAX_SAFE_INTEGER
+    : segmentBatchEnd(document.segments, 0, INITIAL_RENDER_BUDGET));
   const current = useRef(document);
   const activeId = useRef<string | null>(null);
   const aiBridgeRef = useRef<NoteAiBridge | null>(null);
@@ -138,7 +171,37 @@ function NoteEditorSession(props: NoteEditorProps) {
   const [activeSegment, setActiveSegment] = useState<string | null>(null);
   // Segments requested by focus restoration, paste/append or heading navigation must mount immediately.
   const [mountRequest, setMountRequest] = useState<string | null>(null);
-  const requestMount = useCallback((id: string | null | undefined) => { if (id) setMountRequest(id); }, []);
+  const requestMount = useCallback((id: string | null | undefined) => {
+    if (!id) return;
+    // A target outside the already-rendered prefix must exist in the DOM before it can be focused or scrolled to.
+    const index = current.current.segments.findIndex((value, i) => segmentKey(value, i) === id);
+    if (index >= 0) setRenderLimit(limit => Math.max(limit, index + 1));
+    setMountRequest(id);
+  }, []);
+  useEffect(() => {
+    const total = document.segments.length;
+    if (renderLimit >= total) return;
+    let cancelled = false;
+    let frame = 0, timer = 0;
+    const advance = () => {
+      frame = 0; timer = 0;
+      if (cancelled) return;
+      setRenderLimit(limit => {
+        const segments = current.current.segments;
+        if (limit >= segments.length) return limit;
+        return Math.max(limit, segmentBatchEnd(segments, limit, RENDER_BATCH_BUDGET));
+      });
+    };
+    // An animation frame lets the browser paint and process input between batches; hidden windows
+    // fall back to a timer because animation frames are suspended while nothing is visible.
+    if (window.document.hidden) timer = window.setTimeout(advance, 0);
+    else frame = window.requestAnimationFrame(advance);
+    return () => {
+      cancelled = true;
+      if (frame) window.cancelAnimationFrame(frame);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [document.segments, renderLimit]);
   const { registry, editors } = useEditorRegistry(true);
   const toolbarEditor = (activeSegment ? editors.get(activeSegment) : null)
     ?? Array.from(editors.values()).find(editor => !editor.isDestroyed) ?? null;
@@ -200,6 +263,8 @@ function NoteEditorSession(props: NoteEditorProps) {
     latest.current.onChange(payload);
     if (isProseMirrorStreaming) startTransition(() => setDocument(() => current.current));
     else setDocument(() => current.current);
+    // Newly appended segments (insert/append/paste) must appear at once so focus restoration finds them.
+    if (next.segments.length > previous.segments.length) setRenderLimit(limit => Math.max(limit, next.segments.length));
   };
   const patch = (id: string, changes: Record<string, unknown>, group = "", beforeSelection?: SavedSelection) => {
     const value = current.current;
@@ -561,7 +626,11 @@ function NoteEditorSession(props: NoteEditorProps) {
   useEffect(() => {
     const target = props.scrollTargetId ?? "";
     if (lastScrollTarget.current.requested !== target) lastScrollTarget.current = { requested: target, resolved: false };
-    if (target && !lastScrollTarget.current.resolved) lastScrollTarget.current.resolved = scrollToTarget(target);
+    if (target && !lastScrollTarget.current.resolved) {
+      // Deep links can point anywhere in the note: make sure its segment is rendered before searching.
+      setRenderLimit(limit => Math.max(limit, current.current.segments.length));
+      lastScrollTarget.current.resolved = scrollToTarget(target);
+    }
   }, [props.scrollTargetId, editors, document.segments, scrollToTarget]);
   useEffect(() => {
     const onCommand = (event: Event) => {
@@ -705,7 +774,7 @@ function NoteEditorSession(props: NoteEditorProps) {
         onClose={() => { setFindFocusRequest(0); activeEditor()?.commands.focus(); }} />
     </div>
     {!document.valid ? <div className="ax-editor-invalid" role="alert">{document.error}</div> : <div className="ax-editor-segments">
-      {document.segments.map((value, index) => {
+      {(renderLimit >= document.segments.length ? document.segments : document.segments.slice(0, renderLimit)).map((value, index) => {
         const segment = readSegment(value), id = segmentKey(value, index);
         if (segment.kind === "richText") return <RichTextSegment key={id} noteId={props.noteId} segmentId={id} paragraphs={segment.data.paragraphs} syncVersion={syncVersion}
           forceMount={mountRequest === id || activeSegment === id}
