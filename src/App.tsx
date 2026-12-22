@@ -27,6 +27,8 @@ import { Toolbar } from './components/shell/Toolbar';
 import { WindowTitleBar } from './components/shell/WindowTitleBar';
 import { WelcomeDialog } from './components/shell/WelcomeDialog';
 import { useAppController } from './components/shell/useAppController';
+import { DocumentTabs } from './components/shell/DocumentTabs';
+import { useDocumentTabs } from './components/shell/useDocumentTabs';
 import { usePanelPresence } from './components/shell/usePanelPresence';
 import { useMoreActions } from './components/shell/useMoreActions';
 import { NoteDeleteDialog } from './components/notes/NoteDeleteDialog';
@@ -114,9 +116,11 @@ function WorkspaceApp() {
   }, [setAiDockOpen]);
   const [mapMounted, setMapMounted] = useState(section === 'map');
   const [graphMounted, setGraphMounted] = useState(section === 'graph');
+  const [pagesMounted, setPagesMounted] = useState(section === 'pages');
   const [codeMounted, setCodeMounted] = useState(section === 'code');
   const [padSplitVisible, setPadSplitVisible] = useState(false);
   useEffect(() => {
+    if (section === 'pages') setPagesMounted(true);
     if (section === 'artboard') setArtboardMounted(true);
     if (section === 'map') setMapMounted(true);
     if (section === 'graph') setGraphMounted(true);
@@ -151,6 +155,13 @@ function WorkspaceApp() {
     state.setSidebarWidth(sidebarWidth);
     app.run(() => preferences.update({ sidebarWidth }));
   };
+  const liveNoteId = session.note?.id ?? null;
+  const liveNoteTitle = session.note?.title ?? null;
+  const liveNote = useMemo(() => liveNoteId && liveNoteTitle !== null ? { id: liveNoteId, title: liveNoteTitle } : null, [liveNoteId, liveNoteTitle]);
+  const documentTabs = useDocumentTabs({
+    section, selectedId, notesActive: app.notesActive, library, revision: state.revision,
+    liveNote, setViewMode: app.setViewMode, onError: app.onError,
+  });
   const showEditor = app.notesActive && app.viewMode === 'list';
   const [notePaneMounted, setNotePaneMounted] = useState(showEditor);
   const [readOnlyMode, setReadOnlyMode] = useState(false);
@@ -291,17 +302,27 @@ function WorkspaceApp() {
           persistSidebarWidth(clampWidth(metrics.width + (event.key === 'ArrowLeft' ? -10 : 10)));
         }} />}
       <main className="ax-detail" inert={drawerOpen} data-workspace-focus={showEditor ? 'editor' : section === 'artboard' || section === 'map' || section === 'graph' ? 'canvas' : section === 'code' ? 'editor' : 'sidebar'}>
+        {!state.focusMode && documentTabs.showTabs && <DocumentTabs
+          tabs={documentTabs.tabs}
+          activeKey={documentTabs.activeKey}
+          onActivate={documentTabs.activateTab}
+          onClose={documentTabs.closeTab}
+          onCloseOthers={documentTabs.closeOtherTabs}
+          onCloseRight={documentTabs.closeTabsToRight}
+          onCloseAll={documentTabs.closeAllTabs} />}
+        <div className="ax-document-stage">
         {(codeMounted || section === 'code') && <div className="ax-studio-pane" hidden={section !== 'code'} aria-hidden={section !== 'code'} inert={section !== 'code'}><Suspense><CodePagesWorkspace onOpenNote={app.openNote} onNotice={app.notify} onError={(error) => app.onError(error instanceof Error ? error.message : String(error))} /></Suspense></div>}
         {(artboardMounted || section === 'artboard') && <div className="ax-studio-pane" hidden={section !== 'artboard'} aria-hidden={section !== 'artboard'} inert={section !== 'artboard'}><Suspense><PadWorkspace kind="artboard" getTemplateFolderId={app.getTemplateFolderId} isActive={section === 'artboard'} selectedId={state.selectedBySection.artboard} onSelect={(id) => { if (useWorkspaceStore.getState().section === 'artboard') state.select(id); }} onOpenNote={app.openNoteFromNodeFlow} onSplitVisibilityChange={setPadSplitVisible} onActionNoteChange={app.setPadActionNote} /></Suspense></div>}
         {(mapMounted || section === 'map') && <div className="ax-studio-pane" hidden={section !== 'map'} aria-hidden={section !== 'map'} inert={section !== 'map'}><Suspense><MapWorkspace kind="mindmap" selectedId={state.selectedBySection.map} onSelect={(id) => { if (useWorkspaceStore.getState().section === 'map') state.select(id); }} onOpenNote={app.openNote} onActionNoteChange={app.setMapActionNote} /></Suspense></div>}
         {(graphMounted || section === 'graph') && <div className="ax-studio-pane" hidden={section !== 'graph'} aria-hidden={section !== 'graph'} inert={section !== 'graph'}><Suspense><MapWorkspace kind="topology" selectedId={state.selectedBySection.graph} onSelect={(id) => { if (useWorkspaceStore.getState().section === 'graph') state.select(id); }} onOpenNote={app.openNote} onActionNoteChange={app.setMapActionNote} /></Suspense></div>}
-        {section === 'pages' && <Suspense><PagesWorkspace selectedId={selectedId} onSelect={state.select} onOpenNote={app.openNote} onNotice={app.notify} /></Suspense>}
+        {(pagesMounted || section === 'pages') && <div className="ax-studio-pane" hidden={section !== 'pages'} aria-hidden={section !== 'pages'} inert={section !== 'pages'}><Suspense><PagesWorkspace selectedId={section === 'pages' ? selectedId : state.selectedBySection.pages} onSelect={state.select} onOpenNote={app.openNote} onNotice={app.notify} /></Suspense></div>}
         {section === 'attachments' && <AttachmentView revision={state.revision} selectedId={selectedId} kind={app.filter.attachmentKind} showsCategoryTabs={!sidebarVisible}
           query={app.attachmentQuery} onQueryChange={app.setAttachmentQuery} onKindChange={attachmentKind => app.setFilter({ attachmentKind })}
           onSelect={state.select} onOpenNote={app.openAttachmentNote} onChanged={state.refresh} />}
         {section === 'trash' && <TrashView revision={state.revision} kind={app.filter.trashKind} onOpen={app.onOpen} onChanged={state.refresh} onBeforeMutation={app.beforeMutation} />}
         {app.notesActive && app.viewMode === 'gallery' && <GalleryView revision={state.revision} selectedId={selectedId} noteIds={scopedNoteSearchIds ?? app.visibleNoteIds} destination={activeQuery ? t('搜索结果', 'Search Results') : notesDestination || t('全部笔记', 'All Notes')} query={searchQuery} onQueryChange={setSearchQuery} groupByDate={preferences.value.groupByDate} sort={preferences.value.defaultSort} direction={preferences.value.sortDirection} onSelect={(id) => app.run(() => app.navigate(section, id))} onOpen={(id) => app.onOpen(id, 'notes')} onChanged={state.refresh} onError={app.onError} onLock={(id, mode = 'lock') => app.setPassword({ id, mode })} onOpenInNewWindow={(id) => app.run(() => app.openWindow(id))} />}
         {(notePaneMounted || showEditor) && <div className="ax-studio-pane" hidden={!showEditor} aria-hidden={!showEditor} inert={!showEditor}><NotePane mainScene library={section === 'notes' ? library : undefined} active={showEditor} note={session.note} selectedId={app.sessionNoteId} scrollTargetId={showEditor && state.activeTarget.id === app.sessionNoteId ? state.activeTarget.subId ?? undefined : undefined} loading={session.loading} revalidatingMask={session.revalidatingMask} error={session.error} saveState={session.saveState} saveError={session.saveError} saveConflict={session.saveConflict} revision={state.revision} preferences={preferences.value} readOnlyMode={readOnlyMode} onChange={session.updateDocument} onRetry={session.reload} onRetrySave={() => app.run(session.retrySave)} onDiscardDraft={() => setDiscardDraft(true)} onSaveDraftAsNew={() => app.run(async () => { const id = await session.saveDraftAsNew(); app.openNote(id); })} onNew={() => app.run(() => app.create('notes'))} onSelectTag={app.selectTag} unlock={app.unlock} onRestore={() => app.run(() => app.mutateNote('note.restore'))} onOpen={app.onOpen} onError={app.onError} onChanged={state.refresh} /></div>}
+        </div>
       </main>
       {showDrawer && <button type="button" className="ax-inspector-scrim" aria-label={t('关闭检查器', 'Close Inspector')} onClick={() => state.setInspectorVisible(false)} data-closing={panel.closing || undefined} inert={panel.closing} />}
       {panel.present && dockInspector && !panel.closing && <div className="ax-inspector-resizer" inert={panel.closing || undefined} role="separator" aria-label={t('调整右侧栏宽度', 'Resize Inspector')} aria-orientation="vertical" aria-valuemin={inspectorMin} aria-valuemax={inspectorMax} aria-valuenow={Math.round(inspectorWidth)} tabIndex={0}

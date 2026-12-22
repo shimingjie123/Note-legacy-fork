@@ -98,6 +98,9 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
 }) {
   const mountedRef = useRef(true);
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
+  // The Pages workspace stays mounted while hidden so open page tabs keep their
+  // scroll/selection state; only expose its AI adapter while Pages is visible.
+  const workspaceSection = useWorkspaceStore((state) => state.section);
   const beforeFlushRef = useRef(new Set<() => void>());
   const titleComposingRef = useRef(false);
   const titleComposingValueRef = useRef<string | null>(null);
@@ -505,7 +508,7 @@ export function BlockPageEditor({ page, pages, databases, navigation, onOpenPage
     },
     apply: aiApplyBlocks,
   };
-  useAiDocument(aiAdapter);
+  useAiDocument(workspaceSection === 'pages' ? aiAdapter : null);
   const context: BlockContext = { sources, beforeFlush: beforeFlushRef.current, pageId: draft.id, pages, databases, allBlocks: draft.blocks, revealBlockId, onOpenPage, onOpenNote, onOpenMap, onOpenFlow, createEmbed, pickImage, onError, onCatalogChange };
   // The block toolbar targets the focused block, or the first text block when only page chrome is focused.
   const convertibleTypes = new Set<BlockType>(['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'todo', 'bulletList', 'numberedList', 'toggle', 'callout', 'quote']);

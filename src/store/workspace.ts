@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { WorkspaceSection } from '../types';
 import { isWorkspaceInert } from './inert';
+import { useDocumentTabsStore } from './documentTabs';
 import { DEFAULT_WORKSPACE_LAYOUT, normalizeLayoutPreferences } from './layout';
 import type { WorkspaceLayoutPreferences } from './layout';
 import {
@@ -184,6 +185,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     if (typeof window !== 'undefined' && (section === undefined || section === 'notes' || section === 'tags' || section === 'smart-folders')) {
       window.dispatchEvent(new CustomEvent('note:note-evict-cache', { detail: { id } }));
     }
+    useDocumentTabsStore.getState().removeEntity(id);
     return set((state) => {
     const matches = (target: WorkspaceNavigationTarget) =>
       target.id === id && (section === undefined || target.section === section);
@@ -211,10 +213,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     };
     });
   },
-  resetSession: () => set((state) => ({
-    ...initialNavigation(),
-    revision: state.revision + 1,
-  })),
+  resetSession: () => {
+    useDocumentTabsStore.getState().resetTabs();
+    return set((state) => ({
+      ...initialNavigation(),
+      revision: state.revision + 1,
+    }));
+  },
 
   setFocusContext: (focusContext) => set((state) => state.focusContext === focusContext
     ? state : { focusContext, isComposing: false }),

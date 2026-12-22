@@ -64,6 +64,7 @@ function StudioCodePane({ entry, entries, onNotice, onError }: {
     await withWorkspaceWriteBarrier(async () => {
       await workspaceApi.deletePage(entry.id);
       const state = useWorkspaceStore.getState();
+      state.forgetEntity(entry.id, 'code');
       const remaining = entries.filter(candidate => candidate.id !== entry.id);
       if (state.section === 'code' && state.selectedBySection.code === entry.id) state.select(remaining[0]?.id ?? null);
       state.refresh();

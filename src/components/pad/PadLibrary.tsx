@@ -671,6 +671,7 @@ export function PadLibrary({ selectedId, onSelect }: PadLibraryProps = {}) {
         } else {
           await deletePad(target.id, target.acknowledged);
           assertPadStore(store); if (!alive.current) return;
+          useWorkspaceStore.getState().forgetEntity(target.id, 'artboard');
           if (currentId === target.id) {
             const visible = rows.filter((r) => !r.folder);
             const idx = visible.findIndex((r) => r.id === target.id);

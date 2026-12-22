@@ -33,7 +33,7 @@ export interface AiDocumentAdapter {
 }
 
 interface Entry {
-  get: () => AiDocumentAdapter;
+  get: () => AiDocumentAdapter | null;
   order: number;
 }
 
@@ -43,17 +43,17 @@ let sequence = 0;
 let snapshot: AiDocumentAdapter | null = null;
 
 /** Reads through to the latest adapter render so closures never go stale. */
-function liveView(get: () => AiDocumentAdapter): AiDocumentAdapter {
+function liveView(get: () => AiDocumentAdapter | null): AiDocumentAdapter {
   return {
-    get key() { return get().key; },
-    get kind() { return get().kind; },
-    get kindLabel() { return get().kindLabel; },
-    get title() { return get().title; },
-    get readOnly() { return get().readOnly; },
-    get supports() { return get().supports; },
-    get applyLabels() { return get().applyLabels; },
-    getContext: () => get().getContext(),
-    apply: (text, mode) => get().apply(text, mode),
+    get key() { return get()?.key ?? ''; },
+    get kind() { return get()?.kind ?? ''; },
+    get kindLabel() { return get()?.kindLabel ?? ''; },
+    get title() { return get()?.title ?? ''; },
+    get readOnly() { return get()?.readOnly; },
+    get supports() { return get()?.supports ?? []; },
+    get applyLabels() { return get()?.applyLabels; },
+    getContext: () => { const active = get(); return active ? active.getContext() : { text: '' }; },
+    apply: (text, mode) => { const active = get(); return active ? active.apply(text, mode) : false; },
   };
 }
 
@@ -74,12 +74,15 @@ function subscribe(listener: () => void): () => void {
 /** Registers the visible document for the AI dock. Pass `null` when inactive or unmounted. */
 export function useAiDocument(adapter: AiDocumentAdapter | null): void {
   const key = adapter?.key ?? null;
-  const ref = useRef(adapter);
-  ref.current = adapter;
+  const ref = useRef<AiDocumentAdapter | null>(adapter);
+  // Keep the last visible adapter through the render where a pane becomes hidden;
+  // clearing it here would make the still-published snapshot throw before the
+  // cleanup effect gets a chance to withdraw this entry.
+  if (adapter) ref.current = adapter;
   const meta = adapter ? [adapter.kind, adapter.title, adapter.readOnly ? '1' : '0', adapter.supports.join(',')].join('|') : '';
   useEffect(() => {
     if (!key) return;
-    const entry: Entry = { get: () => ref.current as AiDocumentAdapter, order: entries.get(key)?.order ?? ++sequence };
+    const entry: Entry = { get: () => ref.current, order: entries.get(key)?.order ?? ++sequence };
     entries.set(key, entry);
     refresh();
     return () => {
