@@ -95,23 +95,25 @@ export function WorkbenchWorkspace({ active, onOpenPage, onOpenEntity }: Workben
     overview.focus.todayMinutes > 0 ? `专注 ${overview.focus.todayMinutes} 分钟` : null,
     `复盘${reviewDone ? '已完成' : '未完成'}`,
   ].filter(Boolean) as string[];
-  const showDateNav = view === 'overview' || view === 'today' || view === 'review';
+  const showDateNav = view === 'today' || view === 'review';
   const isOverview = view === 'overview';
 
+  const tabsNav = <nav className="wb-tabs" aria-label="工作台视图">
+    {VIEW_TABS.map(tab => <button type="button" key={tab.key} className={'wb-tab' + (view === tab.key ? ' is-active' : '')}
+      aria-current={view === tab.key ? 'page' : undefined} onClick={() => setView(tab.key)}>
+      {tab.icon}<span>{tab.label}</span>
+      {tab.key === 'today' && totalToday - doneToday > 0 && <em className="wb-tab-badge">{totalToday - doneToday}</em>}
+    </button>)}
+  </nav>;
+  const dateNav = <div className="wb-date-nav">
+    <button type="button" className="wb-icon-btn" aria-label="前一天" title="前一天" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={17} /></button>
+    <span className="wb-date-current">{formatDay(date)} · {weekdayLabel(date)}{isToday ? ' · 今天' : ''}</span>
+    <button type="button" className="wb-icon-btn" aria-label="后一天" title="后一天" disabled={date >= today} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={17} /></button>
+    {!isToday && <button type="button" className="wb-btn is-small" onClick={() => setDate(null)}>回到今天</button>}
+  </div>;
   const tabsRow = <div className={'wb-tabs-row' + (isOverview ? ' is-ov' : '')}>
-    <nav className="wb-tabs" aria-label="工作台视图">
-      {VIEW_TABS.map(tab => <button type="button" key={tab.key} className={'wb-tab' + (view === tab.key ? ' is-active' : '')}
-        aria-current={view === tab.key ? 'page' : undefined} onClick={() => setView(tab.key)}>
-        {tab.icon}<span>{tab.label}</span>
-        {tab.key === 'today' && totalToday - doneToday > 0 && <em className="wb-tab-badge">{totalToday - doneToday}</em>}
-      </button>)}
-    </nav>
-    {showDateNav && <div className="wb-date-nav">
-      <button type="button" className="wb-icon-btn" aria-label="前一天" title="前一天" onClick={() => setDate(addDays(date, -1))}><ChevronLeft size={17} /></button>
-      <span className="wb-date-current">{formatDay(date)} · {weekdayLabel(date)}{isToday ? ' · 今天' : ''}</span>
-      <button type="button" className="wb-icon-btn" aria-label="后一天" title="后一天" disabled={date >= today} onClick={() => setDate(addDays(date, 1))}><ChevronRight size={17} /></button>
-      {!isToday && <button type="button" className="wb-btn is-small" onClick={() => setDate(null)}>回到今天</button>}
-    </div>}
+    {tabsNav}
+    {showDateNav && dateNav}
   </div>;
 
   return <div className="wb-root">
@@ -140,7 +142,7 @@ export function WorkbenchWorkspace({ active, onOpenPage, onOpenEntity }: Workben
 
       {!isOverview && tabsRow}
 
-      {view === 'overview' && <OverviewView onOpenPage={onOpenPage} tabs={tabsRow} />}
+      {view === 'overview' && <OverviewView onOpenPage={onOpenPage} tabs={tabsRow} dateNav={dateNav} />}
       {view === 'today' && <TodayView />}
       {view === 'projects' && <ProjectsView onOpenEntity={onOpenEntity} />}
       {view === 'review' && <ReviewView onOpenPage={onOpenPage} />}

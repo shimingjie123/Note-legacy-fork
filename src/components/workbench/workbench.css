@@ -439,8 +439,8 @@ label.wb-review-label { cursor: default; }
 
 /* ── Sidebar ──────────────────────────────────────────────────────────────── */
 .wb-side { display: flex; flex-direction: column; gap: 14px; height: 100%; overflow-y: auto; padding: 14px 12px 18px; }
-.wb-side-head { display: flex; align-items: center; gap: 10px; padding: 4px 6px 2px; }
-.wb-side-logo { width: 36px; height: 36px; flex: 0 0 auto; display: inline-grid; place-items: center; border-radius: 12px; color: #fff; background: linear-gradient(140deg, #4F6BF6, #8A5CF6); box-shadow: 0 10px 18px -10px rgba(79, 107, 246, .75); }
+.wb-side-head { display: flex; align-items: center; gap: 10px; padding: 2px 6px 12px; border-bottom: 1px solid var(--page-border); }
+.wb-side-logo { width: 30px; height: 30px; flex: 0 0 auto; display: inline-grid; place-items: center; border-radius: 10px; color: #fff; background: linear-gradient(140deg, #4F6BF6, #8A5CF6); box-shadow: 0 8px 14px -10px rgba(79, 107, 246, .75); }
 .wb-side-head strong { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .wb-side-head span { display: block; font-size: 11px; color: var(--page-ink-secondary); margin-top: 1px; }
 .wb-side-nav { display: flex; flex-direction: column; gap: 3px; }
@@ -459,7 +459,8 @@ label.wb-review-label { cursor: default; }
 .wb-side-points-top strong { font-size: 24px; font-weight: 740; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--wb-accent); }
 .wb-side-streak { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 650; color: #B26A05; white-space: nowrap; padding-top: 2px; }
 .wb-side-level { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; color: var(--page-ink-secondary); }
-.wb-side-points-foot { font-size: 10.5px; line-height: 1.55; color: var(--page-ink-secondary); }
+.wb-side-points-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; font-size: 10.5px; line-height: 1.55; color: var(--page-ink-secondary); }
+.wb-side-points-foot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-side-native { display: flex; flex-direction: column; gap: 2px; padding: 4px 4px 0; }
 .wb-side-section-label { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 6px; font-size: 11px; font-weight: 650; color: var(--page-ink-secondary); letter-spacing: .01em; }
 .wb-side-native-item { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; color: var(--page-ink-secondary); font-size: 12.5px; font-weight: 550; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
@@ -482,7 +483,6 @@ label.wb-review-label { cursor: default; }
 .wb-ov-top-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wb-ov-search { display: inline-flex; align-items: center; gap: 7px; height: 34px; min-width: 250px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--page-border); background: var(--wb-surface); color: var(--page-ink-secondary); font-size: 12.5px; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
 .wb-ov-search:hover { color: var(--page-ink); border-color: color-mix(in srgb, var(--wb-accent) 40%, var(--page-border)); background: var(--page-canvas); }
-.wb-ov-date { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border-radius: 999px; background: var(--wb-surface); border: 1px solid var(--page-border); font-size: 12.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wb-ov-icon-btn { width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--page-border); background: var(--page-canvas); color: var(--page-ink-secondary); cursor: pointer; transition: background .15s, color .15s, transform .12s; }
 .wb-ov-icon-btn:hover { background: var(--wb-surface); color: var(--page-ink); }
 .wb-ov-icon-btn:active { transform: rotate(45deg); }
@@ -513,8 +513,8 @@ label.wb-review-label { cursor: default; }
 .wb-ov-kpi-value { font-size: 25px; line-height: 1.15; font-weight: 740; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .wb-ov-kpi-value small { font-size: 11.5px; font-weight: 600; margin-left: 2px; color: var(--page-ink-secondary); letter-spacing: 0; }
 .wb-ov-kpi-foot { font-size: 11.5px; font-weight: 600; color: var(--page-ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wb-ov-kpi-foot.is-up { color: #1B8A4B; }
-.wb-ov-kpi-foot.is-down { color: #D93A40; }
+.wb-ov-kpi-foot.is-up, .wb-ov-kpi-foot[data-tone="up"] { color: #1B8A4B; }
+.wb-ov-kpi-foot.is-down, .wb-ov-kpi-foot[data-tone="down"] { color: #D93A40; }
 
 /* Rows & cards */
 .wb-ov-row { display: grid; gap: 14px; align-items: stretch; }
@@ -651,7 +651,77 @@ label.wb-review-label { cursor: default; }
 .wb-ov-note p { margin: 3px 0 0; font-size: 12px; line-height: 1.55; color: var(--page-ink-secondary); }
 .wb-ov-achv-more { margin-top: 12px; align-self: flex-start; }
 
+/* ── Calendar module (日历视图) ─────────────────────────────────────────────
+   Month grid on the left, selected-day todo panel on the right. */
+.wb-cal { display: flex; flex-direction: column; min-width: 0; }
+.wb-cal-head { margin-bottom: 14px; flex-wrap: wrap; }
+.wb-cal-month { font-style: normal; margin-left: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; color: var(--wb-accent); background: color-mix(in srgb, var(--wb-accent) 12%, transparent); font-variant-numeric: tabular-nums; }
+.wb-cal-head-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wb-cal-stat { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--page-ink-secondary); white-space: nowrap; }
+.wb-cal-stat strong { font-weight: 700; color: var(--page-ink); font-variant-numeric: tabular-nums; }
+.wb-cal-stat i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .45; }
+.wb-cal-nav { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 11px; background: var(--wb-surface); border: 1px solid var(--page-border); }
+.wb-cal-nav .wb-icon-btn { width: 28px; height: 28px; border-radius: 9px; }
+.wb-cal-body { display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 16px; align-items: start; }
+.wb-cal-grid-wrap { min-width: 0; }
+.wb-cal-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.wb-cal-weekdays span { padding: 0 4px; font-size: 11.5px; font-weight: 650; color: var(--page-ink-secondary); text-align: center; }
+.wb-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.wb-cal-cell { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 98px; padding: 7px 7px 8px; border-radius: 12px; border: 1px solid var(--page-border); background: var(--page-canvas); cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; outline: none; }
+.wb-cal-cell:hover { border-color: color-mix(in srgb, var(--wb-accent) 34%, var(--page-border)); background: var(--wb-surface); }
+.wb-cal-cell:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--wb-accent) 22%, transparent); }
+.wb-cal-cell.is-weekend { background: color-mix(in srgb, var(--page-canvas) 72%, var(--wb-surface)); }
+.wb-cal-cell.is-outside { opacity: .5; }
+.wb-cal-cell.is-today { border-color: color-mix(in srgb, var(--wb-accent) 55%, var(--page-border)); }
+.wb-cal-cell.is-selected { border-color: var(--wb-accent); background: color-mix(in srgb, var(--wb-accent) 7%, var(--page-canvas)); box-shadow: 0 0 0 1px var(--wb-accent); }
+.wb-cal-cell.is-drop { border-style: dashed; border-color: var(--wb-accent); background: color-mix(in srgb, var(--wb-accent) 12%, var(--page-canvas)); }
+.wb-cal-cell-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.wb-cal-daynum { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 8px; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.wb-cal-cell.is-today .wb-cal-daynum { color: #fff; background: var(--wb-accent); }
+.wb-cal-count { font-size: 10.5px; font-weight: 650; color: var(--page-ink-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wb-cal-count.is-clear { color: #1B8A4B; }
+.wb-cal-chips { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wb-cal-chip { display: flex; align-items: center; gap: 4px; min-width: 0; height: 19px; padding: 0 5px; border-radius: 6px; font-size: 11px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--page-ink); background: color-mix(in srgb, var(--q-color, var(--wb-accent)) 12%, transparent); cursor: grab; }
+.wb-cal-chip:active { cursor: grabbing; }
+.wb-cal-chip.is-dragging { opacity: .4; }
+.wb-cal-chip.is-done { color: var(--page-ink-secondary); text-decoration: line-through; background: var(--wb-surface); }
+.wb-cal-chip-dot { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 50%; background: var(--q-color, var(--wb-accent)); }
+.wb-cal-chip.is-done .wb-cal-chip-dot { opacity: .5; }
+.wb-cal-more { padding: 0 5px; font-size: 10.5px; font-weight: 600; color: var(--page-ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-cal-habits { display: flex; align-items: center; gap: 3px; margin-top: auto; padding-top: 2px; }
+.wb-cal-habits i { width: 5px; height: 5px; border-radius: 50%; }
+.wb-cal-hint { margin: 10px 2px 0; font-size: 11.5px; color: var(--page-ink-secondary); }
+
+.wb-cal-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border-radius: 14px; background: var(--wb-surface); border: 1px solid var(--page-border); }
+.wb-cal-side-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.wb-cal-side-head strong { display: block; font-size: 16px; font-weight: 720; letter-spacing: -0.02em; }
+.wb-cal-side-head span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--page-ink-secondary); }
+.wb-cal-add { display: flex; flex-direction: column; gap: 7px; }
+.wb-cal-add-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wb-cal-add-btn { margin-left: auto; }
+.wb-cal-list { display: flex; flex-direction: column; gap: 6px; }
+.wb-cal-empty { min-height: 72px; background: transparent; }
+.wb-cal-row { display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 11px; background: var(--page-canvas); border: 1px solid var(--page-border); transition: border-color .15s; }
+.wb-cal-row:hover { border-color: color-mix(in srgb, var(--q-color, var(--wb-accent)) 38%, var(--page-border)); }
+.wb-cal-row.is-done { background: color-mix(in srgb, var(--page-canvas) 55%, var(--wb-surface)); }
+.wb-cal-row.is-done .wb-cal-row-title { color: var(--page-ink-secondary); text-decoration: line-through; }
+.wb-cal-row.is-editing { gap: 6px; }
+.wb-cal-row.is-editing .wb-input { flex: 1; min-width: 0; }
+.wb-cal-row-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 540; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-cal-row-actions { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; opacity: 0; transition: opacity .15s; }
+.wb-cal-row:hover .wb-cal-row-actions, .wb-cal-row:focus-within .wb-cal-row-actions { opacity: 1; }
+.wb-cal-row.is-overdue { background: color-mix(in srgb, #E5484D 5%, var(--page-canvas)); }
+.wb-cal-row.is-overdue .wb-cal-row-title { font-size: 12.5px; }
+.wb-cal-row.is-overdue .wb-btn { flex: 0 0 auto; }
+.wb-cal-overdue { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px dashed var(--page-border); }
+.wb-cal-overdue-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 680; color: #D93A40; }
+.wb-cal-overdue-head em { margin-left: auto; font-style: normal; font-weight: 550; font-size: 11px; color: var(--page-ink-secondary); }
+.wb-cal-overdue-more { margin: 0; font-size: 11.5px; color: var(--page-ink-secondary); }
+
 /* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 1320px) {
+  .wb-cal-body { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1180px) {
   .wb-shell.is-ov { padding: 18px 20px 60px; }
   .wb-ov-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -690,6 +760,10 @@ label.wb-review-label { cursor: default; }
   .wb-ov-donut { flex-direction: column; gap: 14px; }
   .wb-ov-slot-time { width: 72px; }
   .wb-ov-title { font-size: 21px; }
+  .wb-cal-cell { min-height: 74px; padding: 5px; }
+  .wb-cal-grid, .wb-cal-weekdays { gap: 4px; }
+  .wb-cal-chip { font-size: 10px; height: 17px; }
+  .wb-cal-stat { font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

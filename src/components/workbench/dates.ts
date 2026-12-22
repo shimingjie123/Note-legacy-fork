@@ -50,6 +50,37 @@ export function startOfWeek(day: string): string {
   return addDays(day, -(isoWeekday(day) - 1));
 }
 
+/** First day of the month that `day` belongs to. */
+export function startOfMonth(day: string): string {
+  const value = toDate(day);
+  return toDay(new Date(value.getFullYear(), value.getMonth(), 1, 12, 0, 0, 0));
+}
+
+/** Number of days in the month that `day` belongs to. */
+export function daysInMonth(day: string): number {
+  const value = toDate(day);
+  return new Date(value.getFullYear(), value.getMonth() + 1, 0).getDate();
+}
+
+/** Shifts by whole months, clamping to the last valid day (Jan 31 → Feb 28/29). */
+export function addMonths(day: string, amount: number): string {
+  const value = toDate(day);
+  const target = new Date(value.getFullYear(), value.getMonth() + amount, 1, 12, 0, 0, 0);
+  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(value.getDate(), last));
+  return toDay(target);
+}
+
+export function monthLabel(day: string): string {
+  const value = toDate(day);
+  return `${value.getFullYear()}年${value.getMonth() + 1}月`;
+}
+
+/** True when both days fall in the same calendar month. */
+export function sameMonth(a: string, b: string): boolean {
+  return a.slice(0, 7) === b.slice(0, 7);
+}
+
 export function relativeDay(day: string, today: string): string {
   const delta = diffDays(day, today);
   if (delta === 0) return '今天';

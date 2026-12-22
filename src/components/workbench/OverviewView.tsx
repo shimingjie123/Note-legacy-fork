@@ -6,11 +6,12 @@ import {
 } from 'lucide-react';
 import { workbenchApi } from './api';
 import { ProgressRing, QUADRANTS, STATUS_META, tint } from './bits';
-import { addDays, formatClock, formatDay, formatDayShort, greeting, relativeDay, startOfWeek, toDate, weekdayLabel } from './dates';
+import { CalendarModule } from './CalendarModule';
+import { addDays, formatClock, formatDay, formatDayShort, greeting, relativeDay, startOfWeek } from './dates';
 import { useWorkbenchAction } from './useAction';
 import { useWorkbenchStore } from './store';
 import { useWorkspaceStore } from '../../store';
-import type { WorkbenchDayPoints, WorkbenchTodo } from './types';
+import type { WorkbenchDayPoints, WorkbenchTodo, WorkbenchView } from './types';
 
 interface ScheduleEntry {
   id: string;
@@ -39,7 +40,7 @@ function timeLabel(ts: number | null): string {
   return formatClock(ts);
 }
 
-export function OverviewView({ onOpenPage, tabs }: { onOpenPage?: (pageId: string) => void; tabs?: ReactNode }) {
+export function OverviewView({ onOpenPage, tabs, dateNav }: { onOpenPage?: (pageId: string) => void; tabs?: ReactNode; dateNav?: ReactNode }) {
   const overview = useWorkbenchStore(state => state.overview);
   const setView = useWorkbenchStore(state => state.setView);
   const setSelectedProjectId = useWorkbenchStore(state => state.setSelectedProjectId);
@@ -167,6 +168,16 @@ export function OverviewView({ onOpenPage, tabs }: { onOpenPage?: (pageId: strin
 
   const openSearch = () => useWorkspaceStore.getState().setGlobalSearchOpen(true);
   const openAi = () => window.dispatchEvent(new CustomEvent('note:ai-open'));
+  /** Switches view and then puts the caret where the action actually happens. */
+  const openView = (view: WorkbenchView, selector?: string, click = false) => {
+    setView(view);
+    if (!selector) return;
+    window.setTimeout(() => {
+      const target = document.querySelector<HTMLElement>(selector);
+      if (!target) return;
+      if (click) target.click(); else target.focus();
+    }, 140);
+  };
   const toggleTodo = (todo: WorkbenchTodo) => { void act(() => workbenchApi.todoToggle(todo.id, !todo.completed)); };
 
   const highlight = doneToday.length > 0
@@ -190,11 +201,11 @@ export function OverviewView({ onOpenPage, tabs }: { onOpenPage?: (pageId: strin
   ];
 
   const quickActions = [
-    { label: '新建待办', hint: '今天', icon: <ListChecks size={17} />, color: '#4F6BF6', onClick: () => setView('today') },
-    { label: '新建项目', hint: '项目', icon: <FolderKanban size={17} />, color: '#7C5CFC', onClick: () => setView('projects') },
-    { label: '写复盘', hint: '复盘', icon: <NotebookPen size={17} />, color: '#E8930C', onClick: () => setView('review') },
-    { label: '记知识', hint: '知识', icon: <Lightbulb size={17} />, color: '#0B9BB5', onClick: () => setView('knowledge') },
-    { label: '习惯打卡', hint: '习惯', icon: <Repeat size={17} />, color: '#23A55A', onClick: () => setView('habits') },
+    { label: '新建待办', hint: '今天', icon: <ListChecks size={17} />, color: '#4F6BF6', onClick: () => openView('today', '.wb-composer-input') },
+    { label: '新建项目', hint: '项目', icon: <FolderKanban size={17} />, color: '#7C5CFC', onClick: () => openView('projects', '.wb-view-head-actions .wb-btn.is-primary', true) },
+    { label: '写复盘', hint: '复盘', icon: <NotebookPen size={17} />, color: '#E8930C', onClick: () => openView('review', '#wb-review-reason') },
+    { label: '记知识', hint: '知识', icon: <Lightbulb size={17} />, color: '#0B9BB5', onClick: () => openView('knowledge', '.wb-view input.wb-input.is-small') },
+    { label: '习惯打卡', hint: '习惯', icon: <Repeat size={17} />, color: '#23A55A', onClick: () => openView('habits') },
     { label: 'AI 助手', hint: '对话', icon: <Sparkles size={17} />, color: '#E5568A', onClick: openAi },
   ];
 
@@ -209,7 +220,7 @@ export function OverviewView({ onOpenPage, tabs }: { onOpenPage?: (pageId: strin
         <button type="button" className="wb-ov-search" onClick={openSearch} aria-label="打开全局搜索">
           <Search size={14} /><span>搜索任务、项目、文档或知识…</span>
         </button>
-        <span className="wb-ov-date"><CalendarDays size={13} />{toDate(date).getFullYear()}年{formatDay(date)} {weekdayLabel(date)}</span>
+        {dateNav}
         <button type="button" className="wb-ov-icon-btn" onClick={() => void refresh()} aria-label="刷新工作台" title="刷新工作台"><RefreshCw size={15} /></button>
       </div>
     </header>
@@ -260,7 +271,7 @@ export function OverviewView({ onOpenPage, tabs }: { onOpenPage?: (pageId: strin
         <div>
           <span className="wb-ov-kpi-label">本周目标完成率</span>
           <strong className="wb-ov-kpi-value">{weekRate}<small>%</small></strong>
-          <span className={'wb-ov-kpi-foot' + (weekDelta !== null && weekDelta < 0 ? ' is-down' : ' is-up')}>
+          <span className="wb-ov-kpi-foot" data-tone={weekDelta === null ? undefined : weekDelta < 0 ? 'down' : weekDelta > 0 ? 'up' : undefined}>
             {weekDelta === null ? `已完成 ${doneWeek.length} 项` : weekDelta === 0 ? '与上周持平' : `较上周 ${weekDelta > 0 ? '+' : ''}${weekDelta} pct`}
           </span>
         </div>
@@ -282,6 +293,9 @@ export function OverviewView({ onOpenPage, tabs }: { onOpenPage?: (pageId: strin
         </div>
       </article>
     </section>
+
+    {/* 日历视图：整月待办一览 + 选中日增删改与勾选 */}
+    <CalendarModule />
 
     {/* 本周完成情况 + 今日重点任务 */}
     <div className="wb-ov-row is-2-1">
@@ -389,7 +403,7 @@ export function OverviewView({ onOpenPage, tabs }: { onOpenPage?: (pageId: strin
       <section className="wb-card wb-card-pad wb-ov-card">
         <div className="wb-ov-card-head">
           <span className="wb-ov-card-title"><span className="wb-title-icon" style={tint('#E5568A')}><Zap size={14} /></span>快捷入口</span>
-          <span className="wb-muted wb-small-text">真实可用</span>
+          <span className="wb-muted wb-small-text">常用操作</span>
         </div>
         <div className="wb-ov-quick">
           {quickActions.map(action => <button type="button" key={action.label} className="wb-ov-quick-item" style={tint(action.color)} onClick={action.onClick}>

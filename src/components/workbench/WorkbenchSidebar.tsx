@@ -42,10 +42,10 @@ export function WorkbenchSidebar({ onOpenEntity }: { onOpenEntity?: (id: string,
 
   return <div className="wb-side">
     <header className="wb-side-head">
-      <span className="wb-side-logo"><LayoutDashboard size={19} /></span>
+      <span className="wb-side-logo"><LayoutDashboard size={17} /></span>
       <div>
         <strong>工作台</strong>
-        <span>Today · Projects · Review</span>
+        <span>规划 · 执行 · 复盘</span>
       </div>
     </header>
 
@@ -71,7 +71,12 @@ export function WorkbenchSidebar({ onOpenEntity }: { onOpenEntity?: (id: string,
         <div className="wb-level-bar"><span className="wb-level-fill" style={{ width: `${Math.min(100, points.levelPercent)}%` }} /></div>
         <span>{points.levelPercent}%</span>
       </div>
-      <div className="wb-side-points-foot">完成待办 +{points.rules.todo} · 项目推进 +{points.rules.project} · 复盘 +{points.rules.review} · 专注 +{points.rules.focus}</div>
+      <div className="wb-side-points-foot">
+        <span>完成待办 +{points.rules.todo}</span>
+        <span>项目推进 +{points.rules.project}</span>
+        <span>复盘 +{points.rules.review}</span>
+        <span>专注 +{points.rules.focus}</span>
+      </div>
     </section>}
 
     {onOpenEntity && Object.keys(databases).length > 0 && <section className="wb-side-native" aria-label="原生数据库">
