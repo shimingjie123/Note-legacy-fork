@@ -102,8 +102,8 @@ export function useShellCommands(handlers: Record<string, ShellCommand>, onError
       }
       const textTarget = isTextInput(event.target);
       const auxiliary = isMac() ? event.ctrlKey && !event.metaKey && !event.altKey : event.ctrlKey && event.altKey;
-      if (auxiliary && ['1', '3', '4', '6'].includes(key)) {
-        event.preventDefault(); run(({ '1': 'view.notes', '3': 'view.tags', '4': 'view.sidebarAttachments', '6': 'view.trash' } as Record<string, string>)[key]); return;
+      if (auxiliary && ['1', '2', '3', '4', '6'].includes(key)) {
+        event.preventDefault(); run(({ '1': 'view.notes', '2': 'view.workbench', '3': 'view.tags', '4': 'view.sidebarAttachments', '6': 'view.trash' } as Record<string, string>)[key]); return;
       }
       if (!primaryKey(event)) return;
       if (['backspace', 'delete'].includes(key)) {

@@ -37,6 +37,7 @@ mod studios;
 mod tags;
 mod templates;
 mod util;
+mod workbench;
 mod workspace;
 mod workspace_copy;
 mod workspace_query;
@@ -426,6 +427,7 @@ impl NoteStore {
             _ if operation.starts_with("security.") =>
                 crypto::execute(&self.conn,&mut self.sessions,operation,payload),
             _ if operation.starts_with("settings.") => settings::execute(&self.conn,operation,payload),
+            _ if operation.starts_with("workbench.") => workbench::execute(&self.conn,operation,payload),
             _ if operation.starts_with("attachment.") => {
                 let valid = crypto::validated_unlocked_ids(&self.conn,&mut self.sessions)?;
                 attachment_commands::execute(&self.conn,&mut self.sessions,operation,payload,&valid)
@@ -474,7 +476,7 @@ fn is_read_only(operation: &str) -> bool {
         "workspace.export" | "workspace.export.csv" | "workspace.export.markdown" |
         "pages.todos" | "blocks.synced.references" | "settings.resolvedLanguage" | "topology.findByNote" |
         "smart-folder.evaluate" | "tag.notes" | "attachment.source" | "attachment.export" | "template.preview" |
-        "workspace.location"
+        "workspace.location" | "workbench.overview"
     ) || operation.ends_with(".list") || operation.ends_with(".get") ||
         operation.ends_with(".export") || operation.ends_with(".backlinks")
 }

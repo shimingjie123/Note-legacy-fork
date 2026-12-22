@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Code, FileText, LayoutTemplate, Network, Paperclip, Settings, Shapes, Tag, Trash2, Waypoints } from 'lucide-react';
+import { Code, FileText, LayoutDashboard, LayoutTemplate, Network, Paperclip, Settings, Shapes, Tag, Trash2, Waypoints } from 'lucide-react';
 import { request } from '../../api';
 import type { WorkspaceSection } from '../../types';
 import { isMacPlatform, primaryKey, useSidebarLabels } from './ui';
@@ -65,6 +65,7 @@ export function ActivityRail({ section, onSectionChange, onSettings, sidebarExpa
   // Rail order follows the user's mental model: documents first, then the
   // drawing canvases (mind map → graph → canvas), then code-driven pages.
   const primaryEntries = [
+    { section: 'workbench', label: l('工作台', 'Workbench'), tone: 'teal', icon: <LayoutDashboard size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('工作台 · 今天、项目与复盘', 'Workbench · Today, Projects & Review') + ' (' + utilityKey + '2)' },
     { section: 'notes', label: l('笔记', 'Notes'), tone: 'blue', icon: <FileText size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('笔记与页面', 'Notes & Pages') + ' (' + utilityKey + '1)' },
     { section: 'map', label: l('思维导图', 'Mind Map'), tone: 'orange', icon: <Network size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('思维导图', 'Mind Map') + ' (' + primaryKey() + '4)' },
     { section: 'graph', label: l('图谱', 'Graph'), tone: 'indigo', icon: <Waypoints size={GLYPH_SIZE} strokeWidth={GLYPH_STROKE} aria-hidden="true" />, help: l('图谱 · 知识拓扑', 'Graph · Knowledge Topology') + ' (' + primaryKey() + '9)' },

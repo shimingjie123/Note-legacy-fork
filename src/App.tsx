@@ -44,6 +44,7 @@ const PadWorkspace = lazy(() => import('./components/pad'));
 const MapWorkspace = lazy(() => import('./components/map'));
 const PagesWorkspace = lazy(() => import('./components/workspace'));
 const CodePagesWorkspace = lazy(() => import('./components/codepages').then(m => ({ default: m.CodePagesWorkspace })));
+const WorkbenchWorkspace = lazy(() => import('./components/workbench').then(m => ({ default: m.WorkbenchWorkspace })));
 export default function App() {
   const quickId = getQuickNoteWindowId();
   const sceneId = quickId || getNoteWindowId();
@@ -118,6 +119,7 @@ function WorkspaceApp() {
   const [graphMounted, setGraphMounted] = useState(section === 'graph');
   const [pagesMounted, setPagesMounted] = useState(section === 'pages');
   const [codeMounted, setCodeMounted] = useState(section === 'code');
+  const [workbenchMounted, setWorkbenchMounted] = useState(section === 'workbench');
   const [padSplitVisible, setPadSplitVisible] = useState(false);
   useEffect(() => {
     if (section === 'pages') setPagesMounted(true);
@@ -125,6 +127,7 @@ function WorkspaceApp() {
     if (section === 'map') setMapMounted(true);
     if (section === 'graph') setGraphMounted(true);
     if (section === 'code') setCodeMounted(true);
+    if (section === 'workbench') setWorkbenchMounted(true);
   }, [section]);
   useEffect(() => {
     const node = host.current;
@@ -269,7 +272,7 @@ function WorkspaceApp() {
     <Toolbar sidebarVisible={sidebarVisible} inspectorVisible={section === 'artboard' ? padSplitVisible : inspectorVisible} canEdit={editingEnabled} showEditorTools={showEditor && (section !== 'tags' || !!session.note)} showInspectorToggle={section === 'artboard' || inspectorApplicable} showNewNote={section !== 'pages' || !sidebarVisible} readOnlyMode={readOnlyMode} canToggleReadOnly={canEdit} onToggleReadOnly={() => setReadOnlyMode(value => !value)} zoomScale={preferences.value.zoomScale} searchOpen={state.isGlobalSearchOpen} searchQuery={activeQuery} searchCount={scopedNoteSearchIds?.size ?? 0} onClearSearch={() => setSearchQuery('')} canGoBack={state.canNavigateBack} nodeFlowLabel={nodeFlowOrigin ? nodeFlowDisplayLabel(nodeFlowOrigin) || t('节点流图', 'Node Flow') : undefined} onSidebar={app.toggleSidebar} onInspector={toggleInspector} onBack={app.goBack} onNew={() => app.run(() => app.create('notes'))} onSearch={app.toggleSearch} onEditorCommand={app.command} onConvertToPage={() => app.run(app.noteActions.convertToPage)} onCompileToPad={() => app.run(app.noteActions.compileToPad)} canConvertToPage={editingEnabled && !session.note?.isLocked && !session.revalidatingMask} moreItems={more} aiVisible={aiDockOpen} onToggleAi={() => setAiDockOpen(!aiDockOpen)} />
     <div className="ax-workspace ax-shell-client">
       {!state.focusMode && <div className="ax-rail-host" inert={drawerOpen} style={{ width: metrics.railWidth }} data-workspace-focus="sidebar"><ActivityRail section={section} sidebarExpanded={sidebarVisible} onSectionChange={app.selectRail} onSettings={app.openSettings} updateVersion={updateVersion} revision={state.revision} /></div>}
-      <aside ref={sidebarHost} className="ax-sidebar-host" hidden={!sidebarVisible} inert={!sidebarVisible || drawerOpen} aria-hidden={!sidebarVisible} style={{ '--ax-sidebar-width': `${metrics.width}px` } as CSSProperties} data-workspace-focus="sidebar"><Sidebar library={library} onLibraryChange={setLibrary} section={section} attachmentKind={app.filter.attachmentKind ?? null} selectedId={selectedId} revision={state.revision} onSelect={app.onOpen} onReserveSectionIntent={app.reserveSectionIntent} onSectionChange={app.changeSection} onChanged={state.refresh} onError={app.onError} onNotice={app.notify} onFilterChange={app.setFilter} onBeforeMutation={app.beforeMutation} onCreationDestinationChange={app.setCreationDestination} onVisibleNotesChange={app.setVisibleNoteIds} defaultSort={preferences.value.defaultSort} sortDirection={preferences.value.sortDirection} newNoteStartsWith={preferences.value.newNoteStartsWith} noteQuery={searchQuery} noteSearchIds={noteSearchIds} onNoteQueryChange={setSearchQuery} onNoteDestinationChange={setNotesDestination} /></aside>
+      <aside ref={sidebarHost} className="ax-sidebar-host" hidden={!sidebarVisible} inert={!sidebarVisible || drawerOpen} aria-hidden={!sidebarVisible} style={{ '--ax-sidebar-width': `${metrics.width}px` } as CSSProperties} data-workspace-focus="sidebar"><Sidebar library={library} onLibraryChange={setLibrary} section={section} attachmentKind={app.filter.attachmentKind ?? null} selectedId={selectedId} revision={state.revision} onSelect={app.onOpen} onReserveSectionIntent={app.reserveSectionIntent} onSectionChange={app.changeSection} onChanged={state.refresh} onError={app.onError} onNotice={app.notify} onFilterChange={app.setFilter} onBeforeMutation={app.beforeMutation} onCreationDestinationChange={app.setCreationDestination} onVisibleNotesChange={app.setVisibleNoteIds} defaultSort={preferences.value.defaultSort} sortDirection={preferences.value.sortDirection} newNoteStartsWith={preferences.value.newNoteStartsWith} noteQuery={searchQuery} noteSearchIds={noteSearchIds} onNoteQueryChange={setSearchQuery} onNoteDestinationChange={setNotesDestination} onOpenEntity={(id, kind) => { void app.openEntity(id, kind).catch((failure: unknown) => app.onError(failure instanceof Error ? failure.message : String(failure))); }} /></aside>
       {sidebarVisible && <div className="ax-sidebar-resizer" inert={drawerOpen} role="separator" aria-label={t('调整侧边栏宽度', 'Resize Sidebar')} title={t('拖动调整侧边栏宽度，双击恢复默认', 'Drag to resize the sidebar, double-click to reset')} aria-orientation="vertical" aria-valuemin={minWidth} aria-valuemax={metrics.maxWidth} aria-valuenow={metrics.width} tabIndex={0}
         onDoubleClick={() => persistSidebarWidth(clampWidth(WORKSPACE_LAYOUT.sidebarDefault * metrics.widthFactor))}
         onPointerDown={(event) => {
@@ -311,6 +314,7 @@ function WorkspaceApp() {
           onCloseRight={documentTabs.closeTabsToRight}
           onCloseAll={documentTabs.closeAllTabs} />}
         <div className="ax-document-stage">
+        {(workbenchMounted || section === 'workbench') && <div className="ax-studio-pane" hidden={section !== 'workbench'} aria-hidden={section !== 'workbench'} inert={section !== 'workbench'}><Suspense><WorkbenchWorkspace active={section === 'workbench'} onOpenPage={(id) => { void app.openEntity(id, 'notion').catch((failure: unknown) => app.onError(failure instanceof Error ? failure.message : String(failure))); }} onOpenEntity={(id, kind) => { void app.openEntity(id, kind).catch((failure: unknown) => app.onError(failure instanceof Error ? failure.message : String(failure))); }} /></Suspense></div>}
         {(codeMounted || section === 'code') && <div className="ax-studio-pane" hidden={section !== 'code'} aria-hidden={section !== 'code'} inert={section !== 'code'}><Suspense><CodePagesWorkspace onOpenNote={app.openNote} onNotice={app.notify} onError={(error) => app.onError(error instanceof Error ? error.message : String(error))} /></Suspense></div>}
         {(artboardMounted || section === 'artboard') && <div className="ax-studio-pane" hidden={section !== 'artboard'} aria-hidden={section !== 'artboard'} inert={section !== 'artboard'}><Suspense><PadWorkspace kind="artboard" getTemplateFolderId={app.getTemplateFolderId} isActive={section === 'artboard'} selectedId={state.selectedBySection.artboard} onSelect={(id) => { if (useWorkspaceStore.getState().section === 'artboard') state.select(id); }} onOpenNote={app.openNoteFromNodeFlow} onSplitVisibilityChange={setPadSplitVisible} onActionNoteChange={app.setPadActionNote} /></Suspense></div>}
         {(mapMounted || section === 'map') && <div className="ax-studio-pane" hidden={section !== 'map'} aria-hidden={section !== 'map'} inert={section !== 'map'}><Suspense><MapWorkspace kind="mindmap" selectedId={state.selectedBySection.map} onSelect={(id) => { if (useWorkspaceStore.getState().section === 'map') state.select(id); }} onOpenNote={app.openNote} onActionNoteChange={app.setMapActionNote} /></Suspense></div>}

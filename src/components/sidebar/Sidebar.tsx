@@ -12,6 +12,7 @@ import './sidebar.css';
 const MapLibrary = lazy(() => import('../map').then(m => ({ default: m.MapLibrary })));
 const PadLibrary = lazy(() => import('../pad').then(m => ({ default: m.PadLibrary })));
 const CodePagesSidebar = lazy(() => import('../codepages').then(m => ({ default: m.CodePagesSidebar })));
+const WorkbenchSidebar = lazy(() => import('../workbench').then(m => ({ default: m.WorkbenchSidebar })));
 
 export function Sidebar(props: SidebarProps) {
   const generation = useRef(0);
@@ -78,7 +79,8 @@ function SidebarSession(props: SidebarProps) {
   const artboardSelectedId = useWorkspaceStore(state => state.selectedBySection.artboard);
   const mapSelectedId = useWorkspaceStore(state => state.selectedBySection.map);
   const graphSelectedId = useWorkspaceStore(state => state.selectedBySection.graph);
-  const group = props.section === 'artboard' ? 'artboard'
+  const group = props.section === 'workbench' ? 'workbench'
+    : props.section === 'artboard' ? 'artboard'
     : props.section === 'map' ? 'map'
     : props.section === 'graph' ? 'graph'
     : props.section === 'code' ? 'code'
@@ -88,14 +90,14 @@ function SidebarSession(props: SidebarProps) {
     : 'tree';
   const lastTreeSelectedRef = useRef<string | null>(props.selectedId);
   if (group === 'tree') lastTreeSelectedRef.current = props.selectedId;
-  const [mounted, setMounted] = useState<{ tree: boolean; artboard: boolean; map: boolean; graph: boolean; code: boolean }>(() => ({
-    tree: group === 'tree', artboard: group === 'artboard', map: group === 'map', graph: group === 'graph', code: group === 'code',
+  const [mounted, setMounted] = useState<{ tree: boolean; artboard: boolean; map: boolean; graph: boolean; code: boolean; workbench: boolean }>(() => ({
+    tree: group === 'tree', artboard: group === 'artboard', map: group === 'map', graph: group === 'graph', code: group === 'code', workbench: group === 'workbench',
   }));
   useEffect(() => {
-    if ((group === 'tree' && !mounted.tree) || (group === 'artboard' && !mounted.artboard) || (group === 'map' && !mounted.map) || (group === 'graph' && !mounted.graph) || (group === 'code' && !mounted.code)) {
+    if ((group === 'tree' && !mounted.tree) || (group === 'artboard' && !mounted.artboard) || (group === 'map' && !mounted.map) || (group === 'graph' && !mounted.graph) || (group === 'code' && !mounted.code) || (group === 'workbench' && !mounted.workbench)) {
       setMounted(current => ({ ...current, [group]: true }));
     }
-  }, [group, mounted.tree, mounted.artboard, mounted.map, mounted.graph, mounted.code]);
+  }, [group, mounted.tree, mounted.artboard, mounted.map, mounted.graph, mounted.code, mounted.workbench]);
   return <>
     {(mounted.tree || group === 'tree') && <div className="ax-sidebar-slot" hidden={group !== 'tree'} inert={group !== 'tree'} aria-hidden={group !== 'tree'}>
       <TreeSidebar {...props} selectedId={group === 'tree' ? props.selectedId : lastTreeSelectedRef.current} onSelect={(id, kind) => { if (useWorkspaceStore.getState().section === props.section) props.onSelect(id, kind); }} onReserveSectionIntent={props.onReserveSectionIntent ? () => { const originSection = props.section; return useWorkspaceStore.getState().section === originSection ? props.onReserveSectionIntent!() : () => false; } : undefined} onSectionChange={(next, options) => { const originSection = props.section; if (useWorkspaceStore.getState().section === originSection) props.onSectionChange(next, { ...options, canCommit: () => useWorkspaceStore.getState().section === originSection && options?.canCommit?.() !== false }); }} createFolderRequest={folderRequest} onCreateFolderRequestConsumed={() => setFolderRequest(null)} />
@@ -111,6 +113,9 @@ function SidebarSession(props: SidebarProps) {
     </div>}
     {(mounted.code || group === 'code') && <div className="ax-sidebar-slot" hidden={group !== 'code'} inert={group !== 'code'} aria-hidden={group !== 'code'}>
       <Suspense><CodePagesSidebar onError={props.onError} onNotice={props.onNotice} /></Suspense>
+    </div>}
+    {(mounted.workbench || group === 'workbench') && <div className="ax-sidebar-slot" hidden={group !== 'workbench'} inert={group !== 'workbench'} aria-hidden={group !== 'workbench'}>
+      <Suspense><WorkbenchSidebar onOpenEntity={props.onOpenEntity} /></Suspense>
     </div>}
     {group === 'tags' && <TagsSidebar {...props} selectTagRequest={selectTagRequest} onSelectTagRequestConsumed={() => setSelectTagRequest(null)} viewState={tagsView} onViewStateChange={setTagsView} createSmartFolderRequest={smartRequest} onCreateSmartFolderRequestConsumed={() => setSmartRequest(null)} />}
     {group === 'attachments' && <AttachmentsSidebar key={attachmentEpoch} {...props} initialKind={props.attachmentKind === undefined ? attachmentKind : props.attachmentKind} onFilterChange={updateFilter} />}

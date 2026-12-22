@@ -183,6 +183,7 @@ export function buildAppMenu(t: T, state: AppMenuState): MenuGroup[] {
     item('view.attachments', t('附件中心', 'Show Attachments Browser'), 'Ctrl+3', { checked: state.section === 'attachments' }),
     sep(),
     item('view.pages', t('页面与数据库', 'Pages & Databases'), 'Ctrl+7', { checked: state.section === 'pages' }),
+    item('view.workbench', t('工作台 · 今天、项目与复盘', 'Workbench · Today, Projects & Review'), 'Ctrl+Alt+2', { checked: state.section === 'workbench' }),
     item('view.code', t('代码页面 · 实时渲染与代码绘图', 'Code Pages · Live Preview & Diagrams'), 'Ctrl+6', { checked: state.section === 'code' }),
     item('view.artboard', t('画板 · 流程图与自由绘图', 'Canvas · Flowcharts & Free Canvas'), 'Ctrl+8', { checked: state.section === 'artboard' }),
     item('view.map', t('思维导图', 'Mind Map'), 'Ctrl+4', { checked: state.section === 'map' }),

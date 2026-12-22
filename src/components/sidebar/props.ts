@@ -26,6 +26,8 @@ export interface SidebarProps {
   onSectionChange: (section: WorkspaceSection, options?: { canCommit?: () => boolean; onCommit?: () => void; intentGuard?: () => boolean }) => void;
   onError?: (message: string) => void;
   onNotice?: (message: string) => void;
+  /** Open an entity from the workbench sidebar (e.g. jump to one of Note's native databases). */
+  onOpenEntity?: (id: string, kind?: string) => void;
   onChanged?: () => void;
   onBeforeMutation?: () => Promise<void>;
   onCreationDestinationChange?: (destination: SidebarCreationDestination) => void;

@@ -516,7 +516,7 @@ export function useAppController() {
     'file.exportPdf': () => exportCurrent('pdf'),
     'file.openInWindow': async () => { if (!sceneActionNote) return false; await openWindow(sceneActionNote.id); },
     'view.list': () => changeView('list'), 'view.gallery': () => changeView('gallery'),
-    'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('artboard'), 'view.artboard': () => changeSection('artboard'), 'view.map': () => changeSection('map'), 'view.graph': () => changeSection('graph'),
+    'view.notes': () => changeSection('notes'), 'view.pages': () => changeSection('pages'), 'view.code': () => changeSection('code'), 'view.pad': () => changeSection('artboard'), 'view.artboard': () => changeSection('artboard'), 'view.map': () => changeSection('map'), 'view.graph': () => changeSection('graph'), 'view.workbench': () => changeSection('workbench'),
     'view.tags': () => changeSection('tags'), 'view.attachments': () => changeSection('attachments'), 'view.sidebarAttachments': () => changeSection('attachments'), 'view.trash': () => changeSection('trash'),
     'view.sidebar': () => exitFocusOrRun(() => { useWorkspaceStore.getState().toggleSidebar(); }),
     'view.inspector': () => {
