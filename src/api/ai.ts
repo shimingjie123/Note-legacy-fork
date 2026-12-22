@@ -26,6 +26,9 @@ export interface AiChatMessage {
   content: string;
 }
 
+/** Values accepted by the OpenAI-compatible `reasoning_effort` field. */
+export type AiReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high';
+
 export type AiStreamEvent =
   | { kind: 'delta'; text: string }
   | { kind: 'done'; reason?: string | null; model?: string | null }
@@ -69,7 +72,7 @@ export async function testAiConnection(input: AiProbeInput): Promise<AiTestResul
 
 /** Streams a chat completion through a Tauri channel. Resolves when the stream ends. */
 export async function streamAiChat(
-  request: { requestId: string; model?: string; messages: AiChatMessage[] },
+  request: { requestId: string; model?: string; reasoningEffort?: AiReasoningEffort; messages: AiChatMessage[] },
   onEvent: (event: AiStreamEvent) => void,
 ): Promise<void> {
   ensureDesktop();
@@ -78,6 +81,7 @@ export async function streamAiChat(
   await invoke<void>('ai_chat', {
     requestId: request.requestId,
     model: request.model ?? null,
+    reasoningEffort: request.reasoningEffort ?? null,
     messages: request.messages,
     onEvent: channel,
   });

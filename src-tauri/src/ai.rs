@@ -533,11 +533,37 @@ pub(crate) async fn ai_models(app: AppHandle, input: AiProbeInput) -> Result<Vec
     Ok(ids)
 }
 
+fn normalize_reasoning_effort(value: Option<&str>) -> Option<&'static str> {
+    match value.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        Some("none") => Some("none"),
+        Some("minimal") => Some("minimal"),
+        Some("low") => Some("low"),
+        Some("medium") => Some("medium"),
+        Some("high") => Some("high"),
+        _ => None,
+    }
+}
+
+/// Builds the OpenAI-compatible chat completion payload. `reasoning_effort` is
+/// only sent when explicitly chosen by the user (auto leaves it to the provider).
+fn chat_request_body(model: &str, messages: &[AiMessage], reasoning_effort: Option<&str>) -> Value {
+    let mut body = json!({
+        "model": model,
+        "messages": messages.iter().map(|message| json!({ "role": message.role, "content": message.content })).collect::<Vec<_>>(),
+        "stream": true,
+    });
+    if let Some(effort) = normalize_reasoning_effort(reasoning_effort) {
+        body["reasoning_effort"] = Value::String(effort.to_owned());
+    }
+    body
+}
+
 #[tauri::command]
 pub(crate) async fn ai_chat(
     app: AppHandle,
     request_id: String,
     model: Option<String>,
+    reasoning_effort: Option<String>,
     messages: Vec<AiMessage>,
     on_event: Channel<AiStreamEvent>,
 ) -> Result<(), String> {
@@ -573,11 +599,7 @@ pub(crate) async fn ai_chat(
         }
     }
     let _guard = CancelGuard(request_id);
-    let body = json!({
-        "model": model,
-        "messages": messages.iter().map(|message| json!({ "role": message.role, "content": message.content })).collect::<Vec<_>>(),
-        "stream": true,
-    });
+    let body = chat_request_body(&model, &messages, reasoning_effort.as_deref());
     let sending = request_builder(&client, &endpoint, &key)
         .header(reqwest::header::ACCEPT, "text/event-stream")
         .json(&body)
@@ -876,6 +898,20 @@ mod tests {
         assert!(validate_messages(&[]).is_err());
         assert!(validate_messages(&[AiMessage { role: "tool".to_owned(), content: "x".to_owned() }]).is_err());
         assert!(validate_messages(&[AiMessage { role: "user".to_owned(), content: "hi".to_owned() }]).is_ok());
+    }
+
+    #[test]
+    fn reasoning_effort_is_optional_and_whitelisted() {
+        let messages = [AiMessage { role: "user".to_owned(), content: "hi".to_owned() }];
+        let auto = chat_request_body("deepseek-chat", &messages, None);
+        assert!(auto.get("reasoning_effort").is_none());
+        let invalid = chat_request_body("deepseek-chat", &messages, Some("ultra"));
+        assert!(invalid.get("reasoning_effort").is_none());
+        let high = chat_request_body("gpt-5", &messages, Some(" HIGH "));
+        assert_eq!(high.get("reasoning_effort").and_then(Value::as_str), Some("high"));
+        assert_eq!(high.get("model").and_then(Value::as_str), Some("gpt-5"));
+        assert_eq!(normalize_reasoning_effort(Some("none")), Some("none"));
+        assert_eq!(normalize_reasoning_effort(Some("minimal")), Some("minimal"));
     }
 
     #[cfg(target_os = "windows")]

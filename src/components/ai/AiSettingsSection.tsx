@@ -180,7 +180,7 @@ export function AiSettingsSection() {
           <ListRestart size={14} aria-hidden="true" />{busy === 'models' ? t('获取中…', 'Fetching…') : t('获取模型列表', 'Fetch models')}
         </button>
       </div>
-      <small>{t('模型可以随时在这里更换；在 AI 对话窗口顶部也能临时切换模型。', 'Change the model anytime here, or switch it temporarily from the AI dock header.')}</small>
+      <small>{t('模型可以随时在这里更换；在 AI 对话窗口顶部也能临时切换模型与思考强度。', 'Change the model anytime here, or switch it and the thinking effort temporarily from the AI dock.')}</small>
     </div>
 
     {error && <div className="ax-ai-settings-status" data-tone="error">{error}</div>}

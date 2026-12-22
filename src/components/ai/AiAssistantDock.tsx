@@ -4,7 +4,7 @@ import {
   AlertCircle, ArrowDown, Check, Copy, FileText, LoaderCircle, RefreshCw, Send, Settings2, Sparkles, Square, Trash2, X,
 } from 'lucide-react';
 import { abortAiChat, listAiModels, streamAiChat } from '../../api/ai';
-import type { AiChatMessage } from '../../api/ai';
+import type { AiChatMessage, AiReasoningEffort } from '../../api/ai';
 import { InlineMarkdown } from '../editor/InlineMarkdown';
 import { useLanguage } from '../common/useLanguage';
 import { writeClipboardText } from '../common/clipboard';
@@ -12,7 +12,7 @@ import { useActiveAiDocument, onAiAction } from './aiContext';
 import type { AiActionRequest, AiApplyMode, AiDocumentAdapter, AiQuickAction } from './aiContext';
 import { isAiReady, reloadAiConfig, useAiConfigState } from './aiConfigStore';
 import {
-  QUICK_ACTIONS, buildChatMessages, buildQuickActionMessages, chatChipsFor, quickActionsForKind,
+  QUICK_ACTIONS, buildChatMessages, buildQuickActionMessages, chatChipsFor,
 } from './aiPrompts';
 import './ai-assistant.css';
 
@@ -28,11 +28,27 @@ interface DockMessage {
   model?: string;
   applied?: AiApplyMode;
   /** Input snapshot used to regenerate this assistant reply. */
-  retry?: { messages: AiChatMessage[]; model: string };
+  retry?: { messages: AiChatMessage[]; model: string; reasoningEffort?: AiReasoningEffort };
 }
 
+type AiEffortChoice = 'auto' | AiReasoningEffort;
+
 const MODEL_STORAGE_KEY = 'note.ai.model';
+const EFFORT_STORAGE_KEY = 'note.ai.reasoningEffort';
 const CONTEXT_STORAGE_KEY = 'note.ai.includeContext';
+
+const EFFORT_CHOICES: Array<{ value: AiEffortChoice; labelZh: string; labelEn: string; hintZh: string; hintEn: string }> = [
+  { value: 'auto', labelZh: '自动', labelEn: 'Auto', hintZh: '不指定思考强度，由模型服务默认决定', hintEn: 'Leave effort to the model provider default' },
+  { value: 'none', labelZh: '关闭', labelEn: 'Off', hintZh: '尽量关闭思考，响应更快（仅部分模型支持）', hintEn: 'Disable reasoning for faster replies (supported models only)' },
+  { value: 'low', labelZh: '低', labelEn: 'Low', hintZh: '速度优先，适合格式整理与简单问答', hintEn: 'Faster replies for cleanup and simple questions' },
+  { value: 'medium', labelZh: '中', labelEn: 'Medium', hintZh: '速度与质量均衡', hintEn: 'Balanced speed and quality' },
+  { value: 'high', labelZh: '高', labelEn: 'High', hintZh: '更深推理，耗时更长', hintEn: 'Deeper reasoning, slower replies' },
+];
+
+function readEffortChoice(): AiEffortChoice {
+  const raw = readStorage(EFFORT_STORAGE_KEY, 'auto');
+  return EFFORT_CHOICES.some(choice => choice.value === raw) ? raw as AiEffortChoice : 'auto';
+}
 
 function readStorage(key: string, fallback: string): string {
   try { return window.localStorage.getItem(key) ?? fallback; } catch { return fallback; }
@@ -84,7 +100,9 @@ export function AiAssistantDock({
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [chosenModel, setChosenModel] = useState(() => readStorage(MODEL_STORAGE_KEY, ''));
+  const [chosenEffort, setChosenEffort] = useState<AiEffortChoice>(readEffortChoice);
   const [knownModels, setKnownModels] = useState<string[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
   const [includeContext, setIncludeContext] = useState(() => readStorage(CONTEXT_STORAGE_KEY, '1') !== '0');
   const [applyError, setApplyError] = useState<{ messageId: string; text: string } | null>(null);
 
@@ -95,9 +113,12 @@ export function AiAssistantDock({
   // Set synchronously before awaiting document context so a double Enter cannot start two requests.
   const pendingRef = useRef(false);
   const providerKeyRef = useRef<string | null>(null);
+  const providerOriginRef = useRef<string | null>(null);
   const threadsRef = useRef(threads); threadsRef.current = threads;
   const effectModel = chosenModel || config?.model || '';
   const modelRef = useRef(effectModel); modelRef.current = effectModel;
+  const activeEffortRef = useRef<AiReasoningEffort | undefined>(chosenEffort === 'auto' ? undefined : chosenEffort);
+  activeEffortRef.current = chosenEffort === 'auto' ? undefined : chosenEffort;
   const adapterRef = useRef(activeAdapter); adapterRef.current = activeAdapter;
   const includeContextRef = useRef(includeContext); includeContextRef.current = includeContext;
   const configRef = useRef(config); configRef.current = config;
@@ -122,9 +143,27 @@ export function AiAssistantDock({
   useEffect(() => {
     if (!open || !config) return;
     let cancelled = false;
-    listAiModels({}).then(ids => { if (!cancelled) setKnownModels(ids); }).catch(() => undefined);
+    setModelsLoading(true);
+    listAiModels({}).then(ids => { if (!cancelled) setKnownModels(ids); }).catch(() => undefined)
+      .finally(() => { if (!cancelled) setModelsLoading(false); });
     return () => { cancelled = true; };
   }, [open, config]);
+
+  const refreshModels = useCallback(async () => {
+    if (!isAiReady(configRef.current)) return;
+    setModelsLoading(true);
+    try {
+      const ids = await listAiModels({});
+      setKnownModels(ids);
+      toast(ids.length
+        ? t(`已加载 ${ids.length} 个模型`, `Loaded ${ids.length} models`)
+        : t('服务未返回可用模型', 'The service returned no models.'));
+    } catch (failure) {
+      toast(t('获取模型列表失败：', 'Failed to load models: ') + errorText(failure));
+    } finally {
+      setModelsLoading(false);
+    }
+  }, [t]);
   // Switching provider or default model resets the temporary override so it never points at a foreign model.
   // Provider identity is only compared after the config has loaded, otherwise mount would wipe the saved choice.
   useEffect(() => {
@@ -132,6 +171,16 @@ export function AiAssistantDock({
     const nextKey = `${config?.baseUrl ?? ''}\u0000${config?.model ?? ''}`;
     const previousKey = providerKeyRef.current;
     providerKeyRef.current = nextKey;
+    const nextOrigin = config?.baseUrl ?? '';
+    const previousOrigin = providerOriginRef.current;
+    providerOriginRef.current = nextOrigin;
+    // Switching provider resets both the temporary model and the effort (the new provider may not support it).
+    if (previousOrigin !== null && previousOrigin !== nextOrigin) {
+      setChosenEffort('auto');
+      writeStorage(EFFORT_STORAGE_KEY, 'auto');
+      // Drop the previous provider's model list immediately instead of flashing stale options.
+      setKnownModels([]);
+    }
     if (previousKey === null || previousKey === nextKey) return;
     setChosenModel('');
     writeStorage(MODEL_STORAGE_KEY, '');
@@ -214,6 +263,7 @@ export function AiAssistantDock({
     requestId: string;
     messages: AiChatMessage[];
     model: string;
+    reasoningEffort?: AiReasoningEffort;
   }): Promise<void> => {
     activeRequestRef.current = { requestId: options.requestId, threadKey: options.threadKey, messageId: options.assistantId };
     followRef.current = true;
@@ -221,7 +271,12 @@ export function AiAssistantDock({
     setStreaming(true);
     let terminal = false;
     try {
-      await streamAiChat({ requestId: options.requestId, model: options.model || undefined, messages: options.messages }, event => {
+      await streamAiChat({
+        requestId: options.requestId,
+        model: options.model || undefined,
+        reasoningEffort: options.reasoningEffort,
+        messages: options.messages,
+      }, event => {
         if (event.kind === 'delta') {
           if (event.text) patchMessage(options.threadKey, options.assistantId, message => ({ ...message, content: message.content + event.text }));
         } else if (event.kind === 'done') {
@@ -253,6 +308,7 @@ export function AiAssistantDock({
     meta?: string;
     action?: AiQuickAction;
     model: string;
+    reasoningEffort?: AiReasoningEffort;
   }): Promise<void> => {
     if (activeRequestRef.current) return;
     const requestId = newMessageId();
@@ -261,9 +317,16 @@ export function AiAssistantDock({
     updateThread(options.threadKey, list => [
       ...list,
       { id: newMessageId(), role: 'user', content: options.displayText, createdAt: now, meta: options.meta },
-      { id: assistantId, role: 'assistant', content: '', createdAt: now, status: 'streaming', action: options.action, model: options.model, retry: { messages: options.messages, model: options.model } },
+      {
+        id: assistantId, role: 'assistant', content: '', createdAt: now, status: 'streaming',
+        action: options.action, model: options.model,
+        retry: { messages: options.messages, model: options.model, reasoningEffort: options.reasoningEffort },
+      },
     ]);
-    await streamReply({ threadKey: options.threadKey, assistantId, requestId, messages: options.messages, model: options.model });
+    await streamReply({
+      threadKey: options.threadKey, assistantId, requestId, messages: options.messages,
+      model: options.model, reasoningEffort: options.reasoningEffort,
+    });
   }, [streamReply, updateThread]);
 
   const runQuickAction = useCallback(async (request: AiActionRequest): Promise<void> => {
@@ -286,6 +349,7 @@ export function AiAssistantDock({
         messages: built.messages,
         action: request.action,
         model: modelRef.current,
+        reasoningEffort: activeEffortRef.current,
       });
     } catch (failure) {
       toast(t('读取文档内容失败：', 'Failed to read the document: ') + errorText(failure));
@@ -318,7 +382,10 @@ export function AiAssistantDock({
         .map(message => ({ role: message.role, content: message.content }));
       history.push({ role: 'user', content });
       const apiMessages = buildChatMessages(history, adapter, context, includeContextRef.current);
-      await runRequest({ threadKey: key, displayText: content, messages: apiMessages, model: modelRef.current });
+      await runRequest({
+        threadKey: key, displayText: content, messages: apiMessages,
+        model: modelRef.current, reasoningEffort: activeEffortRef.current,
+      });
     } finally {
       pendingRef.current = false;
     }
@@ -365,13 +432,19 @@ export function AiAssistantDock({
       return;
     }
     setApplyError(null);
-    patchMessage(threadKey, message.id, current => ({ ...current, content: '', status: 'streaming', error: undefined, applied: undefined }));
+    const retryModel = modelRef.current || message.retry.model;
+    const retryEffort = activeEffortRef.current;
+    patchMessage(threadKey, message.id, current => ({
+      ...current, content: '', status: 'streaming', error: undefined, applied: undefined,
+      model: retryModel, retry: { messages: message.retry!.messages, model: retryModel, reasoningEffort: retryEffort },
+    }));
     await streamReply({
       threadKey,
       assistantId: message.id,
       requestId: newMessageId(),
       messages: message.retry.messages,
-      model: message.retry.model,
+      model: retryModel,
+      reasoningEffort: retryEffort,
     });
   }, [onOpenSettings, patchMessage, streamReply, t, threadKey]);
 
@@ -391,7 +464,6 @@ export function AiAssistantDock({
     const values = [chosenModel, config?.model ?? '', ...knownModels].filter(Boolean);
     return Array.from(new Set(values));
   }, [chosenModel, config?.model, knownModels]);
-  const quickActions = activeAdapter && !activeAdapter.readOnly ? quickActionsForKind(activeAdapter.kind) : [];
 
   const renderMessage = (message: DockMessage) => {
     if (message.role === 'user') {
@@ -521,14 +593,34 @@ export function AiAssistantDock({
           <input type="checkbox" checked={includeContext} onChange={event => setIncludeContext(event.currentTarget.checked)} />
           <span>{t('附带文档内容', 'Include document')}</span>
         </label>
-        <label className="ax-ai-model-picker" title={t('本次对话使用的模型', 'Model used in this conversation')}>
-          <span>{t('模型', 'Model')}</span>
-          <select aria-label={t('选择模型', 'Choose model')} value={effectModel}
-            onChange={event => { setChosenModel(event.currentTarget.value); writeStorage(MODEL_STORAGE_KEY, event.currentTarget.value); }}>
-            {modelOptions.length === 0 && <option value="">{t('未配置', 'Not set')}</option>}
-            {modelOptions.map(id => <option key={id} value={id}>{id}</option>)}
-          </select>
-        </label>
+        <div className="ax-ai-model-control">
+          <label className="ax-ai-model-picker" title={t('本次对话使用的模型', 'Model used in this conversation')}>
+            <span>{t('模型', 'Model')}</span>
+            <select aria-label={t('选择模型', 'Choose model')} value={effectModel} disabled={!ready}
+              onChange={event => { setChosenModel(event.currentTarget.value); writeStorage(MODEL_STORAGE_KEY, event.currentTarget.value); }}>
+              {modelOptions.length === 0 && <option value="">{t('未配置', 'Not set')}</option>}
+              {modelOptions.map(id => <option key={id} value={id}>{id}</option>)}
+            </select>
+          </label>
+          <button type="button" className="ax-ai-model-refresh" title={t('刷新模型列表', 'Refresh model list')}
+            aria-label={t('刷新模型列表', 'Refresh model list')} disabled={!ready || modelsLoading} onClick={() => { void refreshModels(); }}>
+            <RefreshCw size={12} className={modelsLoading ? 'ax-ai-spin' : undefined} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div className="ax-ai-effort-row">
+        <span className="ax-ai-effort-label" title={t('思考强度通过 reasoning_effort 参数发送给支持的模型', 'Sent as reasoning_effort to models that support it')}>
+          {t('思考强度', 'Thinking')}
+        </span>
+        <div className="ax-ai-effort-options" role="group" aria-label={t('模型思考强度', 'Model thinking effort')}>
+          {EFFORT_CHOICES.map(choice => <button key={choice.value} type="button"
+            className={'ax-ai-effort' + (chosenEffort === choice.value ? ' is-active' : '')}
+            aria-pressed={chosenEffort === choice.value} disabled={!ready}
+            title={t(choice.hintZh, choice.hintEn)}
+            onClick={() => { setChosenEffort(choice.value); writeStorage(EFFORT_STORAGE_KEY, choice.value); }}>
+            {t(choice.labelZh, choice.labelEn)}
+          </button>)}
+        </div>
       </div>
     </div>
     <div className="ax-ai-messages-wrap">
@@ -543,7 +635,7 @@ export function AiAssistantDock({
           <span className="ax-ai-empty-icon"><Sparkles size={20} aria-hidden="true" /></span>
           <strong>{activeAdapter ? t(`${activeAdapter.kindLabel} · ${activeAdapter.title || '未命名'}`, `${activeAdapter.kindLabel} · ${activeAdapter.title || 'Untitled'}`) : t('有什么可以帮你？', 'How can I help?')}</strong>
           <p>{activeAdapter
-            ? t(`可以直接提问，或让我操作当前${activeAdapter.kindLabel}。${quickActions.length ? '也可以使用上方快捷操作。' : ''}`, `Ask anything, or let me work on the current ${activeAdapter.kindLabel}.`)
+            ? t(`可以直接提问，或让我操作当前${activeAdapter.kindLabel}。`, `Ask anything, or let me work on the current ${activeAdapter.kindLabel}.`)
             : t('在这里输入问题，或打开任意文档后让我整理、续写与补充内容。', 'Type a question, or open a document and let me clean up or expand it.')}</p>
           <div className="ax-ai-chips">
             {chips.map(chip => <button key={chip.labelEn} type="button" className="ax-ai-chip" disabled={!ready || streaming} onClick={() => { void sendChat(chip.prompt); }}>{t(chip.labelZh, chip.labelEn)}</button>)}
@@ -556,15 +648,6 @@ export function AiAssistantDock({
       </button>}
     </div>
     <footer className="ax-ai-dock-footer">
-      {quickActions.length > 0 && <div className="ax-ai-quick-row">
-        {quickActions.map(action => {
-          const spec = QUICK_ACTIONS[action];
-          return <button key={action} type="button" className="ax-ai-quick" disabled={streaming || !ready} onClick={() => { void runQuickAction({ action, adapter: activeAdapter }); }}>
-            <Sparkles size={12} aria-hidden="true" />{t(spec.titleZh, spec.titleEn)}
-          </button>;
-        })}
-        {activeAdapter?.kind === 'note' && <span className="ax-ai-quick-hint">{t('选中文字后仅处理选区', 'Processes only the selection when text is selected')}</span>}
-      </div>}
       <div className="ax-ai-composer" data-disabled={!ready || undefined}>
         <textarea ref={inputRef} rows={1} value={input} disabled={!ready} spellCheck={false}
           placeholder={ready

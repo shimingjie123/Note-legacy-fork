@@ -74,13 +74,6 @@ export const QUICK_ACTIONS: Record<AiQuickAction, QuickActionSpec> = {
   },
 };
 
-/** Chooses the quick actions that make sense for a document type. */
-export function quickActionsForKind(kind: string): AiQuickAction[] {
-  if (kind === 'note' || kind === 'blockPage') return ['format', 'continue', 'expand', 'shorten'];
-  if (kind === 'mindmap') return ['expand', 'shorten', 'format'];
-  if (kind === 'studio' || kind === 'pad' || kind === 'database' || kind === 'topology') return [];
-  return ['format', 'continue', 'expand', 'shorten'];
-}
 
 export function contextBlock(adapter: Pick<AiDocumentAdapter, 'kindLabel' | 'title'>, context: AiDocContext, includeSelection = true): string {
   const parts: string[] = [`当前文档：${adapter.kindLabel}《${adapter.title || '未命名'}》`];
